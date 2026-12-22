@@ -1,0 +1,25 @@
+// Live camera frames in YUYV, delivered by a thread of its own.
+#pragma once
+#include <3ds.h>
+
+typedef struct Frame Frame;
+struct Frame {
+	u8  *px;
+	size_t (*encode)(Frame *f, u8 *dst, size_t cap);   // writes one JPEG, 0 = failed
+	u64  tick;      // system tick when the frame arrived
+	u32  seq;       // counts up, 0 = never used
+	int  refs;
+	int  w, h;
+};
+
+extern LightEvent camera_frame_event;    // one-shot, set for every new frame
+
+bool   camera_setup(void);               // allocates buffers, once
+void   camera_teardown(void);
+bool   camera_start(bool front, int w, int h, int fps);
+void   camera_stop(void);
+Result camera_error(void);
+
+// Returns the newest frame if it is newer than last_seq, else NULL.
+Frame *camera_acquire(u32 last_seq);
+void   camera_release(Frame *f);

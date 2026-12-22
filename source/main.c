@@ -1,0 +1,299 @@
+// KvC Moonglass - records video on a Nintendo 3DS with a mic on the audio jack.
+// MIT licence, see LICENSE.
+#include <3ds.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include "camera.h"
+#include "mic.h"
+#include "outside.h"
+#include "recorder.h"
+#include "shared_config.h"
+#include "ui.h"
+#include "bg_bin.h"
+
+#define LOW_SPACE (24ull * 1024 * 1024)
+
+static Mode modes[] = {
+	{ 400, 240, 20, "400x240" },
+	{ 400, 240, 30, "400x240" },
+	{ 640, 480, 10, "640x480" },          // 20 fps on New 3DS
+};
+#define NMODES 3
+
+static const char *const sources[SRC_COUNT] = { "Top screen", "Both screens", "Back camera", "Selfie camera" };
+static const char *const hotkeys[HK_COUNT] = { "L + SELECT", "R + SELECT", "X + SELECT" };
+
+static int  mode_i, source, hotkey;
+static bool front, mic_ok, camera_wanted;
+static aptHookCookie hook;
+
+static void start_capture(void)
+{
+	const Mode *m = &modes[mode_i];
+	camera_wanted = camera_start(front, m->w, m->h, m->fps);
+	if (mic_ok) mic_ok = mic_start();
+}
+static void stop_capture(void) { camera_stop(); mic_stop(); camera_wanted = false; }
+
+// The HOME Menu needs the camera and mic for itself, so let go of them there.
+static void on_apt(APT_HookType t, void *arg)
+{
+	(void)arg;
+	if (t == APTHOOK_ONSUSPEND || t == APTHOOK_ONSLEEP) { if (camera_wanted) stop_capture(); }
+	else if (t == APTHOOK_ONRESTORE || t == APTHOOK_ONWAKEUP) { if (!camera_wanted) start_capture(); }
+}
+
+static void load_config(void)
+{
+	Settings t = { recorder_gain(), mode_i, 0, SRC_TOP, HK_L_SELECT };
+	settings_load(&t);
+	recorder_set_gain(t.gain);
+	if (t.mode >= 0 && t.mode < NMODES) mode_i = t.mode;
+	front = t.front == 1;
+	source = t.source;
+	hotkey = t.hotkey;
+}
+
+static void save_config(void)
+{
+	mkdir("sdmc:/3ds", 0777);
+	mkdir(MG_DIR, 0777);
+	FILE *f = fopen(MG_CONFIG, "w");
+	if (!f) return;
+	fprintf(f, "%d %d %d %d %d\n", recorder_gain(), mode_i, front ? 1 : 0, source, hotkey);
+	fclose(f);
+}
+
+static s64 free_bytes(void)
+{
+	struct statvfs v;
+	if (statvfs("sdmc:/", &v) != 0) return -1;
+	return (s64)v.f_bsize * v.f_bfree;
+}
+
+static int minutes_left(s64 space)
+{
+	if (space < 0) return -1;
+	const Mode *m = &modes[mode_i];
+	u32 rate = recorder_bytes_per_sec();
+	if (!rate) rate = m->w * m->h / 6 * m->fps + 65456;
+	s64 usable = space - (s64)LOW_SPACE;
+	return usable > 0 ? (int)(usable / rate / 60) : 0;
+}
+
+static Surface screen(gfxScreen_t s)
+{
+	return (Surface){ (u16 *)gfxGetFramebuffer(s, GFX_LEFT, NULL, NULL), s == GFX_TOP ? 400 : 320 };
+}
+
+static void present(gfxScreen_t s)
+{
+	Surface f = screen(s);
+	GSPGPU_FlushDataCache(f.px, f.w * 240 * 2);
+	gfxScreenSwapBuffers(s, false);
+}
+
+static void fatal(const char *why)
+{
+	while (aptMainLoop()) {
+		hidScanInput();
+		if (hidKeysDown() & KEY_START) break;
+		Surface t = screen(GFX_TOP);
+		ui_clear(t, 0xD6FD);
+		ui_text_top(t, 20, 100, why);
+		ui_text_top(t, 20, 124, "Press START to exit.");
+		present(GFX_TOP);
+		gspWaitForVBlank();
+	}
+}
+
+int main(void)
+{
+	gfxInit(GSP_RGB565_OES, GSP_RGB565_OES, false);
+	bool new3ds = false;
+	APT_CheckNew3DS(&new3ds);
+	osSetSpeedupEnable(true);
+	if (new3ds) { modes[2].fps = 20; mode_i = 2; }
+	hidSetRepeatParameters(20, 4);
+	ui_set_backdrop((const u16 *)bg_bin);
+	romfsInit();
+
+	mic_ok = mic_setup();
+	// New 3DS: a core of its own. Old 3DS: most of the shared system core.
+	if (!new3ds) APT_SetAppCpuTimeLimit(70);
+	const RecorderSetup rs = {
+		.ring = (new3ds ? 16 : 6) * 1024 * 1024, .index = 130000, .jpeg = 400 * 1024, .stack = 0x8000,
+		.media_cores = { new3ds ? 2 : 1, new3ds ? 1 : 0, new3ds ? 0 : -1 }, .media_prio = 0x2E,
+		.writer_core = 0, .writer_prio = 0x2C,
+		.quality = new3ds ? 82 : 75, .audio_div = 1, .dir = MG_VIDEOS,
+	};
+	if (!camera_setup() || !recorder_setup(&rs)) {
+		fatal("Not enough memory to start.");
+		goto out;
+	}
+	load_config();
+	recorder_set_gain(recorder_gain());
+	aptHook(&hook, on_apt, NULL);
+	start_capture();
+
+	char msg[96] = "";
+	bool msg_err = false, was_active = false, was_saving = false, stopped_low = false;
+	u64 msg_until = 0, next_space = 0, next_ui = 0;
+	s64 space = -1;
+	u32 seen = 0;
+	bool page = false, outside_on = outside_running();
+	int  outside_job = 0;                  // 2: show "one moment", 1: do it
+
+	while (aptMainLoop()) {
+		hidScanInput();
+		u32 down = hidKeysDown(), rep = hidKeysDownRepeat();
+		u64 now = osGetTime();
+		bool rec = recorder_active(), saving = recorder_saving();
+
+		Button b = BTN_NONE;
+		if (rep & KEY_TOUCH) {
+			touchPosition tp;
+			hidTouchRead(&tp);
+			b = ui_hit(tp.px, tp.py, page);
+			if (!(down & KEY_TOUCH) && b != BTN_GAIN_DOWN && b != BTN_GAIN_UP) b = BTN_NONE;
+		}
+		if (page) {
+			if (down & KEY_A) b = BTN_SWITCH;
+			if (down & KEY_X) b = BTN_SOURCE;
+			if (down & KEY_Y) b = BTN_HOTKEY;
+			if (down & (KEY_B | KEY_SELECT)) b = BTN_BACK;
+		} else {
+			if (down & (KEY_A | KEY_L)) b = BTN_REC;
+			if (down & KEY_X) b = BTN_CAMERA;
+			if (down & KEY_Y) b = BTN_AUTO;
+			if (down & KEY_R) b = BTN_MODE;
+			if (down & KEY_SELECT) b = BTN_OUTSIDE;
+			if (rep & (KEY_UP | KEY_RIGHT)) b = BTN_GAIN_UP;
+			if (rep & (KEY_DOWN | KEY_LEFT)) b = BTN_GAIN_DOWN;
+		}
+		if (outside_job == 1) {
+			outside_job = 0;
+			save_config();                         // the module reads it when it starts
+			const char *why = NULL;
+			if (outside_on) { if (!outside_stop()) why = "It did not stop. Restart the 3DS."; }
+			else why = outside_start();
+			outside_on = outside_running();
+			if (why) { snprintf(msg, sizeof msg, "%s", why); msg_err = true; msg_until = osGetTime() + 9000; }
+			next_ui = 0;
+		} else if (outside_job) outside_job--;
+
+		if (now >= next_space) {
+			next_space = now + (rec ? 2000 : 5000);
+			space = free_bytes();
+			if (rec && space >= 0 && space < (s64)LOW_SPACE) { stopped_low = true; recorder_stop(); }
+		}
+
+		switch (b) {
+		case BTN_REC:
+			if (rec) { recorder_stop(); break; }
+			if (saving) break;
+			msg_err = true;
+			msg_until = now + 5000;
+			if (!mic_ok) snprintf(msg, sizeof msg, "No microphone. Close other apps, then restart.");
+			else if (!camera_wanted || camera_error()) snprintf(msg, sizeof msg, "The camera did not start.");
+			else if (space >= 0 && space < (s64)(LOW_SPACE * 2)) snprintf(msg, sizeof msg, "SD card is full.");
+			else {
+				msg_until = 0;
+				stopped_low = false;
+				recorder_start(&modes[mode_i]);
+			}
+			break;
+		case BTN_GAIN_UP:   recorder_set_gain(recorder_gain() + 2); break;
+		case BTN_GAIN_DOWN: recorder_set_gain(recorder_gain() - 2); break;
+		case BTN_AUTO:      recorder_autogain(); break;
+		case BTN_CAMERA:
+		case BTN_MODE:
+			if (rec || saving) break;
+			camera_stop();
+			if (b == BTN_CAMERA) front = !front;
+			else mode_i = (mode_i + 1) % NMODES;
+			camera_wanted = camera_start(front, modes[mode_i].w, modes[mode_i].h, modes[mode_i].fps);
+			break;
+		case BTN_OUTSIDE: if (!rec && !saving) { page = true; msg_until = 0; outside_on = outside_running(); } break;
+		case BTN_BACK:    page = false; msg_until = 0; break;
+		case BTN_SWITCH:  if (!outside_job) { outside_job = 4; msg_until = 0; next_ui = 0; } break;
+		case BTN_SOURCE:  source = (source + 1) % SRC_COUNT; break;
+		case BTN_HOTKEY:  hotkey = (hotkey + 1) % HK_COUNT; break;
+		default: break;
+		}
+		if (down & KEY_START) {
+			if (rec) recorder_stop();
+			else if (!saving) break;
+		}
+
+		rec = recorder_active(); saving = recorder_saving();
+		if (rec != was_active) {
+			aptSetHomeAllowed(!rec);
+			aptSetSleepAllowed(!rec);
+			was_active = rec;
+			if (!rec) saving = was_saving = true;        // report even a very fast save
+		}
+		if (was_saving && !recorder_saving() && !rec) {
+			saving = false;
+			msg_err = recorder_error() != REC_OK || stopped_low;
+			if (recorder_error() != REC_OK) snprintf(msg, sizeof msg, "SD card error. The clip may be incomplete.");
+			else if (stopped_low) snprintf(msg, sizeof msg, "SD card is full. The clip was saved.");
+			else snprintf(msg, sizeof msg, "Saved %s", recorder_path() + 5);
+			msg_until = now + 8000;
+			next_space = 0;
+		}
+		was_saving = saving;
+
+		Level lv = recorder_level();
+		UiState u = {
+			.jack_plugged = osIsHeadsetConnected(), .mic_ok = mic_ok,
+			.recording = rec, .saving = saving, .autogain = recorder_autogain_active(),
+			.front_camera = front, .gain = recorder_gain(), .peak = lv.peak, .hold = lv.hold,
+			.clip = lv.clip_ms > 0, .seconds = recorder_seconds(), .minutes_left = minutes_left(space),
+			.dropped_pct = recorder_repeated_pct(), .mode = modes[mode_i].name, .fps = modes[mode_i].fps,
+			.message = now < msg_until ? msg : NULL, .message_is_error = msg_err,
+			.outside_page = page, .outside_on = outside_on, .outside_busy = outside_job != 0,
+			.source = sources[source], .hotkey = hotkeys[hotkey],
+		};
+
+		Frame *f = camera_acquire(seen);
+		if (f) {
+			seen = f->seq;
+			Surface t = screen(GFX_TOP);
+			ui_draw_frame(t, f->px, modes[mode_i].w, modes[mode_i].h, front);
+			camera_release(f);
+			ui_draw_overlay(t, &u);
+			present(GFX_TOP);
+		} else if (camera_error()) {
+			Surface t = screen(GFX_TOP);
+			char e[48];
+			snprintf(e, sizeof e, "Camera error %08lX", (unsigned long)camera_error());
+			ui_clear(t, 0xD6FD);
+			ui_text_top(t, 20, 108, e);
+			present(GFX_TOP);
+		}
+		if (now >= next_ui) {
+			next_ui = now + 45;
+			ui_draw_bottom(screen(GFX_BOTTOM), &u);
+			present(GFX_BOTTOM);
+		}
+		gspWaitForVBlank();
+	}
+
+	aptUnhook(&hook);
+	recorder_stop();
+	while (recorder_active()) svcSleepThread(5000000);
+	save_config();
+out:
+	recorder_teardown();
+	aptSetHomeAllowed(true);
+	aptSetSleepAllowed(true);
+	camera_teardown();
+	mic_teardown();
+	romfsExit();
+	gfxExit();
+	return 0;
+}

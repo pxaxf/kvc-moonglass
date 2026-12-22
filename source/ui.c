@@ -1,0 +1,319 @@
+#include "ui.h"
+#include "font_data.h"
+#include "level.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#define RGB(r, g, b) (uint16_t)(((r) >> 3) << 11 | ((g) >> 2) << 5 | ((b) >> 3))
+#define C_TEXT   RGB( 24,  50,  78)
+#define C_DIM    RGB( 58,  92, 124)
+#define C_WHITE  RGB(255, 255, 255)
+#define C_ICE    RGB( 96, 172, 226)
+#define C_DEEP   RGB( 44, 116, 180)
+#define C_RED    RGB(212,  42,  58)
+#define C_WINE   RGB(120,  14,  30)
+#define C_SHADE  RGB( 60, 106, 146)
+#define C_BLACK  0
+
+typedef struct { int x, y, w, h; } Rect;
+static const Rect R_STATUS  = {  10,   8, 300, 28 };
+static const Rect R_DOWN    = {  10,  80,  42, 36 };
+static const Rect R_UP      = { 106,  80,  42, 36 };
+static const Rect R_AUTO    = { 156,  80, 154, 36 };
+static const Rect R_REC     = {  10, 124, 138, 58 };
+static const Rect R_CAM     = { 156, 124,  73, 58 };
+static const Rect R_MODE    = { 237, 124,  73, 58 };
+static const Rect R_OUTSIDE = {  10, 190, 300, 28 };
+static const Rect R_HEAD    = {  10,   8, 300, 28 };
+static const Rect R_SWITCH  = {  10,  44, 300, 54 };
+static const Rect R_SOURCE  = {  10, 106, 176, 54 };
+static const Rect R_HOTKEY  = { 194, 106, 116, 54 };
+
+static const uint16_t *backdrop;
+void ui_set_backdrop(const uint16_t *px) { backdrop = px; }
+
+static inline uint16_t *at(Surface s, int x, int y) { return s.px + x * 240 + (239 - y); }
+
+static void fill(Surface s, int x, int y, int w, int h, uint16_t c)
+{
+	if (x < 0) { w += x; x = 0; }
+	if (y < 0) { h += y; y = 0; }
+	if (x + w > s.w) w = s.w - x;
+	if (y + h > 240) h = 240 - y;
+	if (h <= 0) return;
+	for (int i = 0; i < w; i++) {
+		uint16_t *p = at(s, x + i, y + h - 1);
+		for (int j = 0; j < h; j++) p[j] = c;
+	}
+}
+
+void ui_clear(Surface s, uint16_t c) { fill(s, 0, 0, s.w, 240, c); }
+
+static inline uint16_t mix(uint16_t bg, uint16_t fg, int a)  // a: 0..32
+{
+	uint32_t b = (bg | (uint32_t)bg << 16) & 0x07E0F81F, f = (fg | (uint32_t)fg << 16) & 0x07E0F81F;
+	b = (b + (((f - b) * (uint32_t)a) >> 5)) & 0x07E0F81F;
+	return (uint16_t)(b | b >> 16);
+}
+
+static inline void blend(Surface s, int x, int y, uint16_t c, int a)
+{
+	if (a <= 0 || x < 0 || y < 0 || x >= s.w || y >= 240) return;
+	uint16_t *p = at(s, x, y);
+	*p = mix(*p, c, a > 32 ? 32 : a);
+}
+
+// How far the rounded corner cuts into column `i` of a pane, in 1/16 pixel.
+static int corner(int i, int w, int r)
+{
+	float d = i < r ? r - i - .5f : i >= w - r ? i - (w - r) + .5f : 0;
+	return d <= 0 ? 0 : (int)((r - sqrtf(r * r - d * d)) * 16);
+}
+
+// A pane of glass: tint over whatever is behind it, brighter towards the top,
+// a white upper rim and a soft shadow below.
+static void glass(Surface s, Rect r, int rad, uint16_t tint, int top, int bottom)
+{
+	if (rad > r.h / 2) rad = r.h / 2;
+	for (int i = 0; i < r.w; i++) {
+		int c = corner(i, r.w, rad), full = c >> 4, part = 16 - (c & 15);
+		int x = r.x + i, y0 = r.y + full, y1 = r.y + r.h - 1 - full;
+		blend(s, x, y1 + 1, C_SHADE, 9);
+		blend(s, x, y1 + 2, C_SHADE, 4);
+		for (int y = y0; y <= y1; y++) {
+			int a = top + (bottom - top) * (y - r.y) / r.h;
+			if (y == y0 || y == y1) a = a * part / 16;
+			blend(s, x, y, tint, a);
+		}
+		blend(s, x, y0, C_WHITE, 24 * part / 16);
+		if (part < 16) blend(s, x, y0 + 1, C_WHITE, 24 * (16 - part) / 16);
+		blend(s, x, y1, C_WHITE, 9);
+	}
+	for (int y = r.y + rad; y < r.y + r.h - rad; y++) { blend(s, r.x, y, C_WHITE, 15); blend(s, r.x + r.w - 1, y, C_WHITE, 9); }
+}
+#define PANE(r)   glass(s, r, 10, C_WHITE, 17, 9)
+
+static void disc(Surface s, float cx, float cy, float r, uint16_t c)
+{
+	for (int y = (int)(cy - r - 1); y <= (int)(cy + r + 1); y++)
+		for (int x = (int)(cx - r - 1); x <= (int)(cx + r + 1); x++) {
+			float d = r + .5f - sqrtf((x - cx) * (x - cx) + (y - cy) * (y - cy));
+			if (d > 0) blend(s, x, y, c, d >= 1 ? 32 : (int)(d * 32));
+		}
+}
+
+static void eye(Surface s, float x, float y, float r, bool lit)
+{
+	disc(s, x, y, r, C_TEXT);
+	disc(s, x, y, r * .84f, C_DEEP);
+	disc(s, x, y, r * .60f, lit ? C_RED : C_DIM);
+	disc(s, x, y, r * .26f, lit ? C_WINE : C_TEXT);
+	disc(s, x - r * .24f, y - r * .28f, r * .14f, C_WHITE);
+}
+
+static int text_w(const Font *f, const char *t)
+{
+	int w = 0;
+	for (; *t; t++) if (*t >= f->lo && *t <= f->hi) w += f->gl[*t - f->lo].w;
+	return w;
+}
+
+static int text(Surface s, const Font *f, int x, int y, const char *t, uint16_t c)
+{
+	for (; *t; t++) {
+		if (*t < f->lo || *t > f->hi) continue;
+		const Glyph *g = &f->gl[*t - f->lo];
+		int i = 0;
+		for (int gy = 0; gy < f->h; gy++)
+			for (int gx = 0; gx < g->w; gx++, i++) {
+				int a = f->px[g->off + (i >> 1)] >> ((i & 1) * 4) & 15;
+				if (a) blend(s, x + gx, y + gy, c, a * 2 + (a >> 2));
+			}
+		x += g->w;
+	}
+	return x;
+}
+
+static void centred(Surface s, const Font *f, Rect r, const char *t, uint16_t c)
+{
+	text(s, f, r.x + (r.w - text_w(f, t)) / 2, r.y + (r.h - f->h) / 2, t, c);
+}
+static void right(Surface s, const Font *f, int x, int y, const char *t, uint16_t c) { text(s, f, x - text_w(f, t), y, t, c); }
+
+static void two_lines(Surface s, Rect r, const char *small, const char *big, uint16_t c)
+{
+	Rect a = { r.x, r.y + r.h / 2 - 23, r.w, 18 }, b = { r.x, r.y + r.h / 2 - 3, r.w, 24 };
+	PANE(r);
+	centred(s, &font_small, a, small, C_DIM);
+	centred(s, &font_mid, b, big, c);
+}
+
+static void footer(Surface s, const UiState *u, const char *left, const char *r)
+{
+	if (u->message) { text(s, &font_small, 14, 222, u->message, u->message_is_error ? C_WINE : C_TEXT); return; }
+	text(s, &font_small, 14, 222, left, C_TEXT);
+	right(s, &font_small, 306, 222, r, C_TEXT);
+}
+
+static void meter(Surface s, const UiState *u)
+{
+	const Rect m = { 14, 44, 292, 16 };                         // -54 .. 0 dBFS
+	glass(s, m, 8, C_WHITE, 6, 14);
+	int bar = level_bar(u->peak, m.w), hold = level_bar(u->hold, m.w), loud = m.w * 50 / 54;
+	for (int i = 0; i < bar; i++) {
+		int cut = (corner(i, m.w, 8) >> 4) + 2;
+		uint16_t c = i >= loud ? C_RED : mix(C_ICE, C_DEEP, i * 32 / loud);
+		for (int y = cut; y < m.h - cut; y++) blend(s, m.x + i, m.y + y, y < 7 ? mix(c, C_WHITE, 12) : c, 30);
+	}
+	if (hold > 10) for (int y = 3; y < m.h - 3; y++) { blend(s, m.x + hold - 2, m.y + y, C_TEXT, 28); blend(s, m.x + hold - 1, m.y + y, C_TEXT, 28); }
+	static const struct { int db; const char *t; } ticks[] = {{-48,"-48"},{-36,"-36"},{-24,"-24"},{-12,"-12"}};
+	for (int i = 0; i < 4; i++) {
+		int x = m.x + m.w * (54 + ticks[i].db) / 54;
+		text(s, &font_small, x - text_w(&font_small, ticks[i].t) / 2, 61, ticks[i].t, C_DIM);
+	}
+	if (u->clip) {
+		const Rect r = { 262, 62, 44, 15 };
+		glass(s, r, 7, C_RED, 32, 32);
+		centred(s, &font_small, r, "Clip", C_WHITE);
+	}
+}
+
+static void main_page(Surface s, const UiState *u)
+{
+	char t[56];
+	PANE(R_STATUS);
+	eye(s, 26, 22, 8, u->mic_ok && u->jack_plugged);
+	const char *st = !u->mic_ok ? "No microphone" : u->jack_plugged ? "Audio jack plugged in" : "Built-in mic (jack is empty)";
+	text(s, &font_mid, 42, 22 - font_mid.h / 2, st, u->mic_ok ? C_TEXT : C_WINE);
+	right(s, &font_mid, 300, 22 - font_mid.h / 2, "KvC", C_RED);
+	meter(s, u);
+
+	PANE(R_DOWN); centred(s, &font_mid, R_DOWN, "-", C_TEXT);
+	PANE(R_UP);   centred(s, &font_mid, R_UP,   "+", C_TEXT);
+	const Rect gl = { 52, 79, 54, 18 }, gv = { 52, 95, 54, 22 };
+	centred(s, &font_small, gl, "Mic gain", C_TEXT);
+	snprintf(t, sizeof t, "%d", u->gain);
+	centred(s, &font_mid, gv, t, C_TEXT);
+	if (u->autogain) glass(s, R_AUTO, 10, C_ICE, 30, 24); else PANE(R_AUTO);
+	centred(s, &font_mid, R_AUTO, u->autogain ? "Keep talking..." : "Y  Set gain for me", C_TEXT);
+
+	if (u->recording) {
+		glass(s, R_REC, 14, C_RED, 28, 31);
+		snprintf(t, sizeof t, "%02d:%02d", u->seconds / 60, u->seconds % 60);
+		centred(s, &font_big, R_REC, t, C_WHITE);
+	} else {
+		glass(s, R_REC, 14, C_WHITE, 21, 12);
+		eye(s, R_REC.x + 29, R_REC.y + 29, 17, !u->saving);
+		text(s, &font_mid, R_REC.x + 54, R_REC.y + 29 - font_mid.h / 2, u->saving ? "Saving..." : "A  Record", C_TEXT);
+	}
+	uint16_t c = u->recording || u->saving ? C_DIM : C_TEXT;
+	two_lines(s, R_CAM, "X  Camera", u->front_camera ? "Selfie" : "Back", c);
+	snprintf(t, sizeof t, "R  %d fps", u->fps);
+	two_lines(s, R_MODE, t, u->mode, c);
+
+	PANE(R_OUTSIDE);
+	text(s, &font_mid, 22, 204 - font_mid.h / 2, "SELECT  Record outside the app", c);
+	right(s, &font_mid, 300, 204 - font_mid.h / 2, u->outside_on ? "On" : "Off", u->outside_on ? C_RED : c);
+
+	if (u->recording) snprintf(t, sizeof t, "A  Stop");
+	else if (u->minutes_left >= 0) snprintf(t, sizeof t, "Space for about %d min", u->minutes_left);
+	else snprintf(t, sizeof t, "Checking SD card");
+	char r[40] = "START  Exit";
+	if (u->recording) snprintf(r, sizeof r, "%d%% repeated pictures", u->dropped_pct);
+	footer(s, u, t, r);
+}
+
+static void outside_page(Surface s, const UiState *u)
+{
+	PANE(R_HEAD);
+	text(s, &font_mid, 22, 22 - font_mid.h / 2, "Record outside the app", C_TEXT);
+	right(s, &font_mid, 300, 22 - font_mid.h / 2, "B  Back", C_TEXT);
+
+	if (u->outside_on) glass(s, R_SWITCH, 14, C_ICE, 30, 22); else glass(s, R_SWITCH, 14, C_WHITE, 21, 12);
+	eye(s, R_SWITCH.x + 29, R_SWITCH.y + 27, 17, u->outside_on);
+	text(s, &font_mid, 64, 57, u->outside_busy ? "One moment..." : u->outside_on ? "A  Turn off" : "A  Turn on", C_TEXT);
+	text(s, &font_small, 64, 75, u->outside_on ? "Ready in games and the HOME Menu" : "Stays on until the console is turned off", C_TEXT);
+
+	two_lines(s, R_SOURCE, "X  What to record", u->source, C_TEXT);
+	two_lines(s, R_HOTKEY, "Y  Start and stop", u->hotkey, C_TEXT);
+	text(s, &font_small, 14, 166, "Press both buttons in any game to start or stop.", C_TEXT);
+	text(s, &font_small, 14, 182, "The light next to the screen: red while recording,", C_TEXT);
+	text(s, &font_small, 14, 198, "green when saved, three red blinks if it did not work.", C_TEXT);
+	footer(s, u, "Videos are in /Moonglass", "");
+}
+
+void ui_draw_bottom(Surface s, const UiState *u)
+{
+	if (backdrop) memcpy(s.px, backdrop, 320 * 240 * 2); else ui_clear(s, RGB(190, 216, 236));
+	if (u->outside_page) outside_page(s, u); else main_page(s, u);
+}
+
+void ui_draw_overlay(Surface s, const UiState *u)
+{
+	if (!u->recording) return;
+	char t[24];
+	snprintf(t, sizeof t, "%02d:%02d", u->seconds / 60, u->seconds % 60);
+	Rect r = { 8, 8, text_w(&font_mid, t) + 38, 26 };
+	glass(s, r, 13, C_WHITE, 24, 18);
+	disc(s, 22, 21, 5, C_RED);
+	text(s, &font_mid, 34, 21 - font_mid.h / 2, t, C_TEXT);
+}
+
+void ui_text_top(Surface s, int x, int y, const char *t) { text(s, &font_mid, x, y, t, C_TEXT); }
+
+static bool in(Rect r, int x, int y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
+
+Button ui_hit(int x, int y, bool outside)
+{
+	static const struct { const Rect *r; Button b; } one[] = {
+		{&R_REC, BTN_REC}, {&R_DOWN, BTN_GAIN_DOWN}, {&R_UP, BTN_GAIN_UP}, {&R_AUTO, BTN_AUTO},
+		{&R_CAM, BTN_CAMERA}, {&R_MODE, BTN_MODE}, {&R_OUTSIDE, BTN_OUTSIDE} },
+	two[] = { {&R_HEAD, BTN_BACK}, {&R_SWITCH, BTN_SWITCH}, {&R_SOURCE, BTN_SOURCE}, {&R_HOTKEY, BTN_HOTKEY} };
+	if (outside) { for (int i = 0; i < 4; i++) if (in(*two[i].r, x, y)) return two[i].b; }
+	else for (int i = 0; i < 7; i++) if (in(*one[i].r, x, y)) return one[i].b;
+	return BTN_NONE;
+}
+
+// ------------------------------------------------------------ camera preview
+static int16_t t_rv[256], t_gu[256], t_gv[256], t_bu[256];
+static uint8_t clip8[768];
+static bool tables;
+
+void ui_draw_frame(Surface s, const uint8_t *yuyv, int w, int h, bool mirror)
+{
+	if (!tables) {
+		for (int i = 0; i < 256; i++) {
+			t_rv[i] = (int16_t)((359 * (i - 128)) >> 8);
+			t_gu[i] = (int16_t)((-88 * (i - 128)) >> 8);
+			t_gv[i] = (int16_t)((-183 * (i - 128)) >> 8);
+			t_bu[i] = (int16_t)((454 * (i - 128)) >> 8);
+		}
+		for (int i = 0; i < 768; i++) clip8[i] = i < 256 ? 0 : i < 512 ? (uint8_t)(i - 256) : 255;
+		tables = true;
+	}
+	const int step = w > s.w ? 2 : 1;
+	const int ow = w / step, x0 = (s.w - ow) / 2, stride = w * 2;
+	if (x0 > 0 && backdrop) {                     // pale margins instead of black bars
+		memcpy(s.px, backdrop, x0 * 480);
+		memcpy(s.px + (x0 + ow) * 240, backdrop + (320 - x0) * 240, x0 * 480);
+	} else if (x0 > 0) { fill(s, 0, 0, x0, 240, C_BLACK); fill(s, x0 + ow, 0, s.w - x0 - ow, 240, C_BLACK); }
+
+	// one source pair (Y0 U Y1 V) covers two output columns, or one when halving
+	for (int col = 0; col < ow; col += step == 1 ? 2 : 1) {
+		const uint8_t *p = yuyv + (step == 1 ? col * 2 : col * 4) + (h - 1) * stride;
+		int c0 = mirror ? ow - 1 - col : col;
+		int c1 = mirror ? c0 - 1 : c0 + 1;
+		uint16_t *d0 = s.px + (x0 + c0) * 240, *d1 = s.px + (x0 + c1) * 240;
+		for (int y = 0; y < 240; y++, p -= stride * step) {
+			int u = p[1], v = p[3];
+			int r = 256 + t_rv[v], g = 256 + t_gu[u] + t_gv[v], b = 256 + t_bu[u];
+			int l = p[0];
+			d0[y] = (uint16_t)((clip8[r + l] >> 3) << 11 | (clip8[g + l] >> 2) << 5 | clip8[b + l] >> 3);
+			if (step == 1) {
+				l = p[2];
+				d1[y] = (uint16_t)((clip8[r + l] >> 3) << 11 | (clip8[g + l] >> 2) << 5 | clip8[b + l] >> 3);
+			}
+		}
+	}
+}

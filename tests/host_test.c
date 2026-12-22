@@ -1,0 +1,92 @@
+// Runs the portable parts on a PC: encodes a synthetic clip to an .avi.
+//   make -C tests && tests/host_test out.avi
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "../source/avi.h"
+#include "../source/jpeg.h"
+#include "../source/level.h"
+
+static uint8_t clampb(double v) { return v < 0 ? 0 : v > 255 ? 255 : (uint8_t)v; }
+
+static void frame(uint8_t *d, int w, int h, int t)
+{
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w; x += 2) {
+			double v = 110 + 60 * sin((x + t * 6) * 0.03) + 40 * cos(y * 0.05);
+			int box = (x > (t * 8) % w && x < (t * 8) % w + 40 && y > 80 && y < 120);
+			uint8_t *p = d + (y * w + x) * 2;
+			p[0] = box ? 235 : clampb(v);
+			p[2] = box ? 235 : clampb(v + ((x ^ y) & 15) * 2);
+			p[1] = clampb(128 + 90 * sin(x * 0.01));
+			p[3] = clampb(128 + 90 * cos(y * 0.02));
+		}
+}
+
+int main(int argc, char **argv)
+{
+	int w = argc > 2 ? atoi(argv[2]) : 400, h = argc > 3 ? atoi(argv[3]) : 240;
+	int q = argc > 4 ? atoi(argv[4]) : 80;
+	const int fps = 20, frames = 60, spf = AVI_AUDIO_RATE / fps;
+	FILE *f = fopen(argc > 1 ? argv[1] : "out.avi", "wb");
+	if (!f) return 1;
+
+	uint8_t *yuv = malloc(w * h * 2), *jpg = malloc(w * h * 2), hdr[AVI_HEADER_SIZE], ck[8];
+	int16_t *pcm = malloc(spf * 2);
+	AviIndexEntry *idx = malloc(sizeof *idx * frames * 2);
+	AviInfo a = { .width = w, .height = h, .fps = fps };
+	jpeg_init(q);
+	avi_build_header(hdr, &a);
+	fwrite(hdr, 1, sizeof hdr, f);
+
+	uint32_t total = 0;
+	for (int i = 0; i < frames; i++) {
+		for (int k = 0; k < spf; k++)
+			pcm[k] = (int16_t)(12000 * sin(2 * M_PI * 440 * (i * spf + k) / AVI_AUDIO_RATE));
+		avi_chunk_header(ck, AVI_CK_AUDIO, spf * 2);
+		fwrite(ck, 1, 8, f); fwrite(pcm, 2, spf, f);
+		idx[a.index_entries++] = (AviIndexEntry){ AVI_CK_AUDIO, 0x10, a.movi_bytes + 4, spf * 2 };
+		a.movi_bytes += 8 + spf * 2; a.samples += spf; a.max_audio = spf * 2;
+
+		frame(yuv, w, h, i);
+		size_t n = (i % 10 == 9) ? 0 : jpeg_encode_yuyv(yuv, w, h, jpg, w * h * 2);  // 0 = repeated frame
+		if (i == 0) { FILE *r = fopen("frame0.yuv", "wb"); fwrite(yuv, 1, w * h * 2, r); fclose(r);
+		              r = fopen("frame0.jpg", "wb"); fwrite(jpg, 1, n, r); fclose(r); }
+		avi_chunk_header(ck, AVI_CK_VIDEO, n);
+		fwrite(ck, 1, 8, f); fwrite(jpg, 1, n, f); if (n & 1) fputc(0, f);
+		idx[a.index_entries++] = (AviIndexEntry){ AVI_CK_VIDEO, 0x10, a.movi_bytes + 4, n };
+		a.movi_bytes += 8 + n + (n & 1); a.frames++; total += n;
+		if (n > a.max_video) a.max_video = n;
+	}
+	avi_chunk_header(ck, AVI_CK_INDEX, a.index_entries * 16);
+	fwrite(ck, 1, 8, f); fwrite(idx, 16, a.index_entries, f);
+	avi_build_header(hdr, &a);
+	fseek(f, 0, SEEK_SET); fwrite(hdr, 1, sizeof hdr, f); fclose(f);
+	printf("%dx%d q%d: %d frames, average %u bytes\n", w, h, q, a.frames, total / frames);
+
+	// a too-small buffer must be refused, never overrun
+	memset(jpg, 0xA5, w * h * 2);
+	for (int i = 0; i < w * h * 2; i++) yuv[i] = rand();
+	size_t cap = 20000;
+	if (jpeg_encode_yuyv(yuv, w, h, jpg, cap) != 0) { puts("FAIL: overflow not refused"); return 1; }
+	for (int i = cap; i < w * h * 2; i++) if (jpg[i] != 0xA5) { puts("FAIL: wrote past end"); return 1; }
+
+	// AUTO gain must settle for a quiet and for a hot source (0.5 dB per step assumed)
+	for (double src = 60; src <= 6000; src *= 100) {
+		AutoGain g; autogain_start(&g); int gain = 40, pk = 0; int16_t s[654];
+		while (g.active) {
+			pk = 0;
+			for (int k = 0; k < 654; k++) {
+				double v = src * pow(10, gain * 0.5 / 20) * sin(k * 0.2);
+				s[k] = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+				if (abs(s[k]) > pk) pk = abs(s[k]);
+			}
+			gain = autogain_step(&g, s, 654, gain);
+		}
+		printf("autogain: source %.0f -> gain %d, peak %d\n", src, gain, pk);
+		if (pk < 6000 || pk > 14500) { puts("FAIL: autogain"); return 1; }
+	}
+	puts("OK");
+	return 0;
+}

@@ -1,0 +1,12 @@
+build/
+build-test/
+romfs/
+*.elf
+*.smdh
+*.3dsx
+/moonglass.cia
+*.map
+*.lst
+tests/host_test
+tests/*.avi
+tests/frame0.*
