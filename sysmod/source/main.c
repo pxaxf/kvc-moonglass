@@ -195,7 +195,7 @@ static void start(void)
 	const Mode m = { app ? 480 : 400, both ? 480 : 240, app || hw_new3ds ? 20 : 10, "", app };
 
 	mic_set_gain(set.gain);
-	mic_want_jack(set.own_mic != 1);
+	mic_want(set.mic);
 	const char *why = NULL;
 	if (!mic_setup() || !(camera ? camera_setup() : screens_setup(both)) || !recorder_setup(&rs)) why = "not enough free memory";
 	else {

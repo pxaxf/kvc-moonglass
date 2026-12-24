@@ -6,7 +6,7 @@ phone-style 3.5 mm plug.
 
 <img src="docs/recording.png" width="300" alt="Moonglass while recording: camera picture on the top screen, level meter and timer on the bottom screen">
 
-> **Status of 2.1.0:** the app runs on a real 3DS. New in 2.1.0, and so far only tested in an emulator:
+> **Status of 2.2.0:** the app runs on a real 3DS. New since 2.1.0, and so far only tested in an emulator:
 > choosing the jack mic, and saving into the 3DS Camera's folder. **Recording outside the app is
 > experimental:** the parts that touch the real console (starting through Luma3DS, reading a game's
 > screens and the mic chip) have not been confirmed on hardware. It can freeze the console. Save your
@@ -27,7 +27,7 @@ It replaces JackCam 1.0.0, the first version of this program. Old clips stay in 
 ## Connecting the mic
 
 The 3DS jack takes a 4-pole (TRRS) plug, like a phone headset. The Wireless GO II receiver has a
-3-pole (TRS) output, so **the cable that comes with it will not work alone**:
+3-pole (TRS) output, so the cable that comes with it does not fit electrically. The reliable way:
 
     transmitter  ~~~  receiver [3.5 mm out]  ---  TRS-to-TRRS cable  ---  3DS audio jack
 
@@ -35,10 +35,27 @@ The 3DS jack takes a 4-pole (TRRS) plug, like a phone headset. The Wireless GO I
   TRS-to-TRRS adapter (such as the RØDE SC4).
 - Set the receiver's output to its lowest level first (-24 dB), then raise it if needed.
 
+### With a 2-ring (TRS) plug
+
+Pushed all the way in, the sleeve of a 2-ring plug connects the console's mic contact to ground, and
+nothing can be heard. Pulled out by one contact, about 3 mm, the mic contact gets the plug's sleeve and
+the ground contact gets its ring, so the RØDE's signal lies exactly between the two:
+
+1. Turn the **3DS volume all the way down**, and do not charge the receiver or the 3DS meanwhile.
+2. Press **B** until the top line says **Mic: jack, half plugged**. This uses the jack even if the
+   console notices no plug.
+3. Speak, and pull the plug out slowly until the meter follows your voice. Fix it there with tape.
+
+This is worked out from the usual phone headset wiring and has not been confirmed on a console. A plug
+that is half in is easily moved, so check the meter before every clip. An adapter costs little and
+does not have this problem.
+
+### Which mic is recorded
+
 Left to itself, the 3DS only switches to the jack for sources that look like a phone headset. Moonglass
 therefore sets the choice in the sound chip: with something plugged in, the top line says
-**Mic: audio jack** and only the jack is recorded. **B** switches between the jack and the 3DS's own
-mic. Plain headphones have no mic, so use the 3DS's own with them.
+**Mic: audio jack** and only the jack is recorded. **B** switches between the jack, the
+half-plugged mode and the 3DS's own mic. Plain headphones have no mic, so use the 3DS's own with them.
 
 To check, scratch the 3DS next to its own mic hole, then speak into the RØDE: only the RØDE should move
 the meter. If the meter stays empty, the sound does not reach the console: check the cable (4 poles, the
@@ -52,7 +69,7 @@ the console reported is in `/3ds/moonglass/app.log`.
 | **A** or **L** | start / stop recording |
 | **Y** | set the gain for you: talk normally for 6 seconds |
 | D-pad | gain up / down |
-| **B** | mic: audio jack / the 3DS's own |
+| **B** | mic: audio jack / jack with a half-plugged 2-ring plug / the 3DS's own |
 | **X** | back camera / selfie camera |
 | **R** | change picture size and frame rate |
 | **SELECT** | record outside the app |

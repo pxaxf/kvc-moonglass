@@ -28,7 +28,8 @@ static const char *const sources[SRC_COUNT] = { "Top screen", "Both screens", "B
 static const char *const hotkeys[HK_COUNT] = { "L + SELECT", "R + SELECT", "X + SELECT" };
 
 static int  mode_i, source, hotkey;
-static bool own_mic, front, mic_ok, camera_wanted;
+static MicChoice mic_choice;
+static bool front, mic_ok, camera_wanted;
 static aptHookCookie hook;
 
 static void start_capture(void)
@@ -52,8 +53,8 @@ static void load_config(void)
 	Settings t = { recorder_gain(), mode_i, 0, SRC_TOP, HK_L_SELECT, -1 };
 	settings_load(&t);
 	recorder_set_gain(t.gain);
-	if (t.own_mic >= 0 && t.mode >= 0 && t.mode < NMODES) mode_i = t.mode;   // 2.0 had other modes
-	own_mic = t.own_mic == 1;
+	if (t.mic >= 0 && t.mode >= 0 && t.mode < NMODES) mode_i = t.mode;   // 2.0 had other modes
+	mic_choice = t.mic > 0 ? (MicChoice)t.mic : MIC_JACK;
 	front = t.front == 1;
 	source = t.source;
 	hotkey = t.hotkey;
@@ -65,7 +66,7 @@ static void save_config(void)
 	mkdir(MG_DIR, 0777);
 	FILE *f = fopen(MG_CONFIG, "w");
 	if (!f) return;
-	fprintf(f, "%d %d %d %d %d %d\n", recorder_gain(), mode_i, front ? 1 : 0, source, hotkey, own_mic ? 1 : 0);
+	fprintf(f, "%d %d %d %d %d %d\n", recorder_gain(), mode_i, front ? 1 : 0, source, hotkey, mic_choice);
 	fclose(f);
 }
 
@@ -77,8 +78,8 @@ static void log_jack(JackState j)
 	const char *path = MG_DIR "/app.log";
 	FILE *f = fopen(path, stat(path, &st) == 0 && st.st_size > 32768 ? "w" : "a");
 	if (!f) return;
-	fprintf(f, MG_VERSION " mic: %s, register %02X, result %08lX, plug %d\n",
-	        j == JACK_ON ? "jack" : j == JACK_OFF ? "console decides" : "FAILED",
+	fprintf(f, MG_VERSION " choice %d, mic: %s, register %02X, result %08lX, plug %d\n",
+	        mic_choice, j == JACK_ON ? "jack" : j == JACK_OFF ? "console decides" : "FAILED",
 	        jackmic_register(), (unsigned long)jackmic_error(), osIsHeadsetConnected());
 	fclose(f);
 }
@@ -206,7 +207,7 @@ int main(void)
 
 		if (now >= next_jack) {                    // also after plugging in or out
 			next_jack = now + 700;
-			jack = jackmic_step(!own_mic);
+			jack = jackmic_step(mic_choice);
 			if (jack != logged) { logged = jack; quiet_since = now; log_jack(jack); }
 		}
 		if (now >= next_space) {
@@ -233,7 +234,11 @@ int main(void)
 		case BTN_GAIN_UP:   recorder_set_gain(recorder_gain() + 2); break;
 		case BTN_GAIN_DOWN: recorder_set_gain(recorder_gain() - 2); break;
 		case BTN_AUTO:      recorder_autogain(); break;
-		case BTN_MIC:       if (!rec) { own_mic = !own_mic; next_jack = 0; quiet_since = now; } break;
+		case BTN_MIC:       if (!rec) {
+				// jack -> jack always -> the 3DS's own
+				mic_choice = mic_choice == MIC_JACK ? MIC_JACK_ALWAYS : mic_choice == MIC_JACK_ALWAYS ? MIC_OWN : MIC_JACK;
+				next_jack = 0; quiet_since = now; msg_until = 0;
+			} break;
 		case BTN_CAMERA:
 		case BTN_MODE:
 			if (rec || saving) break;
@@ -280,12 +285,14 @@ int main(void)
 		if (lv.hold > 60 || jack != JACK_ON) quiet_since = now;
 		bool dead = jack == JACK_ON && now - quiet_since > 4000;
 		UiState u = {
-			.want_jack = !own_mic, .jack_on = jack == JACK_ON, .jack_failed = jack == JACK_FAILED, .mic_ok = mic_ok,
+			.want_jack = mic_choice != MIC_OWN, .jack_always = mic_choice == MIC_JACK_ALWAYS, .jack_on = jack == JACK_ON, .jack_failed = jack == JACK_FAILED, .mic_ok = mic_ok,
 			.recording = rec, .saving = saving, .autogain = recorder_autogain_active(),
 			.front_camera = front, .gain = recorder_gain(), .peak = lv.peak, .hold = lv.hold,
 			.clip = lv.clip_ms > 0, .seconds = recorder_seconds(), .minutes_left = minutes_left(space),
 			.dropped_pct = recorder_repeated_pct(), .mode = modes[mode_i].name, .fps = modes[mode_i].fps,
-			.message = now < msg_until ? msg : dead && !page ? "No sound from the jack: check cable (4 poles) and mic." : NULL,
+			.message = now < msg_until ? msg : !dead || page ? NULL : mic_choice == MIC_JACK_ALWAYS
+			         ? "No sound: move the plug slowly out, about 3 mm."
+			         : "No sound. 2-ring plug? Press B, pull it out 3 mm.",
 			.message_is_error = now < msg_until ? msg_err : true,
 			.outside_page = page, .outside_on = outside_on, .outside_busy = outside_job != 0,
 			.source = sources[source], .hotkey = hotkeys[hotkey],

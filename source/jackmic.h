@@ -8,9 +8,13 @@
 
 typedef enum { JACK_OFF, JACK_ON, JACK_FAILED } JackState;
 
-// want = true: use the jack while something is plugged in. Call about once a
-// second; it only writes when needed. want = false gives the choice back.
-JackState jackmic_step(bool want);
+// What the B button chooses (kept as a number in the settings file).
+typedef enum { MIC_JACK, MIC_OWN, MIC_JACK_ALWAYS, MIC_CHOICES } MicChoice;
+
+// MIC_JACK uses the jack while something is plugged in, MIC_JACK_ALWAYS also
+// when the console notices no plug (a 3-pole plug that is only halfway in).
+// MIC_OWN gives the choice back. Call about once a second; writes only when needed.
+JackState jackmic_step(MicChoice want);
 void      jackmic_release(void);
 Result    jackmic_error(void);
 u8        jackmic_register(void);     // last value read, for the log

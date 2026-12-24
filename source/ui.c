@@ -186,10 +186,10 @@ static void main_page(Surface s, const UiState *u)
 	eye(s, 26, 22, 8, u->mic_ok && u->jack_on);
 	const char *st = !u->mic_ok ? "No microphone"
 	               : u->jack_failed ? "Jack mic could not be set"
-	               : u->jack_on ? "Mic: audio jack"
+	               : u->jack_on ? (u->jack_always ? "Mic: jack, half plugged" : "Mic: audio jack")
 	               : u->want_jack ? "Mic: 3DS (nothing in the jack)" : "Mic: 3DS";
 	int e = text(s, &font_mid, 42, 22 - font_mid.h / 2, st, u->mic_ok && !u->jack_failed ? C_TEXT : C_WINE);
-	if (e < 230) text(s, &font_small, e + 10, 22 - font_small.h / 2, "B  Change", C_DIM);
+	text(s, &font_small, e + 10, 22 - font_small.h / 2, e < 190 ? "B  Change" : "B", C_DIM);
 	right(s, &font_mid, 300, 22 - font_mid.h / 2, "KvC", C_RED);
 	meter(s, u);
 

@@ -67,7 +67,7 @@ bool mic_start(void) { m0 = svcGetSystemTick(); pos = 0; return true; }
 void mic_stop(void) {}
 void mic_teardown(void) {}
 void mic_step(void) {}
-void mic_want_jack(bool on) { (void)on; }
+void mic_want(int c) { (void)c; }
 void mic_set_gain(int g) { (void)g; }
 static u64 due(void) { return (svcGetSystemTick() - m0) / 16384; }
 void mic_discard(void) { pos = due(); }

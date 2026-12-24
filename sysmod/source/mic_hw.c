@@ -38,7 +38,7 @@ static u32    fresh;
 static vu8    run, mine;
 static Thread thread;
 static int    want_gain = 40;
-static bool   want_jack = true;
+static MicChoice want_mic = MIC_JACK;
 static bool   gain_set;
 static u32    gain_was;
 
@@ -255,7 +255,7 @@ void mic_step(void)
 	if (!run) return;
 	if (svcGetSystemTick() >= next_jack) {
 		next_jack = svcGetSystemTick() + SYSCLOCK_ARM11;
-		jackmic_step(want_jack);
+		jackmic_step(want_mic);
 	}
 	if (mine) return;
 	u16 c = MIC_CNT & CNT_SETUP;
@@ -320,7 +320,7 @@ void mic_stop(void)
 
 void mic_teardown(void) { mic_stop(); buf = NULL; }
 void mic_set_gain(int g) { want_gain = g; }
-void mic_want_jack(bool on) { want_jack = on; }
+void mic_want(int choice) { want_mic = (MicChoice)choice; }
 void mic_discard(void) { rpos = wpos; }
 
 int mic_read(s16 *dst, int max)

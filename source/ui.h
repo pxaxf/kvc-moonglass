@@ -14,7 +14,7 @@ typedef enum {
 } Button;
 
 typedef struct {
-	bool want_jack, jack_on, jack_failed, mic_ok, recording, saving, autogain, front_camera;
+	bool want_jack, jack_always, jack_on, jack_failed, mic_ok, recording, saving, autogain, front_camera;
 	int  gain, peak, hold;
 	bool clip;
 	int  seconds;            // recording time

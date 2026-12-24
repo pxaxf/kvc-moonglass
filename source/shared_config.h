@@ -4,7 +4,7 @@
 #include <3ds.h>
 #include <stdio.h>
 
-#define MG_VERSION      "2.1.0"
+#define MG_VERSION      "2.2.0"
 #define MG_APP_TID      0x000400000F4B5600ull
 #define MG_MODULE_TID   0x0004013000F4B502ull
 #define MG_MODULE_FILE  "/luma/sysmodules/0004013000F4B502.cxi"
@@ -17,7 +17,7 @@
 typedef enum { SRC_TOP, SRC_BOTH, SRC_CAM_BACK, SRC_CAM_FRONT, SRC_COUNT } Source;
 typedef enum { HK_L_SELECT, HK_R_SELECT, HK_X_SELECT, HK_COUNT } Hotkey;
 
-typedef struct { int gain, mode, front, source, hotkey, own_mic; } Settings;   // own_mic: 1 = never the jack
+typedef struct { int gain, mode, front, source, hotkey, mic; } Settings;   // mic: a MicChoice
 
 static inline u32 hotkey_mask(int h)
 {
@@ -29,7 +29,8 @@ static inline bool settings_load(Settings *s)
 	FILE *f = fopen(MG_CONFIG, "r");
 	if (!f) return false;
 	Settings t = {0};
-	bool ok = fscanf(f, "%d %d %d %d %d %d", &t.gain, &t.mode, &t.front, &t.source, &t.hotkey, &t.own_mic) >= 5
+	bool ok = fscanf(f, "%d %d %d %d %d %d", &t.gain, &t.mode, &t.front, &t.source, &t.hotkey, &t.mic) >= 5
+	       && t.mic >= 0 && t.mic <= 2
 	       && t.gain >= 0 && t.gain <= 119 && t.source >= 0 && t.source < SRC_COUNT
 	       && t.hotkey >= 0 && t.hotkey < HK_COUNT;
 	fclose(f);
