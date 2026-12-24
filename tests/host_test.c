@@ -4,7 +4,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../source/adpcm.h"
 #include "../source/avi.h"
+#include "../source/dcim.h"
 #include "../source/jpeg.h"
 #include "../source/level.h"
 
@@ -86,6 +88,34 @@ int main(int argc, char **argv)
 		}
 		printf("autogain: source %.0f -> gain %d, peak %d\n", src, gain, pk);
 		if (pk < 6000 || pk > 14500) { puts("FAIL: autogain"); return 1; }
+	}
+	// sound for the 3DS Camera: tone in, blocks out as a .wav body for ffmpeg to judge
+	{
+		enum { N = 32728 * 3 };
+		static int16_t in[N], out[N]; static uint8_t blk[ADPCM_BLOCK];
+		for (int div = 1; div <= 2; div++) {
+			int n = N / div, m = 0;
+			for (int i = 0; i < n; i++) in[i] = (int16_t)(12000 * sin(2 * M_PI * 440 * i * div / 32728.498) + (div == 1 ? 6000 * sin(2 * M_PI * 14000 * i / 32728.498) : 0));
+			Resampler r; resample_init(&r, div);
+			for (int i = 0; i < n; i += 500) m += resample(&r, in + i, n - i < 500 ? n - i : 500, out + m);
+			char name[16]; snprintf(name, sizeof name, "tone%d.adpcm", div);
+			FILE *g = fopen(name, "wb"); Adpcm c = {0}; int blocks = 0;
+			for (; (blocks + 1) * ADPCM_SAMPLES <= m; blocks++) { adpcm_block(&c, out + blocks * ADPCM_SAMPLES, blk); fwrite(blk, 1, sizeof blk, g); }
+			fclose(g);
+			printf("resampled 3 s: %d samples (48000 wanted), %d blocks\n", m, blocks);
+			if (abs(m - 48000) > 3) { puts("FAIL: resampler"); return 1; }
+		}
+	}
+	// camera folder naming
+	{
+		char p[64];
+		if (system("rm -rf dcimtest")) return 1;
+		if (!dcim_next(p, sizeof p) || strcmp(p, "dcimtest/100NIN03/HNI_0001.AVI")) { printf("FAIL: %s\n", p); return 1; }
+		if (system("touch dcimtest/100NIN03/HNI_0041.JPG dcimtest/100NIN03/HNI_0007.MPO; mkdir dcimtest/100APPLE")) return 1;
+		if (!dcim_next(p, sizeof p) || strcmp(p, "dcimtest/100NIN03/HNI_0042.AVI")) { printf("FAIL: %s\n", p); return 1; }
+		if (system("for i in $(seq -w 1 100); do touch dcimtest/100NIN03/HNI_0$i.JPG; done")) return 1;
+		if (!dcim_next(p, sizeof p) || strcmp(p, "dcimtest/101NIN03/HNI_0101.AVI")) { printf("FAIL: %s\n", p); return 1; }
+		if (system("rm -rf dcimtest")) return 1;
 	}
 	puts("OK");
 	return 0;

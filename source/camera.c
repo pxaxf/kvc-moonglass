@@ -6,7 +6,7 @@
 #ifdef MOONGLASS_MODULE
 #define CAMERA_CORE 1
 #define NFRAMES 3                         // filling, newest, encoding
-#define MAX_BYTES (400 * 240 * 2)
+#define MAX_BYTES (480 * 240 * 2)
 #else
 #define CAMERA_CORE 0
 #define NFRAMES 4                         // ... and one on screen
@@ -42,7 +42,10 @@ static int pick_free(void)
 static Result configure(u32 *unit)
 {
 	Result r;
-	if (R_FAILED(r = CAMU_SetSize(cfg.select, cfg.size, CONTEXT_A))) return r;
+	// 480x240, the 3DS Camera's own video size: the middle of the full picture
+	r = cfg.w == 480 ? CAMU_SetDetailSize(cfg.select, 480, 240, 0, 80, 639, 399, CONTEXT_A)
+	                 : CAMU_SetSize(cfg.select, cfg.size, CONTEXT_A);
+	if (R_FAILED(r)) return r;
 	if (R_FAILED(r = CAMU_SetOutputFormat(cfg.select, OUTPUT_YUV_422, CONTEXT_A))) return r;
 	if (R_FAILED(r = CAMU_SetFrameRate(cfg.select, cfg.rate))) return r;
 	CAMU_SetNoiseFilter(cfg.select, true);

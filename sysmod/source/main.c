@@ -183,18 +183,19 @@ static void start(void)
 	if (hw_module_present(MG_OTHER_TID)) { fail("3DS Recorder is running and uses the mic as well"); return; }
 
 	camera = set.source >= SRC_CAM_BACK;
-	const bool both = set.source == SRC_BOTH;
+	const bool both = set.source == SRC_BOTH, app = !both;    // app: a video for the 3DS Camera
 	// Old 3DS: pictures are made in the time the game leaves unused on its own core.
 	// New 3DS: core 2, which games leave alone.
 	RecorderSetup rs = {
-		.ring = hw_new3ds ? 3 * MB : 3 * MB / 2, .index = 32000, .jpeg = 224 * 1024, .stack = 0x2000,
+		.ring = hw_new3ds ? 3 * MB : 3 * MB / 2, .index = 32000, .jpeg = 224 * 1024, .stack = 0x3000,
 		.media_cores = { hw_new3ds ? 2 : 0, 1, -1 }, .media_prio = 0x3F,
 		.writer_core = 1, .writer_prio = 0x3E,
 		.quality = hw_new3ds ? 80 : 72, .audio_div = 2, .dir = MG_VIDEOS,
 	};
-	const Mode m = { 400, both ? 480 : 240, hw_new3ds ? 20 : both ? 10 : 15, "" };
+	const Mode m = { app ? 480 : 400, both ? 480 : 240, app || hw_new3ds ? 20 : 10, "", app };
 
 	mic_set_gain(set.gain);
+	mic_want_jack(set.own_mic != 1);
 	const char *why = NULL;
 	if (!mic_setup() || !(camera ? camera_setup() : screens_setup(both)) || !recorder_setup(&rs)) why = "not enough free memory";
 	else {

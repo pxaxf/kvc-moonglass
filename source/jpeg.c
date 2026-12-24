@@ -1,4 +1,4 @@
-// Baseline JPEG encoder for packed YUYV 4:2:2 camera frames.
+// Baseline JPEG encoder for packed YUYV camera frames, 4:2:0 output.
 //
 // The 3DS camera can deliver YUYV directly, so there is no colour conversion:
 // samples go straight into the DCT (AAN algorithm, integer), then through a
@@ -211,7 +211,7 @@ static uint8_t *put_header(uint8_t *p, int w, int h)
 		memcpy(p, q_out[t], 64); p += 64;
 	}
 	const uint8_t sof[] = {0xFF,0xC0,0,17,8,(uint8_t)(h>>8),(uint8_t)h,(uint8_t)(w>>8),(uint8_t)w,
-	                       3, 1,0x21,0, 2,0x11,1, 3,0x11,1};
+	                       3, 1,0x22,0, 2,0x11,1, 3,0x11,1};
 	memcpy(p, sof, sizeof sof); p += sizeof sof;
 	p = put_dht(p, 0x00, dc_lum_bits, dc_vals, 12);
 	p = put_dht(p, 0x10, ac_lum_bits, ac_lum_vals, 162);
@@ -223,7 +223,7 @@ static uint8_t *put_header(uint8_t *p, int w, int h)
 }
 
 #define HEADER_ROOM 700
-#define MCU_ROOM    2048   // more than four worst-case blocks incl. byte stuffing
+#define MCU_ROOM    2600   // more than six worst-case blocks incl. byte stuffing
 
 static struct { Bits b; const uint8_t *limit; uint8_t *start; int dc[3]; int width; int ok; } js;
 
@@ -240,28 +240,31 @@ void jpeg_begin(int width, int height, uint8_t *dst, size_t cap)
 
 void jpeg_strip(const uint8_t *src)
 {
-	int32_t y0[64], y1[64], cb[64], cr[64];
+	int32_t y0[64], y1[64], y2[64], y3[64], cb[64], cr[64];
 	const int stride = js.width * 2;
 	if (!js.ok) return;
 	Bits b = js.b;
 	for (int mx = 0; mx < js.width; mx += 16) {
 		if (b.p > js.limit) { js.ok = 0; return; }
 		const uint8_t *s = src + mx * 2;
-		for (int r = 0; r < 64; r += 8, s += stride) {
+		for (int r = 0; r < 64; r += 8, s += stride * 2) {
+			const uint8_t *t = s + stride;
+			// two picture rows make one row of colour; rows 0-7 fill the upper blocks
+			int32_t *l = r < 32 ? y0 + r * 2 : y2 + (r - 32) * 2, *m = r < 32 ? y1 + r * 2 : y3 + (r - 32) * 2;
 			for (int i = 0; i < 4; i++) {
-				const uint8_t *a = s + i * 4, *c = a + 16;
-				y0[r + i*2]     = a[0] - 128;
-				cb[r + i]       = a[1] - 128;
-				y0[r + i*2 + 1] = a[2] - 128;
-				cr[r + i]       = a[3] - 128;
-				y1[r + i*2]     = c[0] - 128;
-				cb[r + i + 4]   = c[1] - 128;
-				y1[r + i*2 + 1] = c[2] - 128;
-				cr[r + i + 4]   = c[3] - 128;
+				const uint8_t *a = s + i * 4, *c = a + 16, *d = t + i * 4, *e = d + 16;
+				l[i*2] = a[0] - 128; l[i*2 + 1] = a[2] - 128; l[i*2 + 8] = d[0] - 128; l[i*2 + 9] = d[2] - 128;
+				m[i*2] = c[0] - 128; m[i*2 + 1] = c[2] - 128; m[i*2 + 8] = e[0] - 128; m[i*2 + 9] = e[2] - 128;
+				cb[r + i]     = ((a[1] + d[1]) >> 1) - 128;
+				cr[r + i]     = ((a[3] + d[3]) >> 1) - 128;
+				cb[r + i + 4] = ((c[1] + e[1]) >> 1) - 128;
+				cr[r + i + 4] = ((c[3] + e[3]) >> 1) - 128;
 			}
 		}
 		encode_block(&b, y0, 0, &js.dc[0]);
 		encode_block(&b, y1, 0, &js.dc[0]);
+		encode_block(&b, y2, 0, &js.dc[0]);
+		encode_block(&b, y3, 0, &js.dc[0]);
 		encode_block(&b, cb, 1, &js.dc[1]);
 		encode_block(&b, cr, 1, &js.dc[2]);
 	}
@@ -280,6 +283,6 @@ size_t jpeg_end(void)
 size_t jpeg_encode_yuyv(const uint8_t *src, int width, int height, uint8_t *dst, size_t cap)
 {
 	jpeg_begin(width, height, dst, cap);
-	for (int y = 0; y < height; y += 8) jpeg_strip(src + y * width * 2);
+	for (int y = 0; y < height; y += 16) jpeg_strip(src + y * width * 2);
 	return jpeg_end();
 }

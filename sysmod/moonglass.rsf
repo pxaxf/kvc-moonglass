@@ -106,6 +106,7 @@ AccessControlInfo:
     - APT:U
     - APT:A
     - cam:u
+    - cdc:CHK # which mic
   FileSystemAccess:
     - DirectSdmc
     - DirectSdmcWrite

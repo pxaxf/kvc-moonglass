@@ -10,6 +10,9 @@
 | [Steveice10/buildtools](https://github.com/Steveice10/buildtools) | `meta/moonglass.rsf` is based on its template | MIT, © 2016-2020 Steveice10 |
 | [IBM Plex Sans Condensed](https://github.com/IBM/plex) | the glyphs in `source/font_data.h` and the banner | SIL Open Font License 1.1, © IBM Corp. |
 
+The meaning of the codec's mic selection bits comes from the documentation in
+[libn3ds](https://github.com/profi200/libn3ds) (no code used).
+
 Build tools, not part of the app: [makerom](https://github.com/3DSGuy/Project_CTR),
 [3ds-bannertool](https://github.com/carstene1ns/3ds-bannertool).
 

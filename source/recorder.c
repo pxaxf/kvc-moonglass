@@ -7,8 +7,10 @@
 // every 8192 ticks). Video frames are placed by system tick, so picture and
 // sound cannot drift apart however long the clip gets.
 #include "recorder.h"
+#include "adpcm.h"
 #include "avi.h"
 #include "camera.h"
+#include "dcim.h"
 #include "jpeg.h"
 #include "mem.h"
 #include "mic.h"
@@ -27,6 +29,9 @@
 #define AUDIO_RESERVE    (ring_cap / 16)  // ring space video may not use
 #define PCM_CAP          16384
 #define PCM_CHUNK        3273             // 0.1 s
+#ifndef CAMERA_APP_SECS
+#define CAMERA_APP_SECS  598              // the 3DS Camera takes videos up to 10 minutes
+#endif
 #define WRITE_MIN        (64 * 1024)
 #define WRITE_MAX        (256 * 1024)
 
@@ -164,8 +169,11 @@ static struct {
 	bool open;
 	AviInfo info;
 	u64 t0;
-	u32 repeated;
+	u64 heard;                            // samples taken from the mic, before any conversion
+	u32 last_jpeg;                        // size of the picture still in jpeg_buf
 	int part;
+	Adpcm adpcm;
+	Resampler rs;
 } seg;
 
 static Mode           mode;
@@ -201,14 +209,29 @@ static bool put_chunk(u32 id, const void *data, u32 n, u32 reserve)
 		if (!n) clip_repeated++;
 		if (n > seg.info.max_video) seg.info.max_video = n;
 	} else {
-		seg.info.samples += n / 2;
+		seg.info.samples += seg.info.block ? (u32)seg.info.block_samples : n / 2;
 		if (n > seg.info.max_audio) seg.info.max_audio = n;
 	}
 	return true;
 }
 
+static void flush_blocks(void)            // whole ADPCM blocks only
+{
+	u8 out[ADPCM_BLOCK];
+	int done = 0;
+	while (pcm_n - done >= ADPCM_SAMPLES) {
+		Adpcm before = seg.adpcm;
+		adpcm_block(&seg.adpcm, pcm + done, out);
+		if (!put_chunk(AVI_CK_AUDIO, out, sizeof out, 0)) { seg.adpcm = before; break; }
+		done += ADPCM_SAMPLES;
+	}
+	pcm_n -= done;
+	memmove(pcm, pcm + done, pcm_n * 2);
+}
+
 static void flush_pcm(void)
 {
+	if (mode.camera_app) { flush_blocks(); return; }
 	if (pcm_n && put_chunk(AVI_CK_AUDIO, pcm, pcm_n * 2, 0)) pcm_n = 0;
 }
 
@@ -218,9 +241,19 @@ static void open_segment(u64 t0)
 	memset(&seg.info, 0, sizeof seg.info);
 	seg.info.width = mode.w; seg.info.height = mode.h; seg.info.fps = mode.fps;
 	seg.info.rate = AVI_AUDIO_RATE / cfg.audio_div;
+	seg.heard = 0;
+	seg.last_jpeg = 0;
+	if (mode.camera_app) {
+		seg.info.rate = ADPCM_RATE;
+		seg.info.block = ADPCM_BLOCK;
+		seg.info.block_samples = ADPCM_SAMPLES;
+		memset(&seg.adpcm, 0, sizeof seg.adpcm);
+		if (!seg.part) resample_init(&seg.rs, cfg.audio_div);
+	}
 	seg.t0 = t0;
 	seg.part++;
-	if (seg.part == 1) snprintf(cur_path, sizeof cur_path, "%s.avi", base_path);
+	if (mode.camera_app && dcim_next(cur_path, sizeof cur_path)) { }
+	else if (seg.part == 1) snprintf(cur_path, sizeof cur_path, "%s.avi", base_path);
 	else               snprintf(cur_path, sizeof cur_path, "%s_%d.avi", base_path, seg.part);
 	ring_cmd(CMD_OPEN, cur_path, NULL);
 	if (hdr) {
@@ -234,7 +267,12 @@ static void open_segment(u64 t0)
 static void close_segment(void)
 {
 	if (!seg.open) return;
+	if (mode.camera_app && pcm_n) {       // fill the last block
+		int want = (pcm_n + ADPCM_SAMPLES - 1) / ADPCM_SAMPLES * ADPCM_SAMPLES;
+		if (want <= PCM_CAP) { memset(pcm + pcm_n, 0, (want - pcm_n) * 2); pcm_n = want; }
+	}
 	flush_pcm();
+	pcm_n = 0;
 	u32 bytes = seg.info.index_entries * 16;
 	u8 h[8];
 	avi_chunk_header(h, AVI_CK_INDEX, bytes);
@@ -251,12 +289,20 @@ static void close_segment(void)
 static void feed_audio(const s16 *s, int n)
 {
 	while (n > 0) {
-		int k = PCM_CAP - pcm_n;
-		if (k > n) k = n;
-		memcpy(pcm + pcm_n, s, k * 2);
-		pcm_n += k; s += k; n -= k;
-		if (pcm_n >= PCM_CHUNK) flush_pcm();
-		if (pcm_n == PCM_CAP) return;    // ring is full; keep_audio_time() fills the gap later
+		int room = PCM_CAP - pcm_n, k = n;
+		if (mode.camera_app) {
+			if (room < 1100) return;          // ring is full; keep_audio_time() fills the gap later
+			if (k > 1024) k = 1024;
+			pcm_n += resample(&seg.rs, s, k, pcm + pcm_n);
+			if (pcm_n >= ADPCM_SAMPLES) flush_pcm();
+		} else {
+			if (!room) return;
+			if (k > room) k = room;
+			memcpy(pcm + pcm_n, s, k * 2);
+			pcm_n += k;
+			if (pcm_n >= PCM_CHUNK) flush_pcm();
+		}
+		seg.heard += k; s += k; n -= k;
 	}
 }
 
@@ -264,15 +310,27 @@ static void feed_audio(const s16 *s, int n)
 // that sound stays in step with the picture.
 static void keep_audio_time(void)
 {
-	static const s16 silence[4096];
+	static const s16 silence[2048];
+	const s64 hz = AVI_AUDIO_RATE / cfg.audio_div;
 	s64 due = (s64)((svcGetSystemTick() - seg.t0) / TICKS_PER_SAMPLE);
-	if (due - (s64)seg.info.samples - pcm_n <= AVI_AUDIO_RATE / cfg.audio_div / 2) return;
-	while (due - (s64)seg.info.samples - pcm_n > AVI_AUDIO_RATE / cfg.audio_div / 16) {
-		int before = pcm_n;
-		u32 samples = seg.info.samples;
+	if (due - (s64)seg.heard <= hz / 2) return;
+	while (due - (s64)seg.heard > hz / 16) {
+		u64 before = seg.heard;
 		feed_audio(silence, 2048);
-		if (pcm_n == before && seg.info.samples == samples) break;
+		if (seg.heard == before) break;
 	}
+}
+
+// AVI players take an empty chunk for "same picture again". Whether the 3DS
+// Camera does is not known, so its videos get the picture itself once more.
+static bool repeat_picture(void)
+{
+	if (mode.camera_app && seg.last_jpeg) {
+		if (!put_chunk(AVI_CK_VIDEO, jpeg_buf, seg.last_jpeg, AUDIO_RESERVE)) return false;
+		clip_repeated++;
+		return true;
+	}
+	return put_chunk(AVI_CK_VIDEO, NULL, 0, 0);
 }
 
 static void video_frame(Frame *f)
@@ -282,7 +340,8 @@ static void video_frame(Frame *f)
 		pcm_n = 0;
 		clip_t0 = f->tick;
 		open_segment(f->tick);
-	} else if (seg.info.movi_bytes > MAX_FILE || seg.info.index_entries > cfg.index - 64) {
+	} else if (seg.info.movi_bytes > MAX_FILE || seg.info.index_entries > cfg.index - 64 ||
+	           (mode.camera_app && seg.info.frames >= (u32)(CAMERA_APP_SECS * mode.fps))) {
 		close_segment();
 		open_segment(f->tick);
 	}
@@ -290,10 +349,10 @@ static void video_frame(Frame *f)
 	u32 slot = (u32)((f->tick - seg.t0) * mode.fps / SYSCLOCK_ARM11);
 	if (slot < seg.info.frames) return;                  // early: this slot is filled
 	while (seg.info.frames < slot && seg.info.index_entries < cfg.index - 8)
-		if (!put_chunk(AVI_CK_VIDEO, NULL, 0, 0)) return; // empty chunk = repeat last picture
-	size_t n = f->encode(f, jpeg_buf, cfg.jpeg);
-	if (!n || !put_chunk(AVI_CK_VIDEO, jpeg_buf, n, AUDIO_RESERVE))
-		put_chunk(AVI_CK_VIDEO, NULL, 0, 0);
+		if (!repeat_picture()) return;
+	u32 n = f->encode(f, jpeg_buf, cfg.jpeg);
+	seg.last_jpeg = n;
+	if (!n || !put_chunk(AVI_CK_VIDEO, jpeg_buf, n, AUDIO_RESERVE)) repeat_picture();
 }
 
 static void media_thread(void *arg)

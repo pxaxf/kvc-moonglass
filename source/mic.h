@@ -14,5 +14,6 @@ int  mic_read(s16 *dst, int max);
 // Drops everything captured so far.
 void mic_discard(void);
 #ifdef MOONGLASS_MODULE
+void mic_want_jack(bool on);     // before mic_start()
 void mic_step(void);             // call often: decides who has the chip
 #endif

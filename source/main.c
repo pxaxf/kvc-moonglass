@@ -7,6 +7,7 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include "camera.h"
+#include "jackmic.h"
 #include "mic.h"
 #include "outside.h"
 #include "recorder.h"
@@ -17,9 +18,9 @@
 #define LOW_SPACE (24ull * 1024 * 1024)
 
 static Mode modes[] = {
-	{ 400, 240, 20, "400x240" },
-	{ 400, 240, 30, "400x240" },
-	{ 640, 480, 10, "640x480" },          // 20 fps on New 3DS
+	{ 480, 240, 20, "480x240", true },    // what the 3DS Camera records
+	{ 480, 240, 30, "480x240", true },
+	{ 640, 480, 10, "640x480", false },   // 20 fps on New 3DS; too large for the 3DS Camera
 };
 #define NMODES 3
 
@@ -27,7 +28,7 @@ static const char *const sources[SRC_COUNT] = { "Top screen", "Both screens", "B
 static const char *const hotkeys[HK_COUNT] = { "L + SELECT", "R + SELECT", "X + SELECT" };
 
 static int  mode_i, source, hotkey;
-static bool front, mic_ok, camera_wanted;
+static bool own_mic, front, mic_ok, camera_wanted;
 static aptHookCookie hook;
 
 static void start_capture(void)
@@ -36,7 +37,7 @@ static void start_capture(void)
 	camera_wanted = camera_start(front, m->w, m->h, m->fps);
 	if (mic_ok) mic_ok = mic_start();
 }
-static void stop_capture(void) { camera_stop(); mic_stop(); camera_wanted = false; }
+static void stop_capture(void) { camera_stop(); mic_stop(); jackmic_release(); camera_wanted = false; }
 
 // The HOME Menu needs the camera and mic for itself, so let go of them there.
 static void on_apt(APT_HookType t, void *arg)
@@ -48,10 +49,11 @@ static void on_apt(APT_HookType t, void *arg)
 
 static void load_config(void)
 {
-	Settings t = { recorder_gain(), mode_i, 0, SRC_TOP, HK_L_SELECT };
+	Settings t = { recorder_gain(), mode_i, 0, SRC_TOP, HK_L_SELECT, -1 };
 	settings_load(&t);
 	recorder_set_gain(t.gain);
-	if (t.mode >= 0 && t.mode < NMODES) mode_i = t.mode;
+	if (t.own_mic >= 0 && t.mode >= 0 && t.mode < NMODES) mode_i = t.mode;   // 2.0 had other modes
+	own_mic = t.own_mic == 1;
 	front = t.front == 1;
 	source = t.source;
 	hotkey = t.hotkey;
@@ -63,7 +65,21 @@ static void save_config(void)
 	mkdir(MG_DIR, 0777);
 	FILE *f = fopen(MG_CONFIG, "w");
 	if (!f) return;
-	fprintf(f, "%d %d %d %d %d\n", recorder_gain(), mode_i, front ? 1 : 0, source, hotkey);
+	fprintf(f, "%d %d %d %d %d %d\n", recorder_gain(), mode_i, front ? 1 : 0, source, hotkey, own_mic ? 1 : 0);
+	fclose(f);
+}
+
+static void log_jack(JackState j)
+{
+	mkdir("sdmc:/3ds", 0777);
+	mkdir(MG_DIR, 0777);
+	struct stat st;
+	const char *path = MG_DIR "/app.log";
+	FILE *f = fopen(path, stat(path, &st) == 0 && st.st_size > 32768 ? "w" : "a");
+	if (!f) return;
+	fprintf(f, MG_VERSION " mic: %s, register %02X, result %08lX, plug %d\n",
+	        j == JACK_ON ? "jack" : j == JACK_OFF ? "console decides" : "FAILED",
+	        jackmic_register(), (unsigned long)jackmic_error(), osIsHeadsetConnected());
 	fclose(f);
 }
 
@@ -116,7 +132,7 @@ int main(void)
 	bool new3ds = false;
 	APT_CheckNew3DS(&new3ds);
 	osSetSpeedupEnable(true);
-	if (new3ds) { modes[2].fps = 20; mode_i = 2; }
+	if (new3ds) modes[2].fps = 20;
 	hidSetRepeatParameters(20, 4);
 	ui_set_backdrop((const u16 *)bg_bin);
 	romfsInit();
@@ -145,6 +161,8 @@ int main(void)
 	s64 space = -1;
 	u32 seen = 0;
 	bool page = false, outside_on = outside_running();
+	JackState jack = JACK_OFF, logged = JACK_OFF;
+	u64  next_jack = 0, quiet_since = osGetTime();
 	int  outside_job = 0;                  // 2: show "one moment", 1: do it
 
 	while (aptMainLoop()) {
@@ -171,6 +189,7 @@ int main(void)
 			if (down & KEY_Y) b = BTN_AUTO;
 			if (down & KEY_R) b = BTN_MODE;
 			if (down & KEY_SELECT) b = BTN_OUTSIDE;
+			if (down & KEY_B) b = BTN_MIC;
 			if (rep & (KEY_UP | KEY_RIGHT)) b = BTN_GAIN_UP;
 			if (rep & (KEY_DOWN | KEY_LEFT)) b = BTN_GAIN_DOWN;
 		}
@@ -185,6 +204,11 @@ int main(void)
 			next_ui = 0;
 		} else if (outside_job) outside_job--;
 
+		if (now >= next_jack) {                    // also after plugging in or out
+			next_jack = now + 700;
+			jack = jackmic_step(!own_mic);
+			if (jack != logged) { logged = jack; quiet_since = now; log_jack(jack); }
+		}
 		if (now >= next_space) {
 			next_space = now + (rec ? 2000 : 5000);
 			space = free_bytes();
@@ -209,6 +233,7 @@ int main(void)
 		case BTN_GAIN_UP:   recorder_set_gain(recorder_gain() + 2); break;
 		case BTN_GAIN_DOWN: recorder_set_gain(recorder_gain() - 2); break;
 		case BTN_AUTO:      recorder_autogain(); break;
+		case BTN_MIC:       if (!rec) { own_mic = !own_mic; next_jack = 0; quiet_since = now; } break;
 		case BTN_CAMERA:
 		case BTN_MODE:
 			if (rec || saving) break;
@@ -216,6 +241,10 @@ int main(void)
 			if (b == BTN_CAMERA) front = !front;
 			else mode_i = (mode_i + 1) % NMODES;
 			camera_wanted = camera_start(front, modes[mode_i].w, modes[mode_i].h, modes[mode_i].fps);
+			if (b == BTN_MODE && !modes[mode_i].camera_app) {
+				snprintf(msg, sizeof msg, "These clips do not show up in the 3DS Camera.");
+				msg_err = false; msg_until = now + 4000;
+			} else if (b == BTN_MODE) msg_until = 0;
 			break;
 		case BTN_OUTSIDE: if (!rec && !saving) { page = true; msg_until = 0; outside_on = outside_running(); } break;
 		case BTN_BACK:    page = false; msg_until = 0; break;
@@ -248,13 +277,16 @@ int main(void)
 		was_saving = saving;
 
 		Level lv = recorder_level();
+		if (lv.hold > 60 || jack != JACK_ON) quiet_since = now;
+		bool dead = jack == JACK_ON && now - quiet_since > 4000;
 		UiState u = {
-			.jack_plugged = osIsHeadsetConnected(), .mic_ok = mic_ok,
+			.want_jack = !own_mic, .jack_on = jack == JACK_ON, .jack_failed = jack == JACK_FAILED, .mic_ok = mic_ok,
 			.recording = rec, .saving = saving, .autogain = recorder_autogain_active(),
 			.front_camera = front, .gain = recorder_gain(), .peak = lv.peak, .hold = lv.hold,
 			.clip = lv.clip_ms > 0, .seconds = recorder_seconds(), .minutes_left = minutes_left(space),
 			.dropped_pct = recorder_repeated_pct(), .mode = modes[mode_i].name, .fps = modes[mode_i].fps,
-			.message = now < msg_until ? msg : NULL, .message_is_error = msg_err,
+			.message = now < msg_until ? msg : dead && !page ? "No sound from the jack: check cable (4 poles) and mic." : NULL,
+			.message_is_error = now < msg_until ? msg_err : true,
 			.outside_page = page, .outside_on = outside_on, .outside_busy = outside_job != 0,
 			.source = sources[source], .hotkey = hotkeys[hotkey],
 		};
@@ -287,6 +319,7 @@ int main(void)
 	recorder_stop();
 	while (recorder_active()) svcSleepThread(5000000);
 	save_config();
+	jackmic_release();
 out:
 	recorder_teardown();
 	aptSetHomeAllowed(true);

@@ -22,12 +22,14 @@ void avi_build_header(uint8_t *out, const AviInfo *a)
 
 	tag(&w, "RIFF"); u32le(&w, AVI_HEADER_SIZE - 8 + a->movi_bytes + idx); tag(&w, "AVI ");
 
-	const uint32_t strl_v = 4 + 8 + 56 + 8 + 40, strl_a = 4 + 8 + 56 + 8 + 18;
+	const uint32_t strl_v = 4 + 8 + 56 + 8 + 40, fmt = a->block ? 20 : 18, strl_a = 4 + 8 + 56 + 8 + fmt;
+	const uint32_t align = a->block ? a->block : 2;
+	const uint32_t bytes = a->block ? rate * a->block / a->block_samples : rate * 2;
 	tag(&w, "LIST"); u32le(&w, 4 + 8 + 56 + 8 + strl_v + 8 + strl_a); tag(&w, "hdrl");
 
 	tag(&w, "avih"); u32le(&w, 56);
 	u32le(&w, 1000000 / a->fps);
-	u32le(&w, a->max_video * a->fps + rate * 2);
+	u32le(&w, a->max_video * a->fps + bytes);
 	u32le(&w, 0);
 	u32le(&w, (a->index_entries ? 0x10 : 0) | 0x100);   // HASINDEX | ISINTERLEAVED
 	u32le(&w, a->frames);
@@ -54,14 +56,15 @@ void avi_build_header(uint8_t *out, const AviInfo *a)
 	tag(&w, "strh"); u32le(&w, 56);
 	tag(&w, "auds"); u32le(&w, 0);
 	u32le(&w, 0); u32le(&w, 0); u32le(&w, 0);
-	u32le(&w, 2); u32le(&w, rate * 2);
-	u32le(&w, 0); u32le(&w, a->samples);
-	u32le(&w, a->max_audio); u32le(&w, 0xFFFFFFFFu); u32le(&w, 2);
+	u32le(&w, a->block ? (uint32_t)a->block_samples : align); u32le(&w, a->block ? rate : bytes);
+	u32le(&w, 0); u32le(&w, a->block ? a->samples / a->block_samples : a->samples);
+	u32le(&w, a->max_audio); u32le(&w, 0xFFFFFFFFu); u32le(&w, align);
 	u32le(&w, 0); u32le(&w, 0);
-	tag(&w, "strf"); u32le(&w, 18);
-	u16le(&w, 1); u16le(&w, 1);
-	u32le(&w, rate); u32le(&w, rate * 2);
-	u16le(&w, 2); u16le(&w, 16); u16le(&w, 0);
+	tag(&w, "strf"); u32le(&w, fmt);
+	u16le(&w, a->block ? 0x11 : 1); u16le(&w, 1);
+	u32le(&w, rate); u32le(&w, bytes);
+	u16le(&w, align); u16le(&w, a->block ? 4 : 16); u16le(&w, a->block ? 2 : 0);
+	if (a->block) u16le(&w, a->block_samples);
 
 	tag(&w, "JUNK"); u32le(&w, AVI_HEADER_SIZE - 12 - (w.n + 4));
 	w.n = AVI_HEADER_SIZE - 12;

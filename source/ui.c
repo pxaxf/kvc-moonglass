@@ -183,9 +183,13 @@ static void main_page(Surface s, const UiState *u)
 {
 	char t[56];
 	PANE(R_STATUS);
-	eye(s, 26, 22, 8, u->mic_ok && u->jack_plugged);
-	const char *st = !u->mic_ok ? "No microphone" : u->jack_plugged ? "Audio jack plugged in" : "Built-in mic (jack is empty)";
-	text(s, &font_mid, 42, 22 - font_mid.h / 2, st, u->mic_ok ? C_TEXT : C_WINE);
+	eye(s, 26, 22, 8, u->mic_ok && u->jack_on);
+	const char *st = !u->mic_ok ? "No microphone"
+	               : u->jack_failed ? "Jack mic could not be set"
+	               : u->jack_on ? "Mic: audio jack"
+	               : u->want_jack ? "Mic: 3DS (nothing in the jack)" : "Mic: 3DS";
+	int e = text(s, &font_mid, 42, 22 - font_mid.h / 2, st, u->mic_ok && !u->jack_failed ? C_TEXT : C_WINE);
+	if (e < 230) text(s, &font_small, e + 10, 22 - font_small.h / 2, "B  Change", C_DIM);
 	right(s, &font_mid, 300, 22 - font_mid.h / 2, "KvC", C_RED);
 	meter(s, u);
 
@@ -240,7 +244,7 @@ static void outside_page(Surface s, const UiState *u)
 	text(s, &font_small, 14, 166, "Press both buttons in any game to start or stop.", C_TEXT);
 	text(s, &font_small, 14, 182, "The light next to the screen: red while recording,", C_TEXT);
 	text(s, &font_small, 14, 198, "green when saved, three red blinks if it did not work.", C_TEXT);
-	footer(s, u, "Videos are in /Moonglass", "");
+	footer(s, u, "Shows up in the 3DS Camera (one screen)", "");
 }
 
 void ui_draw_bottom(Surface s, const UiState *u)
@@ -267,11 +271,11 @@ static bool in(Rect r, int x, int y) { return x >= r.x && x < r.x + r.w && y >= 
 Button ui_hit(int x, int y, bool outside)
 {
 	static const struct { const Rect *r; Button b; } one[] = {
-		{&R_REC, BTN_REC}, {&R_DOWN, BTN_GAIN_DOWN}, {&R_UP, BTN_GAIN_UP}, {&R_AUTO, BTN_AUTO},
+		{&R_STATUS, BTN_MIC}, {&R_REC, BTN_REC}, {&R_DOWN, BTN_GAIN_DOWN}, {&R_UP, BTN_GAIN_UP}, {&R_AUTO, BTN_AUTO},
 		{&R_CAM, BTN_CAMERA}, {&R_MODE, BTN_MODE}, {&R_OUTSIDE, BTN_OUTSIDE} },
 	two[] = { {&R_HEAD, BTN_BACK}, {&R_SWITCH, BTN_SWITCH}, {&R_SOURCE, BTN_SOURCE}, {&R_HOTKEY, BTN_HOTKEY} };
 	if (outside) { for (int i = 0; i < 4; i++) if (in(*two[i].r, x, y)) return two[i].b; }
-	else for (int i = 0; i < 7; i++) if (in(*one[i].r, x, y)) return one[i].b;
+	else for (int i = 0; i < 8; i++) if (in(*one[i].r, x, y)) return one[i].b;
 	return BTN_NONE;
 }
 
@@ -292,8 +296,10 @@ void ui_draw_frame(Surface s, const uint8_t *yuyv, int w, int h, bool mirror)
 		for (int i = 0; i < 768; i++) clip8[i] = i < 256 ? 0 : i < 512 ? (uint8_t)(i - 256) : 255;
 		tables = true;
 	}
-	const int step = w > s.w ? 2 : 1;
-	const int ow = w / step, x0 = (s.w - ow) / 2, stride = w * 2;
+	const int step = w >= 640 ? 2 : 1, stride = w * 2;
+	const int skip = step == 1 && w > s.w ? (w - s.w) / 2 & ~1 : 0;      // 480 wide: show the middle 400
+	const int ow = skip ? s.w : w / step, x0 = (s.w - ow) / 2;
+	yuyv += skip * 2;
 	if (x0 > 0 && backdrop) {                     // pale margins instead of black bars
 		memcpy(s.px, backdrop, x0 * 480);
 		memcpy(s.px + (x0 + ow) * 240, backdrop + (320 - x0) * 240, x0 * 480);

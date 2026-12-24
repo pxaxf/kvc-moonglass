@@ -156,6 +156,7 @@ AccessControlInfo:
   ServiceAccessControl:
    - APT:U
    - cam:u
+   - cdc:CHK
    - cfg:u
    - fs:USER
    - gsp::Gpu

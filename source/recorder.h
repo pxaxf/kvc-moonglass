@@ -4,7 +4,8 @@
 #include "camera.h"
 #include "level.h"
 
-typedef struct { int w, h, fps; const char *name; } Mode;
+// camera_app: written like the 3DS Camera's own videos, into its folder
+typedef struct { int w, h, fps; const char *name; bool camera_app; } Mode;
 
 typedef enum { REC_OK, REC_WRITE_ERROR } RecError;
 

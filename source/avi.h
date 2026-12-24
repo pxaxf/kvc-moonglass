@@ -1,4 +1,4 @@
-// AVI 1.0 container: one MJPEG video stream plus one mono 16-bit PCM stream.
+// AVI 1.0 container: one MJPEG video stream plus one mono sound stream (16-bit PCM or IMA ADPCM).
 #pragma once
 #include <stdint.h>
 
@@ -11,6 +11,8 @@
 typedef struct {
 	int      width, height, fps;
 	int      rate;                    // audio samples per second, 0 = AVI_AUDIO_RATE
+	int      block;                   // 0 = PCM, else bytes per IMA ADPCM block
+	int      block_samples;           // samples in such a block
 	uint32_t frames;                  // video chunks written
 	uint32_t samples;                 // audio samples written
 	uint32_t movi_bytes;              // bytes of chunks after AVI_HEADER_SIZE

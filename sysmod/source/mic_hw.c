@@ -9,6 +9,7 @@
 //    fills for it is read along, without touching the chip.
 // An application that used the mic itself keeps it until it is closed.
 #include "hw.h"
+#include "jackmic.h"
 #include "mem.h"
 #include "mic.h"
 #include <stdlib.h>
@@ -37,6 +38,7 @@ static u32    fresh;
 static vu8    run, mine;
 static Thread thread;
 static int    want_gain = 40;
+static bool   want_jack = true;
 static bool   gain_set;
 static u32    gain_was;
 
@@ -249,7 +251,13 @@ static void mic_thread(void *arg)
 // Called often from the main loop: decides whose turn it is.
 void mic_step(void)
 {
-	if (!run || mine) return;
+	static u64 next_jack;
+	if (!run) return;
+	if (svcGetSystemTick() >= next_jack) {
+		next_jack = svcGetSystemTick() + SYSCLOCK_ARM11;
+		jackmic_step(want_jack);
+	}
+	if (mine) return;
 	u16 c = MIC_CNT & CNT_SETUP;
 	u64 now = svcGetSystemTick();
 	if (c & CNT_ON) {
@@ -307,10 +315,12 @@ void mic_stop(void)
 	if (mine && (MIC_CNT & CNT_SETUP) == CNT_MINE) { MIC_CNT = 0; MIC_CNT = 0x1000; MIC_CNT = 0; }
 	mine = 0;
 	gain_back();
+	jackmic_release();
 }
 
 void mic_teardown(void) { mic_stop(); buf = NULL; }
 void mic_set_gain(int g) { want_gain = g; }
+void mic_want_jack(bool on) { want_jack = on; }
 void mic_discard(void) { rpos = wpos; }
 
 int mic_read(s16 *dst, int max)

@@ -9,12 +9,12 @@ typedef struct { const uint8_t *px; const Glyph *gl; int lo, hi, h, asc; } Font;
 typedef struct { uint16_t *px; int w; } Surface;   // height is always 240
 
 typedef enum {
-	BTN_NONE, BTN_REC, BTN_GAIN_DOWN, BTN_GAIN_UP, BTN_AUTO, BTN_CAMERA, BTN_MODE, BTN_OUTSIDE,
+	BTN_NONE, BTN_REC, BTN_GAIN_DOWN, BTN_GAIN_UP, BTN_AUTO, BTN_CAMERA, BTN_MODE, BTN_OUTSIDE, BTN_MIC,
 	BTN_BACK, BTN_SWITCH, BTN_SOURCE, BTN_HOTKEY
 } Button;
 
 typedef struct {
-	bool jack_plugged, mic_ok, recording, saving, autogain, front_camera;
+	bool want_jack, jack_on, jack_failed, mic_ok, recording, saving, autogain, front_camera;
 	int  gain, peak, hold;
 	bool clip;
 	int  seconds;            // recording time

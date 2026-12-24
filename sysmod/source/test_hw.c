@@ -17,7 +17,7 @@ void *big_alloc(u32 n) { return blocks[nblocks++] = memalign(0x1000, n); }
 void big_free_all(void) { while (nblocks) free(blocks[--nblocks]); }
 void test_init(void)
 {
-	Settings s = { 40, 0, 0, SRC_BOTH, HK_L_SELECT };
+	Settings s = { 40, 0, 0, SRC_BOTH, HK_L_SELECT, 0 };
 	gfxInitDefault(); consoleInit(GFX_TOP, NULL); printf("module test\n");
 	mkdir("sdmc:/3ds", 0777); mkdir(MG_DIR, 0777);
 	FILE *f = fopen(MG_CONFIG, "r");
@@ -67,6 +67,7 @@ bool mic_start(void) { m0 = svcGetSystemTick(); pos = 0; return true; }
 void mic_stop(void) {}
 void mic_teardown(void) {}
 void mic_step(void) {}
+void mic_want_jack(bool on) { (void)on; }
 void mic_set_gain(int g) { (void)g; }
 static u64 due(void) { return (svcGetSystemTick() - m0) / 16384; }
 void mic_discard(void) { pos = due(); }

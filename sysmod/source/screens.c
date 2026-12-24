@@ -32,8 +32,8 @@ static inline u32 rgb(const u8 *p, u32 fmt)       // -> 0x00RRGGBB
 	}
 }
 
-// Eight rows starting at y0 of one screen, `w` columns, into YUYV with `x0` columns of margin.
-static void rows8(const u8 *px, const FbInfo *fb, int w, int y0, u8 *out, int x0)
+// Sixteen rows starting at y0 of one screen, `w` columns, into YUYV with `x0` columns of margin.
+static void rows8(const u8 *px, const FbInfo *fb, int w, int y0, u8 *out, int x0, int pitch)
 {
 	static const u8 bpps[5] = { 4, 3, 2, 2, 2 };
 	const int bpp = bpps[fb->fmt], step = fb->cols == 800 ? 2 : 1;
@@ -42,7 +42,7 @@ static void rows8(const u8 *px, const FbInfo *fb, int w, int y0, u8 *out, int x0
 		const u8 *a = px + x * step * fb->stride + (239 - y0) * bpp;
 		const u8 *b = a + step * fb->stride;
 		u8 *o = out + (x0 + x) * 2;
-		for (int r = 0; r < 8; r++, a -= bpp, b -= bpp, o += 800) {
+		for (int r = 0; r < 16; r++, a -= bpp, b -= bpp, o += pitch) {
 			u32 p = rgb(a, fmt), q = rgb(b, fmt);
 			int r0 = p >> 16, g0 = p >> 8 & 255, b0 = p & 255;
 			int r1 = q >> 16, g1 = q >> 8 & 255, b1 = q & 255;
@@ -58,13 +58,16 @@ static void rows8(const u8 *px, const FbInfo *fb, int w, int y0, u8 *out, int x0
 
 static size_t encode_shot(Frame *f, u8 *dst, size_t cap)
 {
-	static u8 strip[800 * 8] __attribute__((aligned(4)));
+	static u8 strip[960 * 16] __attribute__((aligned(4)));
 	Shot *s = (Shot *)f;
-	jpeg_begin(400, s->both ? 480 : 240, dst, cap);
+	// both screens: 400 wide. The top one alone: 480 as in 3DS Camera videos,
+	// which that program shows with the 40 columns on each side cut off.
+	const int w = s->both ? 400 : 480, margin = s->both ? 0 : 40;
+	jpeg_begin(w, s->both ? 480 : 240, dst, cap);
 	for (int sc = 0; sc < (s->both ? 2 : 1); sc++)
-		for (int y = 0; y < 240; y += 8) {
-			if (sc || !s->ok[sc]) for (u32 i = 0; i < sizeof strip / 4; i++) ((u32 *)strip)[i] = 0x80008000;
-			if (s->ok[sc]) rows8(s->px[sc], &s->fb[sc], sc ? 320 : 400, y, strip, sc ? 40 : 0);
+		for (int y = 0; y < 240; y += 16) {
+			if (sc || margin || !s->ok[sc]) for (u32 i = 0; i < sizeof strip / 4; i++) ((u32 *)strip)[i] = 0x80008000;
+			if (s->ok[sc]) rows8(s->px[sc], &s->fb[sc], sc ? 320 : 400, y, strip, sc ? 40 : margin, w * 2);
 			jpeg_strip(strip);
 		}
 	return jpeg_end();

@@ -17,8 +17,8 @@ int main(int argc, char **argv)
 	FILE *g = fopen(BG, "rb"); static uint16_t bg[320 * 240];
 	if (!g || !fread(bg, 2, 320 * 240, g)) return 1;
 	fclose(g); ui_set_backdrop(bg);
-	UiState u = { .jack_plugged = true, .mic_ok = true, .gain = 24, .peak = 9000, .hold = 14000,
-	              .minutes_left = 212, .mode = "640x480", .fps = 20 };
+	UiState u = { .want_jack = true, .jack_on = true, .mic_ok = true, .gain = 24, .peak = 9000, .hold = 14000,
+	              .minutes_left = 212, .mode = "480x240", .fps = 20 };
 	ui_draw_bottom(b, &u); ppm("ready.ppm", b);
 	u.recording = true; u.seconds = 754; u.peak = 30000; u.hold = 32700; u.clip = true; u.dropped_pct = 3;
 	ui_draw_bottom(b, &u); ppm("recording.ppm", b);
