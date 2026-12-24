@@ -6,8 +6,8 @@ phone-style 3.5 mm plug.
 
 <img src="docs/recording.png" width="300" alt="Moonglass while recording: camera picture on the top screen, level meter and timer on the bottom screen">
 
-> **Status of 2.3.0:** the app runs on a real 3DS. New since 2.1.0, and so far only tested in an emulator:
-> choosing the jack mic, and saving into the 3DS Camera's folder. **Recording outside the app is
+> **Status of 2.4.0:** the app and recording from the jack work on a real 3DS. The gallery and the dates
+> inside videos are new and so far only tested in an emulator. **Recording outside the app is
 > experimental:** the parts that touch the real console (starting through Luma3DS, reading a game's
 > screens and the mic chip) have not been confirmed on hardware. It can freeze the console. Save your
 > game first; if it happens, hold POWER to switch off. Nothing starts by itself after that.
@@ -66,7 +66,8 @@ the console reported is in `/3ds/moonglass/app.log`.
 
 | Button | Does |
 | --- | --- |
-| **A** or **L** | start / stop recording |
+| **A** | start / stop recording |
+| **L** | gallery |
 | **Y** | set the mic level for you: talk normally for 6 seconds |
 | D-pad | mic level up / down |
 | **B** | mic: audio jack / jack with a half-plugged 2-ring plug / the 3DS's own |
@@ -74,6 +75,18 @@ the console reported is in `/3ds/moonglass/app.log`.
 | **R** | change picture size and frame rate |
 | **SELECT** | record outside the app |
 | **START** | exit |
+
+## Gallery
+
+<img src="docs/gallery.png" width="300" alt="The gallery: a grid of videos, pictures and sounds on the bottom screen, the chosen one on the top screen">
+
+Everything in `/DCIM`, `/Moonglass`, `/JackCam` and `/Music`, newest first. **X** switches between all,
+videos, pictures and audio; **L** and **R** turn the page. While something is open: **A** pauses, the
+D-pad jumps 5 seconds, **L** and **R** go to the next file, and the time bar can be touched.
+
+It plays MJPEG videos (`.avi`: those of Moonglass and of the 3DS Camera), `.jpg` and `.mpo` pictures
+(3D ones flat), `.mp3` and `.wav`. Sound recordings of the Nintendo 3DS Sound program are not listed.
+With the mic plugged in, the 3DS sends all sound to the jack: unplug it to listen.
 
 ## Outside the app
 
@@ -109,9 +122,13 @@ To remove it, delete the app and `/luma/sysmodules/0004013000F4B502.cxi`.
 ## Recordings
 
 Videos are saved next to your photos, as `DCIM/1xxNIN03/HNI_nnnn.AVI`, in the format of the 3DS Camera's
-own videos: 480x240, MJPEG, 16 kHz mono sound. Open them in the **Nintendo 3DS Camera** program. They
-may be listed at the very beginning, under the year 1900, because they carry no date that it
-understands. A new file starts before 10 minutes.
+own videos: 480x240, MJPEG, 16 kHz mono sound. Open them in the **Nintendo 3DS Camera** program. A new
+file starts before 10 minutes.
+
+The date is stored the way the 3DS does it, as Exif data in the pictures (with an `ICRD` entry for
+players on a PC). Clips made before 2.4 have none, and the 3DS Camera lists them under 1900. **Open the
+gallery once** and it writes the date on which each was recorded into them; picture and sound stay as
+they are.
 
 Two kinds of clip are too large for that program and go to `/Moonglass` instead: 640x480, and both
 screens. VLC plays all of them. To get an `.mp4` for phones and social media:
@@ -144,7 +161,7 @@ With [devkitPro](https://devkitpro.org/wiki/Getting_Started) (`3ds-dev`), plus
 
 | Folder | Contents |
 | --- | --- |
-| `source/` | the app; `jpeg.c`, `avi.c`, `recorder.c` and `camera.c` are shared with the module |
+| `source/` | the app; `gallery.c`, `media.c` and `jpegdec.c` are the player; `jpeg.c`, `avi.c`, `recorder.c` and `camera.c` are shared with the module |
 | `sysmod/` | the module that records outside the app |
 | `data/`, `meta/` | backdrop, icon, banner and CIA manifest |
 | `tools/` | scripts that draw the artwork and fonts |

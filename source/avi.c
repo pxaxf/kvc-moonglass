@@ -1,4 +1,5 @@
 #include "avi.h"
+#include <stdio.h>
 #include <string.h>
 
 typedef struct { uint8_t *b; uint32_t n; } W;
@@ -66,6 +67,14 @@ void avi_build_header(uint8_t *out, const AviInfo *a)
 	u16le(&w, align); u16le(&w, a->block ? 4 : 16); u16le(&w, a->block ? 2 : 0);
 	if (a->block) u16le(&w, a->block_samples);
 
+	if (stamp_ok(&a->stamp)) {               // for players on a PC
+		const Stamp *s = &a->stamp;
+		tag(&w, "LIST"); u32le(&w, 4 + 8 + 20); tag(&w, "INFO");
+		tag(&w, "ICRD"); u32le(&w, 20);
+		snprintf((char *)w.b + w.n, 20, "%04u-%02u-%02u %02u:%02u:%02u", s->year % 10000u, s->month % 100u, s->day % 100u,
+		         s->hour % 100u, s->min % 100u, s->sec % 100u);
+		w.n += 20;
+	}
 	tag(&w, "JUNK"); u32le(&w, AVI_HEADER_SIZE - 12 - (w.n + 4));
 	w.n = AVI_HEADER_SIZE - 12;
 	tag(&w, "LIST"); u32le(&w, 4 + a->movi_bytes); tag(&w, "movi");

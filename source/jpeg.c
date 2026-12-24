@@ -4,6 +4,7 @@
 // samples go straight into the DCT (AAN algorithm, integer), then through a
 // reciprocal-multiply quantiser and the standard Huffman tables of ITU-T T.81.
 #include "jpeg.h"
+#include "stamp.h"
 #include <string.h>
 
 static const uint8_t zigzag[64] = {
@@ -202,10 +203,22 @@ static uint8_t *put_dht(uint8_t *p, int id, const uint8_t *bits, const uint8_t *
 	memcpy(p, vals, n);  return p + n;
 }
 
+static Stamp stamp;
+static bool  stamped;
+void jpeg_set_stamp(const Stamp *s) { stamped = s != NULL; if (s) stamp = *s; }
+
+void jpeg_std_table(int id, const uint8_t **bits, const uint8_t **vals)
+{
+	*bits = id == 0 ? dc_lum_bits : id == 1 ? dc_chr_bits : id == 2 ? ac_lum_bits : ac_chr_bits;
+	*vals = id < 2 ? dc_vals : id == 2 ? ac_lum_vals : ac_chr_vals;
+}
+
 static uint8_t *put_header(uint8_t *p, int w, int h)
 {
 	static const uint8_t app0[] = {0xFF,0xD8, 0xFF,0xE0,0,16,'J','F','I','F',0,1,1,0,0,1,0,1,0,0};
-	memcpy(p, app0, sizeof app0); p += sizeof app0;
+	static const uint8_t avi1[] = {0xFF,0xD8, 0xFF,0xE0,0,16,'A','V','I','1',0,0,0,0,0,0,0,0,0,0};
+	memcpy(p, stamped ? avi1 : app0, sizeof app0); p += sizeof app0;
+	if (stamped) { exif_build(p, &stamp, w, h); p += EXIF_SIZE; }
 	for (int t = 0; t < 2; t++) {
 		*p++ = 0xFF; *p++ = 0xDB; *p++ = 0; *p++ = 67; *p++ = (uint8_t)t;
 		memcpy(p, q_out[t], 64); p += 64;
@@ -222,7 +235,7 @@ static uint8_t *put_header(uint8_t *p, int w, int h)
 	return p + sizeof sos;
 }
 
-#define HEADER_ROOM 700
+#define HEADER_ROOM (700 + EXIF_SIZE)
 #define MCU_ROOM    2600   // more than six worst-case blocks incl. byte stuffing
 
 static struct { Bits b; const uint8_t *limit; uint8_t *start; int dc[3]; int width; int ok; } js;

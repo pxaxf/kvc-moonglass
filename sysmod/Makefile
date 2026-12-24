@@ -16,7 +16,7 @@ ASFLAGS  := -g $(ARCH)
 LDFLAGS   = -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 LIBS     := -lctru -lm
 
-SHARED   := jpeg.c avi.c level.c recorder.c camera.c adpcm.c dcim.c
+SHARED   := jpeg.c avi.c level.c recorder.c camera.c adpcm.c dcim.c stamp.c
 OWN      := main.c screens.c csvc.s $(if $(TEST),test_hw.c,hw.c mic_hw.c jackmic.c)
 
 ifneq ($(notdir $(CURDIR)),$(BUILD))

@@ -9,6 +9,7 @@
 #include "../source/dcim.h"
 #include "../source/jpeg.h"
 #include "../source/level.h"
+#include "../source/media.h"
 
 static uint8_t clampb(double v) { return v < 0 ? 0 : v > 255 ? 255 : (uint8_t)v; }
 
@@ -46,11 +47,6 @@ int main(int argc, char **argv)
 	for (int i = 0; i < frames; i++) {
 		for (int k = 0; k < spf; k++)
 			pcm[k] = (int16_t)(12000 * sin(2 * M_PI * 440 * (i * spf + k) / AVI_AUDIO_RATE));
-		avi_chunk_header(ck, AVI_CK_AUDIO, spf * 2);
-		fwrite(ck, 1, 8, f); fwrite(pcm, 2, spf, f);
-		idx[a.index_entries++] = (AviIndexEntry){ AVI_CK_AUDIO, 0x10, a.movi_bytes + 4, spf * 2 };
-		a.movi_bytes += 8 + spf * 2; a.samples += spf; a.max_audio = spf * 2;
-
 		frame(yuv, w, h, i);
 		size_t n = (i % 10 == 9) ? 0 : jpeg_encode_yuyv(yuv, w, h, jpg, w * h * 2);  // 0 = repeated frame
 		if (i == 0) { FILE *r = fopen("frame0.yuv", "wb"); fwrite(yuv, 1, w * h * 2, r); fclose(r);
@@ -60,6 +56,11 @@ int main(int argc, char **argv)
 		idx[a.index_entries++] = (AviIndexEntry){ AVI_CK_VIDEO, 0x10, a.movi_bytes + 4, n };
 		a.movi_bytes += 8 + n + (n & 1); a.frames++; total += n;
 		if (n > a.max_video) a.max_video = n;
+
+		avi_chunk_header(ck, AVI_CK_AUDIO, spf * 2);
+		fwrite(ck, 1, 8, f); fwrite(pcm, 2, spf, f);
+		idx[a.index_entries++] = (AviIndexEntry){ AVI_CK_AUDIO, 0x10, a.movi_bytes + 4, spf * 2 };
+		a.movi_bytes += 8 + spf * 2; a.samples += spf; a.max_audio = spf * 2;
 	}
 	avi_chunk_header(ck, AVI_CK_INDEX, a.index_entries * 16);
 	fwrite(ck, 1, 8, f); fwrite(idx, 16, a.index_entries, f);
@@ -105,6 +106,28 @@ int main(int argc, char **argv)
 			printf("resampled 3 s: %d samples (48000 wanted), %d blocks\n", m, blocks);
 			if (abs(m - 48000) > 3) { puts("FAIL: resampler"); return 1; }
 		}
+	}
+	// dates: into new pictures, into a clip without one, and out again; and the player
+	{
+		const Stamp day = { 2026, 12, 24, 18, 5, 9 }; Stamp got = { 0 };
+		uint8_t x[EXIF_SIZE + 16]; memset(x, 0xA5, sizeof x);
+		exif_build(x, &day, 480, 240);
+		for (int i = 0; i < 16; i++) if (x[EXIF_SIZE + i] != 0xA5) { puts("FAIL: Exif too long"); return 1; }
+		if (!exif_find(x, EXIF_SIZE, &got) || memcmp(&got, &day, sizeof day)) { puts("FAIL: Exif date"); return 1; }
+		const char *why = "", *clip = argc > 1 ? argv[1] : "out.avi";
+		static uint16_t px[2][400 * 240];
+		for (int pass = 0; pass < 2; pass++) {
+			Media *v = media_open(clip, M_VIDEO, &why); int at;
+			if (!v) { printf("FAIL: %s\n", why); return 1; }
+			if (media_frames(v) != frames || media_seconds(v) != 3 || !media_draw(v, 9, (Canvas){ px[pass], 400, 240 }, 0, &at) || at != 8) { puts("FAIL: player picture"); return 1; }
+			media_draw(v, 0, (Canvas){ px[pass], 400, 240 }, 0, NULL);
+			if (media_date(v, &got) != (pass == 1)) { puts("FAIL: date of clip"); return 1; }
+			int n = 0, k; while ((k = media_sound(v, pcm, spf))) n += k;
+			if (n != frames * spf) { puts("FAIL: player sound"); return 1; }
+			media_close(v);
+			if (avi_add_date(clip, &day) != !pass) { puts("FAIL: adding a date"); return 1; }
+		}
+		if (memcmp(px[0], px[1], sizeof px[0])) { puts("FAIL: the picture changed"); return 1; }
 	}
 	// camera folder naming
 	{

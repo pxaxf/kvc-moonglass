@@ -1,6 +1,7 @@
 // AVI 1.0 container: one MJPEG video stream plus one mono sound stream (16-bit PCM or IMA ADPCM).
 #pragma once
 #include <stdint.h>
+#include "stamp.h"
 
 #define AVI_HEADER_SIZE 2048          // the first chunk starts here
 #define AVI_AUDIO_RATE  32728         // the 3DS mic really runs at 32728.498 Hz
@@ -18,6 +19,7 @@ typedef struct {
 	uint32_t movi_bytes;              // bytes of chunks after AVI_HEADER_SIZE
 	uint32_t index_entries;           // 0 while the file is still open
 	uint32_t max_video, max_audio;    // largest chunk of each kind
+	Stamp    stamp;                   // when it was recorded
 } AviInfo;
 
 typedef struct { uint32_t id, flags, offset, size; } AviIndexEntry;

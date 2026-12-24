@@ -158,6 +158,7 @@ AccessControlInfo:
    - cam:u
    - cdc:CHK
    - cfg:u
+   - csnd:SND
    - fs:USER
    - gsp::Gpu
    - hid:USER

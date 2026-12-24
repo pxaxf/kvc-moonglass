@@ -13,7 +13,7 @@ TOPDIR ?= $(CURDIR)
 include $(DEVKITARM)/3ds_rules
 
 VERSION_MAJOR	:=	2
-VERSION_MINOR	:=	3
+VERSION_MINOR	:=	4
 VERSION_MICRO	:=	0
 
 TARGET		:=	moonglass
@@ -194,7 +194,8 @@ $(GFXBUILD)/%.t3x	$(BUILD)/%.h	:	%.t3s
 else
 
 # the encoder is the only hot loop worth -O3
-jpeg.o: CFLAGS += -O3
+jpeg.o jpegdec.o: CFLAGS += -O3 -fwrapv
+media.o: CFLAGS += -Wno-unused-function
 
 #---------------------------------------------------------------------------------
 # main targets

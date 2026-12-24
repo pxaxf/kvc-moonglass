@@ -10,7 +10,7 @@ typedef struct { uint16_t *px; int w; } Surface;   // height is always 240
 
 typedef enum {
 	BTN_NONE, BTN_REC, BTN_GAIN_DOWN, BTN_GAIN_UP, BTN_AUTO, BTN_CAMERA, BTN_MODE, BTN_OUTSIDE, BTN_MIC,
-	BTN_BACK, BTN_SWITCH, BTN_SOURCE, BTN_HOTKEY
+	BTN_GALLERY, BTN_BACK, BTN_SWITCH, BTN_SOURCE, BTN_HOTKEY
 } Button;
 
 typedef struct {
@@ -39,3 +39,22 @@ Button ui_hit(int x, int y, bool outside_page);
 void   ui_draw_frame(Surface s, const uint8_t *yuyv, int w, int h, bool mirror);
 void   ui_clear(Surface s, uint16_t colour);
 void   ui_text_top(Surface s, int x, int y, const char *t);
+
+// ------------------------------------------------------------------ gallery
+#define UI_TILES   6
+#define UI_THUMB_W 88
+#define UI_THUMB_H 50
+
+typedef struct { bool there; int kind; const char *label; const uint16_t *thumb; } Tile;   // kind: 0 video, 1 picture, 2 sound
+typedef struct { Tile tile[UI_TILES]; int sel, tab, page, pages; const char *message; } GalleryView;
+typedef struct { const char *name, *info, *message; bool moving, playing; double pos, len; } PlayerView;
+typedef enum { GB_NONE, GB_BACK, GB_PREV, GB_NEXT, GB_PLAY, GB_BAR, GB_TAB0 = 16, GB_TILE0 = 32 } GalleryButton;
+
+void ui_draw_wait(Surface s, const char *t);
+void ui_draw_gallery(Surface s, const GalleryView *v);
+void ui_draw_player(Surface s, const PlayerView *v);
+void ui_draw_caption(Surface s, const char *name, const char *info);    // over a picture on the top screen
+void ui_draw_cover(Surface s, const char *name, const char *info);      // instead of a picture
+GalleryButton ui_hit_gallery(int x, int y);
+GalleryButton ui_hit_player(int x, int y);
+double        ui_bar_at(int x);                                         // 0 .. 1

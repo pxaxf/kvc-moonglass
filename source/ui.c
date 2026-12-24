@@ -24,7 +24,8 @@ static const Rect R_AUTO    = { 158,  86, 152, 34 };
 static const Rect R_REC     = {  10, 126, 140, 54 };
 static const Rect R_CAM     = { 158, 126,  72, 54 };
 static const Rect R_MODE    = { 238, 126,  72, 54 };
-static const Rect R_OUTSIDE = {  10, 186, 300, 28 };
+static const Rect R_OUTSIDE = {  10, 186, 182, 28 };
+static const Rect R_GALLERY = { 200, 186, 110, 28 };
 static const Rect R_HEAD    = { 220,   2,  90, 24 };
 static const Rect R_SWITCH  = {  10,  28, 300, 54 };
 static const Rect R_SOURCE  = {  10,  88, 176, 54 };
@@ -235,8 +236,10 @@ static void main_page(Surface s, const UiState *u)
 	two_lines(s, R_MODE, t, u->mode, c);
 
 	PANE(R_OUTSIDE);
-	text(s, &font_mid, 20, 200 - font_mid.h / 2, "SELECT  Record outside the app", c);
-	right(s, &font_mid, 300, 200 - font_mid.h / 2, u->outside_on ? "On" : "Off", u->outside_on ? C_DEEP : C_DIM);
+	text(s, &font_mid, 20, 200 - font_mid.h / 2, "SELECT  Outside", c);
+	right(s, &font_mid, 184, 200 - font_mid.h / 2, u->outside_on ? "On" : "Off", u->outside_on ? C_DEEP : C_DIM);
+	PANE(R_GALLERY);
+	centred(s, &font_mid, R_GALLERY, "L  Gallery", c);
 
 	if (u->recording) snprintf(t, sizeof t, "A  Stop");
 	else if (u->minutes_left >= 0) snprintf(t, sizeof t, "Space for about %d min", u->minutes_left);
@@ -288,11 +291,132 @@ Button ui_hit(int x, int y, bool outside)
 {
 	static const struct { const Rect *r; Button b; } one[] = {
 		{&R_STATUS, BTN_MIC}, {&R_REC, BTN_REC}, {&R_DOWN, BTN_GAIN_DOWN}, {&R_UP, BTN_GAIN_UP}, {&R_AUTO, BTN_AUTO},
-		{&R_CAM, BTN_CAMERA}, {&R_MODE, BTN_MODE}, {&R_OUTSIDE, BTN_OUTSIDE} },
+		{&R_CAM, BTN_CAMERA}, {&R_MODE, BTN_MODE}, {&R_OUTSIDE, BTN_OUTSIDE}, {&R_GALLERY, BTN_GALLERY} },
 	two[] = { {&R_HEAD, BTN_BACK}, {&R_SWITCH, BTN_SWITCH}, {&R_SOURCE, BTN_SOURCE}, {&R_HOTKEY, BTN_HOTKEY} };
 	if (outside) { for (int i = 0; i < 4; i++) if (in(*two[i].r, x, y)) return two[i].b; }
-	else for (int i = 0; i < 8; i++) if (in(*one[i].r, x, y)) return one[i].b;
+	else for (int i = 0; i < 9; i++) if (in(*one[i].r, x, y)) return one[i].b;
 	return BTN_NONE;
+}
+
+// ------------------------------------------------------------------- gallery
+static const Rect R_BAR  = { 20, 100, 280, 14 };
+static const Rect R_PREV = { 10, 154, 92, 50 }, R_PLAY = { 110, 154, 100, 50 }, R_NEXT = { 218, 154, 92, 50 };
+static const Rect R_LEFT = { 10, 215, 90, 25 }, R_RIGHT = { 220, 215, 90, 25 };
+static Rect tab_at(int i)  { return (Rect){ 10 + i * 76, 28, 72, 24 }; }
+static Rect tile_at(int i) { return (Rect){ 10 + i % 3 * 102, 57 + i / 3 * 79, 96, 75 }; }
+
+static void backdrop_or(Surface s) { if (backdrop && s.w == 320) memcpy(s.px, backdrop, 320 * 240 * 2); else ui_clear(s, RGB(190, 216, 236)); }
+
+static int text_cut(Surface s, const Font *f, int x, int y, int w, const char *t, uint16_t c)     // ends in ".." if too long
+{
+	char b[64];
+	snprintf(b, sizeof b, "%s", t);
+	int n = (int)strlen(b);
+	if (text_w(f, b) > w || strlen(t) >= sizeof b)
+		for (; n > 1; n--) { b[n] = 0; if (n < (int)sizeof b - 3) { b[n] = b[n + 1] = '.'; b[n + 2] = 0; if (text_w(f, b) <= w) break; } }
+	return text(s, f, x, y, b, c);
+}
+
+static void triangle(Surface s, int x, int y, int r, uint16_t c)       // points right
+{
+	for (int i = 0; i < 2 * r; i++) { int h = r - i / 2; fill(s, x - r + i + r / 3, y - h, 1, 2 * h + 1, c); }
+}
+
+void ui_draw_wait(Surface s, const char *t)
+{
+	backdrop_or(s);
+	centred(s, &font_mid, (Rect){ 0, 100, s.w, 40 }, t, C_TEXT);
+}
+
+void ui_draw_gallery(Surface s, const GalleryView *v)
+{
+	static const char *const tabs[4] = { "All", "Videos", "Pictures", "Audio" };
+	backdrop_or(s);
+	title(s, "Gallery", "B  Back");
+	for (int i = 0; i < 4; i++) {
+		Rect r = tab_at(i);
+		if (i == v->tab) glass(s, r, 10, C_DEEP, 30, 28); else PANE(r);
+		centred(s, &font_small, r, tabs[i], i == v->tab ? C_WHITE : C_TEXT);
+	}
+	if (!v->tile[0].there) centred(s, &font_mid, (Rect){ 0, 110, 320, 40 }, "Nothing here yet", C_TEXT);
+	for (int i = 0; i < UI_TILES; i++) {
+		const Tile *t = &v->tile[i];
+		Rect r = tile_at(i), p = { r.x + 4, r.y + 4, UI_THUMB_W, UI_THUMB_H };
+		if (!t->there) continue;
+		if (i == v->sel) glass(s, (Rect){ r.x - 2, r.y - 2, r.w + 4, r.h + 4 }, 8, C_DEEP, 30, 28); else glass(s, r, 6, C_WHITE, 22, 16);
+		if (t->thumb) for (int x = 0; x < p.w; x++) memcpy(at(s, p.x + x, p.y + p.h - 1), t->thumb + x * p.h, p.h * 2);
+		else fill(s, p.x, p.y, p.w, p.h, RGB(150, 190, 222));
+		if (t->kind == 2) logo(s, p.x + p.w / 2, p.y + p.h / 2, 16, C_WHITE);
+		if (t->kind == 0) { disc(s, p.x + 13, p.y + p.h - 13, 9, C_WHITE); triangle(s, p.x + 13, p.y + p.h - 13, 5, C_DEEP); }
+		text_cut(s, &font_small, p.x, r.y + 55, p.w, t->label, i == v->sel ? C_WHITE : C_TEXT);
+	}
+	char n[24];
+	snprintf(n, sizeof n, "%d / %d", v->page, v->pages);
+	if (v->message) { text(s, &font_small, 14, 219, v->message, C_TEXT); return; }
+	if (v->page > 1) text(s, &font_small, 14, 219, "L  Newer", C_TEXT);
+	centred(s, &font_small, (Rect){ 100, 219, 120, font_small.h }, n, C_TEXT);
+	if (v->page < v->pages) right(s, &font_small, 306, 219, "R  Older", C_TEXT);
+}
+
+void ui_draw_player(Surface s, const PlayerView *v)
+{
+	char t[24];
+	backdrop_or(s);
+	title(s, "Gallery", "B  Back");
+	PANE(((Rect){ 10, 30, 300, 48 }));
+	text_cut(s, &font_mid, 20, 32, 280, v->name, C_TEXT);
+	text(s, &font_small, 20, 55, v->info, C_DIM);
+	if (v->moving) {
+		int w = v->len > 0 ? (int)(R_BAR.w * v->pos / v->len) : 0;
+		if (w > R_BAR.w) w = R_BAR.w;
+		fill(s, R_BAR.x, R_BAR.y + 4, R_BAR.w, 6, RGB(150, 182, 210));
+		fill(s, R_BAR.x, R_BAR.y + 4, w, 6, C_DEEP);
+		disc(s, R_BAR.x + w, R_BAR.y + 6.5f, 8, C_WHITE);
+		disc(s, R_BAR.x + w, R_BAR.y + 6.5f, 5, C_DEEP);
+		snprintf(t, sizeof t, "%d:%02d", (int)v->pos / 60, (int)v->pos % 60);
+		text(s, &font_small, R_BAR.x, 120, t, C_TEXT);
+		snprintf(t, sizeof t, "%d:%02d", (int)(v->len + .5) / 60, (int)(v->len + .5) % 60);
+		right(s, &font_small, R_BAR.x + R_BAR.w, 120, t, C_TEXT);
+		glass(s, R_PLAY, 14, C_WHITE, 24, 15);
+		centred(s, &font_mid, R_PLAY, v->playing ? "A  Pause" : "A  Play", C_TEXT);
+	}
+	PANE(R_PREV); centred(s, &font_mid, R_PREV, "L  Newer", C_TEXT);
+	PANE(R_NEXT); centred(s, &font_mid, R_NEXT, "R  Older", C_TEXT);
+	text(s, &font_small, 14, 219, v->message ? v->message : v->moving ? "D-pad left / right: 5 seconds back / on" : "", v->message ? C_WINE : C_TEXT);
+}
+
+void ui_draw_caption(Surface s, const char *name, const char *info)
+{
+	Rect r = { 8, 194, s.w - 16, 38 };
+	glass(s, r, 12, C_WHITE, 27, 24);
+	int x = s.w - 20 - text_w(&font_small, info);
+	text_cut(s, &font_mid, 20, 213 - font_mid.h / 2, x - 30, name, C_TEXT);
+	text(s, &font_small, x, 213 - font_small.h / 2, info, C_TEXT);
+}
+
+void ui_draw_cover(Surface s, const char *name, const char *info)
+{
+	backdrop_or(s);
+	logo(s, s.w / 2, 90, 44, C_WHITE);
+	int w = text_w(&font_mid, name);
+	text_cut(s, &font_mid, w < s.w - 40 ? (s.w - w) / 2 : 20, 156, s.w - 40, name, C_TEXT);
+	centred(s, &font_small, (Rect){ 0, 184, s.w, 20 }, info, C_TEXT);
+}
+
+GalleryButton ui_hit_gallery(int x, int y)
+{
+	if (in(R_HEAD, x, y)) return GB_BACK;
+	for (int i = 0; i < 4; i++) if (in(tab_at(i), x, y)) return (GalleryButton)(GB_TAB0 + i);
+	for (int i = 0; i < UI_TILES; i++) if (in(tile_at(i), x, y)) return (GalleryButton)(GB_TILE0 + i);
+	return in(R_LEFT, x, y) ? GB_PREV : in(R_RIGHT, x, y) ? GB_NEXT : GB_NONE;
+}
+
+double ui_bar_at(int x) { double p = (double)(x - R_BAR.x) / R_BAR.w; return p < 0 ? 0 : p > 1 ? 1 : p; }
+
+GalleryButton ui_hit_player(int x, int y)
+{
+	const Rect bar = { R_BAR.x - 14, R_BAR.y - 12, R_BAR.w + 28, R_BAR.h + 24 };
+	return in(R_HEAD, x, y) ? GB_BACK : in(bar, x, y) ? GB_BAR : in(R_PREV, x, y) ? GB_PREV : in(R_PLAY, x, y) ? GB_PLAY : in(R_NEXT, x, y) ? GB_NEXT : GB_NONE;
 }
 
 // ------------------------------------------------------------ camera preview

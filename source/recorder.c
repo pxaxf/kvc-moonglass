@@ -241,6 +241,8 @@ static void open_segment(u64 t0)
 	memset(&seg.info, 0, sizeof seg.info);
 	seg.info.width = mode.w; seg.info.height = mode.h; seg.info.fps = mode.fps;
 	seg.info.rate = AVI_AUDIO_RATE / cfg.audio_div;
+	seg.info.stamp = stamp_now();
+	jpeg_set_stamp(&seg.info.stamp);
 	seg.heard = 0;
 	seg.last_jpeg = 0;
 	if (mode.camera_app) {

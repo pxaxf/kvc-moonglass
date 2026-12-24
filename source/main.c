@@ -7,6 +7,7 @@
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include "camera.h"
+#include "gallery.h"
 #include "jackmic.h"
 #include "mic.h"
 #include "outside.h"
@@ -29,7 +30,9 @@ static const char *const hotkeys[HK_COUNT] = { "L + SELECT", "R + SELECT", "X + 
 
 static int  mode_i, source, hotkey;
 static MicChoice mic_choice;
-static bool front, mic_ok, camera_wanted;
+static bool front, mic_ok, camera_wanted, in_gallery;
+
+u32 __stacksize__ = 0x40000;              // the MP3 decoder needs more than the usual 32 KB
 static aptHookCookie hook;
 
 static void start_capture(void)
@@ -44,6 +47,7 @@ static void stop_capture(void) { camera_stop(); mic_stop(); jackmic_release(); c
 static void on_apt(APT_HookType t, void *arg)
 {
 	(void)arg;
+	if (in_gallery) { if (t == APTHOOK_ONSUSPEND || t == APTHOOK_ONSLEEP) gallery_pause(); return; }
 	if (t == APTHOOK_ONSUSPEND || t == APTHOOK_ONSLEEP) { if (camera_wanted) stop_capture(); }
 	else if (t == APTHOOK_ONRESTORE || t == APTHOOK_ONWAKEUP) { if (!camera_wanted) start_capture(); }
 }
@@ -185,7 +189,8 @@ int main(void)
 			if (down & KEY_Y) b = BTN_HOTKEY;
 			if (down & (KEY_B | KEY_SELECT)) b = BTN_BACK;
 		} else {
-			if (down & (KEY_A | KEY_L)) b = BTN_REC;
+			if (down & KEY_A) b = BTN_REC;
+			if (down & KEY_L) b = BTN_GALLERY;
 			if (down & KEY_X) b = BTN_CAMERA;
 			if (down & KEY_Y) b = BTN_AUTO;
 			if (down & KEY_R) b = BTN_MODE;
@@ -252,6 +257,18 @@ int main(void)
 			} else if (b == BTN_MODE) msg_until = 0;
 			break;
 		case BTN_OUTSIDE: if (!rec && !saving) { page = true; msg_until = 0; outside_on = outside_running(); } break;
+		case BTN_GALLERY:                          // needs neither camera nor mic
+			if (rec || saving) break;
+			stop_capture();
+			in_gallery = true;
+			gallery_run();
+			in_gallery = false;
+			start_capture();
+			hidSetRepeatParameters(20, 4);
+			next_jack = 0; next_space = 0; msg_until = 0; quiet_since = osGetTime();
+			logged = JACK_OFF;
+			down = 0;                              // START closed the gallery, not the app
+			break;
 		case BTN_BACK:    page = false; msg_until = 0; break;
 		case BTN_SWITCH:  if (!outside_job) { outside_job = 4; msg_until = 0; next_ui = 0; } break;
 		case BTN_SOURCE:  source = (source + 1) % SRC_COUNT; break;
