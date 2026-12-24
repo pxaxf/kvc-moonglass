@@ -295,7 +295,7 @@ int main(void)
 			         : "No sound. 2-ring plug? Press B, pull it out 3 mm.",
 			.message_is_error = now < msg_until ? msg_err : true,
 			.outside_page = page, .outside_on = outside_on, .outside_busy = outside_job != 0,
-			.source = sources[source], .hotkey = hotkeys[hotkey],
+			.version = "Version " MG_VERSION, .source = sources[source], .hotkey = hotkeys[hotkey],
 		};
 
 		Frame *f = camera_acquire(seen);

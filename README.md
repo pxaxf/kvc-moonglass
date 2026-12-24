@@ -6,7 +6,7 @@ phone-style 3.5 mm plug.
 
 <img src="docs/recording.png" width="300" alt="Moonglass while recording: camera picture on the top screen, level meter and timer on the bottom screen">
 
-> **Status of 2.2.0:** the app runs on a real 3DS. New since 2.1.0, and so far only tested in an emulator:
+> **Status of 2.3.0:** the app runs on a real 3DS. New since 2.1.0, and so far only tested in an emulator:
 > choosing the jack mic, and saving into the 3DS Camera's folder. **Recording outside the app is
 > experimental:** the parts that touch the real console (starting through Luma3DS, reading a game's
 > screens and the mic chip) have not been confirmed on hardware. It can freeze the console. Save your
@@ -67,8 +67,8 @@ the console reported is in `/3ds/moonglass/app.log`.
 | Button | Does |
 | --- | --- |
 | **A** or **L** | start / stop recording |
-| **Y** | set the gain for you: talk normally for 6 seconds |
-| D-pad | gain up / down |
+| **Y** | set the mic level for you: talk normally for 6 seconds |
+| D-pad | mic level up / down |
 | **B** | mic: audio jack / jack with a half-plugged 2-ring plug / the 3DS's own |
 | **X** | back camera / selfie camera |
 | **R** | change picture size and frame rate |
@@ -80,7 +80,7 @@ the console reported is in `/3ds/moonglass/app.log`.
 One-time preparation: hold **SELECT** while switching the 3DS on, turn on **Enable loading external
 FIRMs and modules** in the Luma menu, and save with **START**. Luma3DS 13.2 or newer is needed.
 
-1. In Moonglass, set the mic gain, press **SELECT**, choose what to record and press **A** to turn it on.
+1. In Moonglass, set the mic level, press **SELECT**, choose what to record and press **A** to turn it on.
 2. Leave the app with **START** (not only with HOME: the app would keep the mic).
 3. Press **L + SELECT** in a game or the HOME Menu to start, and again to stop. Two other
    combinations can be chosen.

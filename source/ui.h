@@ -27,6 +27,7 @@ typedef struct {
 	bool outside_page;       // the second page is open
 	bool outside_on, outside_busy;
 	const char *source, *hotkey;
+	const char *version;     // "2.3.0"
 } UiState;
 
 void   ui_set_backdrop(const uint16_t *px);     // 320 x 240, framebuffer layout

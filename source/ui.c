@@ -17,18 +17,18 @@
 #define C_BLACK  0
 
 typedef struct { int x, y, w, h; } Rect;
-static const Rect R_STATUS  = {  10,   8, 300, 28 };
-static const Rect R_DOWN    = {  10,  80,  42, 36 };
-static const Rect R_UP      = { 106,  80,  42, 36 };
-static const Rect R_AUTO    = { 156,  80, 154, 36 };
-static const Rect R_REC     = {  10, 124, 138, 58 };
-static const Rect R_CAM     = { 156, 124,  73, 58 };
-static const Rect R_MODE    = { 237, 124,  73, 58 };
-static const Rect R_OUTSIDE = {  10, 190, 300, 28 };
-static const Rect R_HEAD    = {  10,   8, 300, 28 };
-static const Rect R_SWITCH  = {  10,  44, 300, 54 };
-static const Rect R_SOURCE  = {  10, 106, 176, 54 };
-static const Rect R_HOTKEY  = { 194, 106, 116, 54 };
+static const Rect R_STATUS  = {  10,  28, 300, 52 };
+static const Rect R_DOWN    = {  10,  86,  40, 34 };
+static const Rect R_UP      = { 110,  86,  40, 34 };
+static const Rect R_AUTO    = { 158,  86, 152, 34 };
+static const Rect R_REC     = {  10, 126, 140, 54 };
+static const Rect R_CAM     = { 158, 126,  72, 54 };
+static const Rect R_MODE    = { 238, 126,  72, 54 };
+static const Rect R_OUTSIDE = {  10, 186, 300, 28 };
+static const Rect R_HEAD    = { 220,   2,  90, 24 };
+static const Rect R_SWITCH  = {  10,  28, 300, 54 };
+static const Rect R_SOURCE  = {  10,  88, 176, 54 };
+static const Rect R_HOTKEY  = { 194,  88, 116, 54 };
 
 static const uint16_t *backdrop;
 void ui_set_backdrop(const uint16_t *px) { backdrop = px; }
@@ -103,13 +103,31 @@ static void disc(Surface s, float cx, float cy, float r, uint16_t c)
 		}
 }
 
-static void eye(Surface s, float x, float y, float r, bool lit)
+// The logo: a crescent with bars of sound in it.
+static void logo(Surface s, float cx, float cy, float r, uint16_t c)
 {
-	disc(s, x, y, r, C_TEXT);
-	disc(s, x, y, r * .84f, C_DEEP);
-	disc(s, x, y, r * .60f, lit ? C_RED : C_DIM);
-	disc(s, x, y, r * .26f, lit ? C_WINE : C_TEXT);
-	disc(s, x - r * .24f, y - r * .28f, r * .14f, C_WHITE);
+	for (int y = (int)(cy - r - 1); y <= (int)(cy + r + 1); y++)
+		for (int x = (int)(cx - r - 1); x <= (int)(cx + r + 1); x++) {
+			float ex = x - cx - r * .40f, ey = y - cy + r * .16f;
+			float d = r + .5f - sqrtf((x - cx) * (x - cx) + (y - cy) * (y - cy));
+			float e = sqrtf(ex * ex + ey * ey) - r * .84f + .5f;
+			d = d > 1 ? 1 : d;
+			e = e > 1 ? 1 : e;
+			if (d > 0 && e > 0) blend(s, x, y, c, (int)(d * e * 32));
+		}
+	static const uint8_t h[3] = { 30, 62, 38 };
+	for (int i = 0; i < 3; i++) {
+		int n = (int)(r * h[i] / 100);
+		fill(s, (int)(cx + r * (.08f + i * .32f)), (int)(cy - r * .12f) - n, r > 12 ? 3 : 1, 2 * n + 1, c);
+	}
+}
+
+// A plain ring with a filled middle: record, or the switch of the outside page.
+static void knob(Surface s, float x, float y, float r, bool lit)
+{
+	disc(s, x, y, r, C_DEEP);
+	disc(s, x, y, r - 2.5f, C_WHITE);
+	disc(s, x, y, r - 5.5f, lit ? C_DEEP : RGB(176, 200, 220));
 }
 
 static int text_w(const Font *f, const char *t)
@@ -151,65 +169,65 @@ static void two_lines(Surface s, Rect r, const char *small, const char *big, uin
 
 static void footer(Surface s, const UiState *u, const char *left, const char *r)
 {
-	if (u->message) { text(s, &font_small, 14, 222, u->message, u->message_is_error ? C_WINE : C_TEXT); return; }
-	text(s, &font_small, 14, 222, left, C_TEXT);
-	right(s, &font_small, 306, 222, r, C_TEXT);
+	if (u->message) { text(s, &font_small, 14, 219, u->message, u->message_is_error ? C_WINE : C_TEXT); return; }
+	text(s, &font_small, 14, 219, left, C_TEXT);
+	right(s, &font_small, 306, 219, r, C_TEXT);
 }
 
+static void title(Surface s, const char *t, const char *r)
+{
+	logo(s, 20, 14, 9, C_DEEP);
+	text(s, &font_mid, 36, 14 - font_mid.h / 2, t, C_TEXT);
+	right(s, &font_small, 306, 14 - font_small.h / 2, r, C_TEXT);
+}
+
+// The meter shows where the voice should be instead of decibels.
 static void meter(Surface s, const UiState *u)
 {
-	const Rect m = { 14, 44, 292, 16 };                         // -54 .. 0 dBFS
-	glass(s, m, 8, C_WHITE, 6, 14);
-	int bar = level_bar(u->peak, m.w), hold = level_bar(u->hold, m.w), loud = m.w * 50 / 54;
-	for (int i = 0; i < bar; i++) {
-		int cut = (corner(i, m.w, 8) >> 4) + 2;
-		uint16_t c = i >= loud ? C_RED : mix(C_ICE, C_DEEP, i * 32 / loud);
-		for (int y = cut; y < m.h - cut; y++) blend(s, m.x + i, m.y + y, y < 7 ? mix(c, C_WHITE, 12) : c, 30);
-	}
-	if (hold > 10) for (int y = 3; y < m.h - 3; y++) { blend(s, m.x + hold - 2, m.y + y, C_TEXT, 28); blend(s, m.x + hold - 1, m.y + y, C_TEXT, 28); }
-	static const struct { int db; const char *t; } ticks[] = {{-48,"-48"},{-36,"-36"},{-24,"-24"},{-12,"-12"}};
-	for (int i = 0; i < 4; i++) {
-		int x = m.x + m.w * (54 + ticks[i].db) / 54;
-		text(s, &font_small, x - text_w(&font_small, ticks[i].t) / 2, 61, ticks[i].t, C_DIM);
-	}
-	if (u->clip) {
-		const Rect r = { 262, 62, 44, 15 };
-		glass(s, r, 7, C_RED, 32, 32);
-		centred(s, &font_small, r, "Clip", C_WHITE);
-	}
+	const Rect m = { 20, 53, 280, 10 };                         // -54 .. 0 dBFS
+	const int from = m.w * 36 / 54, to = m.w * 50 / 54;         // good: -18 .. -4
+	fill(s, m.x, m.y, m.w, m.h, RGB(176, 200, 220));
+	fill(s, m.x + from, m.y, to - from, m.h, RGB(142, 186, 222));
+	int bar = level_bar(u->peak, m.w), hold = level_bar(u->hold, m.w);
+	fill(s, m.x, m.y, bar < to ? bar : to, m.h, C_DEEP);
+	if (bar > to) fill(s, m.x + to, m.y, bar - to, m.h, C_RED);
+	if (hold > 4) fill(s, m.x + hold - 2, m.y - 1, 2, m.h + 2, C_TEXT);
+	text(s, &font_small, m.x, 62, "Quiet", C_DIM);
+	text(s, &font_small, m.x + (from + to - text_w(&font_small, "Good")) / 2, 62, "Good", C_TEXT);
+	right(s, &font_small, m.x + m.w, 62, "Loud", u->clip ? C_RED : C_DIM);
 }
 
 static void main_page(Surface s, const UiState *u)
 {
 	char t[56];
+	title(s, "KvC Moonglass", u->version);
+
 	PANE(R_STATUS);
-	eye(s, 26, 22, 8, u->mic_ok && u->jack_on);
 	const char *st = !u->mic_ok ? "No microphone"
 	               : u->jack_failed ? "Jack mic could not be set"
 	               : u->jack_on ? (u->jack_always ? "Mic: jack, half plugged" : "Mic: audio jack")
-	               : u->want_jack ? "Mic: 3DS (nothing in the jack)" : "Mic: 3DS";
-	int e = text(s, &font_mid, 42, 22 - font_mid.h / 2, st, u->mic_ok && !u->jack_failed ? C_TEXT : C_WINE);
-	text(s, &font_small, e + 10, 22 - font_small.h / 2, e < 190 ? "B  Change" : "B", C_DIM);
-	right(s, &font_mid, 300, 22 - font_mid.h / 2, "KvC", C_RED);
+	               : u->want_jack ? "Mic: 3DS (jack is empty)" : "Mic: 3DS";
+	text(s, &font_mid, 20, 30, st, u->mic_ok && !u->jack_failed ? C_TEXT : C_WINE);
+	right(s, &font_small, 300, 33, "B  Change", C_DIM);
 	meter(s, u);
 
 	PANE(R_DOWN); centred(s, &font_mid, R_DOWN, "-", C_TEXT);
 	PANE(R_UP);   centred(s, &font_mid, R_UP,   "+", C_TEXT);
-	const Rect gl = { 52, 79, 54, 18 }, gv = { 52, 95, 54, 22 };
-	centred(s, &font_small, gl, "Mic gain", C_TEXT);
+	const Rect gl = { 50, 85, 60, 16 }, gv = { 50, 100, 60, 20 };
+	centred(s, &font_small, gl, "Mic level", C_TEXT);
 	snprintf(t, sizeof t, "%d", u->gain);
 	centred(s, &font_mid, gv, t, C_TEXT);
 	if (u->autogain) glass(s, R_AUTO, 10, C_ICE, 30, 24); else PANE(R_AUTO);
-	centred(s, &font_mid, R_AUTO, u->autogain ? "Keep talking..." : "Y  Set gain for me", C_TEXT);
+	centred(s, &font_mid, R_AUTO, u->autogain ? "Keep talking..." : "Y  Set it for me", C_TEXT);
 
 	if (u->recording) {
 		glass(s, R_REC, 14, C_RED, 28, 31);
 		snprintf(t, sizeof t, "%02d:%02d", u->seconds / 60, u->seconds % 60);
 		centred(s, &font_big, R_REC, t, C_WHITE);
 	} else {
-		glass(s, R_REC, 14, C_WHITE, 21, 12);
-		eye(s, R_REC.x + 29, R_REC.y + 29, 17, !u->saving);
-		text(s, &font_mid, R_REC.x + 54, R_REC.y + 29 - font_mid.h / 2, u->saving ? "Saving..." : "A  Record", C_TEXT);
+		glass(s, R_REC, 14, C_WHITE, 24, 15);
+		knob(s, R_REC.x + 27, R_REC.y + 27, 14, !u->saving);
+		text(s, &font_mid, R_REC.x + 52, R_REC.y + 27 - font_mid.h / 2, u->saving ? "Saving..." : "A  Record", C_TEXT);
 	}
 	uint16_t c = u->recording || u->saving ? C_DIM : C_TEXT;
 	two_lines(s, R_CAM, "X  Camera", u->front_camera ? "Selfie" : "Back", c);
@@ -217,8 +235,8 @@ static void main_page(Surface s, const UiState *u)
 	two_lines(s, R_MODE, t, u->mode, c);
 
 	PANE(R_OUTSIDE);
-	text(s, &font_mid, 22, 204 - font_mid.h / 2, "SELECT  Record outside the app", c);
-	right(s, &font_mid, 300, 204 - font_mid.h / 2, u->outside_on ? "On" : "Off", u->outside_on ? C_RED : c);
+	text(s, &font_mid, 20, 200 - font_mid.h / 2, "SELECT  Record outside the app", c);
+	right(s, &font_mid, 300, 200 - font_mid.h / 2, u->outside_on ? "On" : "Off", u->outside_on ? C_DEEP : C_DIM);
 
 	if (u->recording) snprintf(t, sizeof t, "A  Stop");
 	else if (u->minutes_left >= 0) snprintf(t, sizeof t, "Space for about %d min", u->minutes_left);
@@ -230,20 +248,18 @@ static void main_page(Surface s, const UiState *u)
 
 static void outside_page(Surface s, const UiState *u)
 {
-	PANE(R_HEAD);
-	text(s, &font_mid, 22, 22 - font_mid.h / 2, "Record outside the app", C_TEXT);
-	right(s, &font_mid, 300, 22 - font_mid.h / 2, "B  Back", C_TEXT);
+	title(s, "Record outside the app", "B  Back");
 
-	if (u->outside_on) glass(s, R_SWITCH, 14, C_ICE, 30, 22); else glass(s, R_SWITCH, 14, C_WHITE, 21, 12);
-	eye(s, R_SWITCH.x + 29, R_SWITCH.y + 27, 17, u->outside_on);
-	text(s, &font_mid, 64, 57, u->outside_busy ? "One moment..." : u->outside_on ? "A  Turn off" : "A  Turn on", C_TEXT);
-	text(s, &font_small, 64, 75, u->outside_on ? "Ready in games and the HOME Menu" : "Stays on until the console is turned off", C_TEXT);
+	if (u->outside_on) glass(s, R_SWITCH, 14, C_ICE, 30, 22); else glass(s, R_SWITCH, 14, C_WHITE, 24, 15);
+	knob(s, R_SWITCH.x + 27, R_SWITCH.y + 27, 14, u->outside_on);
+	text(s, &font_mid, 62, 33, u->outside_busy ? "One moment..." : u->outside_on ? "A  Turn off" : "A  Turn on", C_TEXT);
+	text(s, &font_small, 62, 55, u->outside_on ? "Ready in games and the HOME Menu" : "Stays on until the console is turned off", C_TEXT);
 
 	two_lines(s, R_SOURCE, "X  What to record", u->source, C_TEXT);
 	two_lines(s, R_HOTKEY, "Y  Start and stop", u->hotkey, C_TEXT);
-	text(s, &font_small, 14, 166, "Press both buttons in any game to start or stop.", C_TEXT);
-	text(s, &font_small, 14, 182, "The light next to the screen: red while recording,", C_TEXT);
-	text(s, &font_small, 14, 198, "green when saved, three red blinks if it did not work.", C_TEXT);
+	text(s, &font_small, 14, 150, "Press both buttons in any game to start or stop.", C_TEXT);
+	text(s, &font_small, 14, 168, "The light next to the screen: red while recording,", C_TEXT);
+	text(s, &font_small, 14, 186, "green when saved, three red blinks if it did not work.", C_TEXT);
 	footer(s, u, "Shows up in the 3DS Camera (one screen)", "");
 }
 
