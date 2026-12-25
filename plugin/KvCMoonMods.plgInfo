@@ -1,0 +1,22 @@
+Author: K Vibecoded
+
+Version:
+    Major: 1
+    Minor: 0
+    Revision: 0
+
+Targets:
+    - 0x001B5100
+
+Title: KvC Moon Mods
+
+Summary: Four mods for Pokemon Ultra Moon 1.2
+
+Description: |
+  Always shiny, always critical hits, eggs hatch at once, money always full.
+
+Compatibility: Any
+
+MemorySize: 5MiB
+
+UsePrivateMemory: false
