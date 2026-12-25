@@ -143,9 +143,10 @@ static void look(void)
 	case LU_NOT_LUMA: row(0, "Luma3DS", M_IDLE, "%s, other boot loader", v); break;
 	default:          row(0, "Luma3DS", M_BAD, "version unknown"); break;
 	}
+	if (dirty_luma) row(0, "Luma3DS", M_GOOD, NEW_LUMA_STR " after the restart");
 	show_switches();
 	row(4, "SD card", M_IDLE, "%lu MB free", free_mb());
-	u.main = "A  Run the fixes";
+	u.main = ran ? "A  Restart the 3DS" : "A  Run the fixes";
 	u.progress = -1;
 	say("Ultra Moon repair", "Press A. Nothing is deleted:",
 	    "- the Plugin Loader is switched off",
