@@ -233,6 +233,7 @@ namespace CTRPluginFramework
 
 	static void Frame(MenuEntry *e)
 	{
+		if (g_away) return;                          // the game is closing or at HOME: leave its memory alone
 		for (int m = 0; m < MODS; m++)
 			if (g_entry[m] == e)
 			{
