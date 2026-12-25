@@ -6,6 +6,7 @@
 // and the way of patching the battle module). Written for CTRPluginFramework 0.8.
 #include <3ds.h>
 #include <CTRPluginFramework.hpp>
+#include <string>
 #include <vector>
 
 namespace CTRPluginFramework
@@ -90,6 +91,21 @@ namespace CTRPluginFramework
 		if (Process::Read32(0x33015210, money) && money < 9999999) Process::Write32(0x33015210, 9999999);
 	}
 
+	// KvCMoonMods.txt next to the plugin: what it saw and did, for finding faults
+	static void Log(const std::string &line, bool fresh = false)
+	{
+		File f;
+		if (File::Open(f, "KvCMoonMods.txt", File::RWC | (fresh ? File::TRUNCATE : File::APPEND)) == 0) f.WriteLine(line);
+	}
+	static void Report(void)                 // called every frame; writes a line whenever something has changed
+	{
+		static u32 last = ~0u;
+		u32 now = !g_shiny.before.empty() | !g_hatchCall.before.empty() << 1 | !g_critCode.before.empty() << 2 | InBattle() << 3;
+		if (now == last) return;
+		last = now;
+		Log(Utils::Format("shiny %d, hatch %d, crit %d, battle %d", now & 1, now >> 1 & 1, now >> 2 & 1, now >> 3));
+	}
+
 	void PatchProcess(FwkSettings &) {}
 	void OnProcessExit(void) {}
 
@@ -107,6 +123,8 @@ namespace CTRPluginFramework
 		// The addresses fit version 1.2 (2080) only. On another version nothing starts by itself.
 		const bool fits = Process::GetTitleID() == 0x00040000001B5100ULL && Process::GetVersion() == 2080;
 		for (MenuEntry *e : all) { *menu += e; if (fits) e->Enable(); }
+		Log(Utils::Format("KvC Moon Mods 1.0, title %08X, version %d (2080 is 1.2), mods %s", (u32)Process::GetTitleID(), Process::GetVersion(), fits ? "on" : "off"), true);
+		*menu += Report;
 		OSD::Notify(fits ? "KvC Moon Mods: 4 mods on. SELECT: menu" : "KvC Moon Mods: not version 1.2, mods are off");
 		menu->Run();
 		delete menu;
