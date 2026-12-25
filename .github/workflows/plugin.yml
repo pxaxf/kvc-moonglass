@@ -1,0 +1,23 @@
+name: build-plugin
+on:
+  push:
+    branches: [moonfix]
+    paths: ['plugin/kvc.patch', 'plugin/build.sh', '.github/workflows/plugin.yml']
+permissions:
+  contents: write
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    container: pablomk7/libctrpf:0.8.0
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v git || (apt-get update && apt-get install -y git)
+      - run: plugin/build.sh 2>&1 | tee /tmp/log.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+      - name: Keep the build on its own branch
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p plugin/out && cp /tmp/log.txt plugin/out/ && cd plugin/out && git init -q && git checkout -q -b moonfix-plugin && git add -A -f
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Build of $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" moonfix-plugin
