@@ -1,109 +1,221 @@
-// KvC Moon Mods: four mods for Pokemon Ultra Moon 1.2, all on when the game starts.
-// SELECT in the game opens the menu, where each can be switched off.
+// KvC Moon Mods: selectable mods for Pokemon Ultra Moon 1.2.
+// Moonfix writes which ones start switched on; SELECT in the game opens the menu, where each can be switched.
 //
-// The addresses and replacement code are the community's: JourneyOver/CTRPF-AR-CHEAT-CODES (critical hits,
-// hatching), biometrix76/AlolanCTRPluginFramework and semaj14/Multi-PokemonFramework (GPL-3.0; shiny, money,
-// and the way of patching the battle module). Written for CTRPluginFramework 0.8.
+// The mods themselves are data, in mods.py. Addresses and replacement code are the community's:
+// JourneyOver/CTRPF-AR-CHEAT-CODES, biometrix76/AlolanCTRPluginFramework and semaj14/Multi-PokemonFramework
+// (GPL-3.0, also for the way of unlocking the battle module). Written for CTRPluginFramework 0.8.
 #include <3ds.h>
 #include <CTRPluginFramework.hpp>
 #include <string>
 #include <vector>
+#include "csvc.h"
+#include "mods.h"
 
 namespace CTRPluginFramework
 {
 	using Code = std::vector<u32>;
+	static Code       g_before[MODS][20];            // what stood there, per part; empty = not changed
+	static bool       g_on[MODS], g_module[MODS];    // wanted; and done in the module that is loaded now
+	static MenuEntry *g_entry[MODS];
 
-	// Replacement code in the game's own program, which stays in memory the whole time.
-	struct Change { u32 address; Code code; Code before; };
-
-	static bool Apply(Change &c)
+	static void Log(const std::string &line, bool fresh = false)      // KvCMoonMods.txt next to the plugin
 	{
-		if (!c.before.empty()) return true;
-		Code old(c.code.size());
-		if (!Process::Patch(c.address, c.code.data(), c.code.size() * 4, old.data())) return false;
-		c.before = old;
+		File f;
+		if (File::Open(f, "KvCMoonMods.txt", File::RWC | (fresh ? File::TRUNCATE : File::APPEND)) == 0) f.WriteLine(line);
+	}
+
+	// ---------------------------------------------------------------- the game's own program
+	static bool Put(int m, int i)
+	{
+		const ModPart &p = MOD[m].part[i];
+		if (!g_before[m][i].empty()) return true;
+		Code old(p.n), now(p.now, p.now + p.n);
+		if (!Process::Patch(p.at, now.data(), p.n * 4, old.data())) return false;
+		g_before[m][i] = old;
 		return true;
 	}
-	static void Undo(Change &c)
+	static void Take(int m, int i)
 	{
-		if (c.before.empty()) return;
-		Process::Patch(c.address, c.before.data(), c.before.size() * 4);
-		c.before.clear();
+		Code &b = g_before[m][i];
+		if (b.empty()) return;
+		Process::Patch(MOD[m].part[i].at, b.data(), b.size() * 4);
+		b.clear();
 	}
 
-	// ---------------------------------------------------------------- always shiny
-	static Change g_shiny = { 0x320CF0, { 0xEA00001C }, {} };
-	static void Shiny(MenuEntry *e) { if (e->IsActivated()) Apply(g_shiny); else Undo(g_shiny); }
-
-	// ---------------------------------------------------------------- eggs hatch at once
-	static Change g_hatchCode = { 0x5BBE40, { 0xE59D000C, 0xE59F500C, 0xE1500005, 0x03A00000, 0x11A00004, 0xE12FFF1E, 0x00704650 }, {} };
-	static Change g_hatchCall = { 0x4AF604, { 0xEB04320D }, {} };
-	static void Hatch(MenuEntry *e)
+	// ---------------------------------------------------------------- modules the game loads, such as the battle
+	// While a module is in use the console locks the memory it was loaded into, even for reading.
+	static bool Reach(u32 address, MemPerm perm, u32 atLeast)
 	{
-		if (e->IsActivated()) { if (Apply(g_hatchCode)) Apply(g_hatchCall); }   // the code first, then the jump to it
-		else { Undo(g_hatchCall); Undo(g_hatchCode); }
+		MemInfo m; PageInfo p; u32 id; Handle h;
+		if (R_FAILED(svcQueryMemory(&m, &p, address)) || m.state == MEMSTATE_FREE) return false;
+		if ((m.perm & atLeast) == atLeast) return true;
+		if (R_FAILED(svcGetProcessId(&id, CUR_PROCESS_HANDLE)) || R_FAILED(svcOpenProcess(&h, id))) return false;
+		Result r = svcControlProcessMemory(h, m.base_addr, 0, m.size, MEMOP_PROT, perm);
+		svcCloseHandle(h);
+		return R_SUCCEEDED(r);
 	}
+	static const MemPerm ALL = (MemPerm)(MEMPERM_READ | MEMPERM_WRITE | MEMPERM_EXECUTE);
 
-	// ---------------------------------------------------------------- your hits are always critical
-	// Its jump is in the battle module, which the game loads for every battle.
-	static Change g_critCode = { 0x5BBB90, { 0xE59D0000, 0xE92D401E, 0xE59A1008, 0xE2813004, 0xE281401C, 0xE4932004, 0xE1500002,
-	                                         0x03A01001, 0x058D1018, 0xE1530004, 0x1AFFFFF9, 0xE8BD801E }, {} };
-	static const u32 CritJump = 0x08087FF0, CritOld = 0xE59D0000, CritNew = 0xEBF976E6;
-
+	static bool Holds(const ModPart &p, const u32 *what)
+	{
+		if (!Reach(p.at, ALL, MEMPERM_READ)) return false;
+		for (int i = 0; i < p.n; i++) if (((vu32 *)p.at)[i] != what[i]) return false;
+		return true;
+	}
 	static bool InBattle(void)
 	{
 		u32 state = 0; u8 kind = 0;
 		return Process::Read32(0x30000158, state) && state == 0x40001 && Process::Read8(0x30000180, kind) && kind == 3;
 	}
-	static void SwapBattleCode(u32 address, u32 from, u32 to)
+	// Every place must hold exactly what is expected, or nothing is written.
+	static bool Swap(const ModInfo &mod, int set, bool on)
 	{
-		MemInfo m; PageInfo p; u32 id; Handle h;
-		if (R_FAILED(svcQueryMemory(&m, &p, address)) || m.state == MEMSTATE_FREE || !(m.perm & MEMPERM_READ)) return;
-		if (*(vu32 *)address != from) return;              // only over exactly what is expected there
-		if (R_FAILED(svcGetProcessId(&id, CUR_PROCESS_HANDLE)) || R_FAILED(svcOpenProcess(&h, id))) return;
-		const bool locked = !(m.perm & MEMPERM_WRITE);
-		if (!locked || R_SUCCEEDED(svcControlProcessMemory(h, m.base_addr, 0, m.size, MEMOP_PROT, MEMPERM_READ | MEMPERM_WRITE | MEMPERM_EXECUTE)))
+		int n = 0;
+		for (int pass = 0; pass < 2; pass++)
 		{
-			Process::Patch(address, to);
-			if (locked) svcControlProcessMemory(h, m.base_addr, 0, m.size, MEMOP_PROT, m.perm);
+			for (int i = 0; i < mod.parts; i++)
+			{
+				const ModPart &p = mod.part[i];
+				if (p.kind == 'P' || p.set != set) continue;
+				if (!pass) { if (!Holds(p, on ? p.was : p.now)) return false; n++; continue; }
+				if (!Reach(p.at, ALL, MEMPERM_READ | MEMPERM_WRITE)) return false;
+				for (int k = 0; k < p.n; k++) ((vu32 *)p.at)[k] = on ? p.now[k] : p.was[k];
+				svcFlushEntireDataCache();
+				svcInvalidateEntireInstructionCache();
+			}
+			if (!n) return false;
 		}
-		svcCloseHandle(h);
+		return true;
 	}
-	static void Crit(MenuEntry *e)
+
+	// ---------------------------------------------------------------- one mod, every frame
+	static bool SaveLoaded(void) { u16 name = 0; return Process::Read16(0x33012850, name) && name; }     // the trainer has a name
+
+	static void Special(int kind)
 	{
-		if (e->IsActivated())
+		u32 money = 0; u16 v = 0;
+		if (!SaveLoaded()) return;
+		if (kind == 1 && Process::Read32(0x33015210, money) && money < 9999999) Process::Write32(0x33015210, 9999999);
+		if (kind == 2 && Process::Read16(0x33015328, v) && v < 9999)            Process::Write16(0x33015328, 9999);
+		if (kind == 3 && Process::Read16(0x33012890, v) && !(v & 1))            Process::Write16(0x33012890, v | 1);
+	}
+
+	static bool Blocked(int m)              // something that is on already changes the same code
+	{
+		for (int i = 0; i < CLASHES; i++)
 		{
-			if (InBattle() && Apply(g_critCode)) SwapBattleCode(CritJump, CritOld, CritNew);
+			if (!CLASH[i].hard || (CLASH[i].a != m && CLASH[i].b != m)) continue;
+			if (g_on[CLASH[i].a == m ? CLASH[i].b : CLASH[i].a]) return true;
+		}
+		return false;
+	}
+
+	static void Warn(int m)
+	{
+		for (int i = 0; i < CLASHES; i++)
+		{
+			int o = CLASH[i].a == m ? CLASH[i].b : CLASH[i].b == m ? CLASH[i].a : -1;
+			if (o < 0 || !g_on[o]) continue;
+			OSD::Notify(std::string(MOD[m].name) + " + " + MOD[o].name + ":", Color::Orange);
+			OSD::Notify(CLASH[i].why, Color::Orange);
+		}
+	}
+
+	static void Step(int m, bool on)
+	{
+		const ModInfo &mod = MOD[m];
+		static u32 tick[MODS];
+		if (on && !g_on[m])
+		{
+			if (Blocked(m)) return;                  // Warn() has said why; it starts when the other one is switched off
+			g_on[m] = true;
+		}
+		if (!on && !g_on[m]) return;
+		g_on[m] = on;
+		if (mod.special) { if (on) Special(mod.special); return; }
+
+		bool module = false, battle = false;
+		for (int i = 0; i < mod.parts; i++) if (mod.part[i].kind != 'P') { module = true; battle = mod.part[i].battle; }
+
+		// what only counts while a button is held
+		u32 held = 0;
+		if (on && (!mod.guard || (Reach(mod.guard, ALL, MEMPERM_READ) && *(vu32 *)mod.guard == mod.guard_is)))
+			for (int i = 0; i < mod.parts && !held; i++) if (mod.part[i].key && Controller::IsKeyDown((Key)mod.part[i].key)) held = mod.part[i].key;
+		for (int i = mod.parts - 1; i >= 0; i--) if (mod.part[i].key && mod.part[i].key != held) Take(m, i);
+
+		if (on)
+		{
+			bool ready = true;
+			if (module)                              // the added code goes in first, the jump to it last
+			{
+				ready = false;
+				if (battle && !InBattle()) g_module[m] = false;
+				else if (tick[m]++ % 8 == 0)
+				{
+					int sets = 0;
+					for (int i = 0; i < mod.parts; i++) if (mod.part[i].set >= sets) sets = mod.part[i].set + 1;
+					for (int s = 0; s < sets; s++)
+					{
+						bool fits = true, any = false;
+						for (int i = 0; i < mod.parts; i++)
+							if (mod.part[i].kind != 'P' && mod.part[i].set == s) { any = true; fits = fits && Holds(mod.part[i], mod.part[i].was); }
+						if (!any || !fits) continue;
+						bool code = true;
+						for (int i = 0; i < mod.parts; i++) if (mod.part[i].kind == 'P') code = code && Put(m, i);
+						if (code && Swap(mod, s, true)) g_module[m] = true;
+					}
+				}
+			}
+			for (int i = 0; ready && i < mod.parts; i++) if (!mod.part[i].key) ready = Put(m, i);
+			for (int i = 0; ready && held && i < mod.parts; i++) if (mod.part[i].key == held) Put(m, i);
 		}
 		else
 		{
-			if (InBattle()) SwapBattleCode(CritJump, CritNew, CritOld);
-			Undo(g_critCode);
+			if (module) for (int s = 0; s < 2; s++) Swap(mod, s, false);
+			for (int i = mod.parts - 1; i >= 0; i--) if (mod.part[i].kind == 'P') Take(m, i);
+			g_module[m] = false;
 		}
 	}
 
-	// ---------------------------------------------------------------- money
-	static void Money(MenuEntry *e)
+	static void Frame(MenuEntry *e)
 	{
-		u16 name = 0; u32 money = 0;
-		if (!e->IsActivated()) return;
-		if (!Process::Read16(0x33012850, name) || !name) return;     // no save loaded yet: the trainer has no name
-		if (Process::Read32(0x33015210, money) && money < 9999999) Process::Write32(0x33015210, 9999999);
+		for (int m = 0; m < MODS; m++)
+			if (g_entry[m] == e)
+			{
+				static bool last[MODS];
+				bool on = e->IsActivated();
+				if (on && !last[m]) Warn(m);
+				last[m] = on;
+				Step(m, on);
+				return;
+			}
 	}
 
-	// KvCMoonMods.txt next to the plugin: what it saw and did, for finding faults
-	static void Log(const std::string &line, bool fresh = false)
+	static void Report(void)                 // writes a line whenever something has changed
+	{
+		static std::string last;
+		std::string now = InBattle() ? "battle:" : "running:";
+		for (int m = 0; m < MODS; m++)
+		{
+			bool code = MOD[m].special != 0;
+			for (int i = 0; i < MOD[m].parts; i++) if (!g_before[m][i].empty()) code = true;
+			if (g_on[m] && (code || g_module[m])) now += std::string(" ") + MOD[m].id;
+		}
+		if (now != last) Log(now);
+		last = now;
+	}
+
+	// One name per line, written by Moonfix. Without the file, the mods marked "on" in mods.py start.
+	static void ReadChoice(bool (&start)[MODS])
 	{
 		File f;
-		if (File::Open(f, "KvCMoonMods.txt", File::RWC | (fresh ? File::TRUNCATE : File::APPEND)) == 0) f.WriteLine(line);
-	}
-	static void Report(void)                 // called every frame; writes a line whenever something has changed
-	{
-		static u32 last = ~0u;
-		u32 now = (g_shiny.before.empty() ? 0 : 1) | (g_hatchCall.before.empty() ? 0 : 2) | (g_critCode.before.empty() ? 0 : 4) | (InBattle() ? 8 : 0);
-		if (now == last) return;
-		last = now;
-		Log(Utils::Format("shiny %d, hatch %d, crit %d, battle %d", now & 1, now >> 1 & 1, now >> 2 & 1, now >> 3));
+		for (int m = 0; m < MODS; m++) start[m] = MOD[m].on;
+		if (File::Open(f, "/3ds/moonfix/mods.txt", File::READ) != 0) return;
+		for (int m = 0; m < MODS; m++) start[m] = false;
+		std::string all(f.GetSize() < 4096 ? f.GetSize() : 4096, '\0');
+		if (all.empty() || f.Read(&all[0], all.size()) != 0) return;
+		all = "\n" + all + "\n";
+		for (int m = 0; m < MODS; m++) start[m] = all.find(std::string("\n") + MOD[m].id + "\n") != std::string::npos;
 	}
 
 	void PatchProcess(FwkSettings &) {}
@@ -111,29 +223,37 @@ namespace CTRPluginFramework
 
 	int main(void)
 	{
-		PluginMenu *menu = new PluginMenu("KvC Moon Mods", 1, 0, 0,
-			"Four mods for Pokemon Ultra Moon 1.2. They are on when the game starts; switch off what you do not want.");
-#ifndef TEST_NOSYNC
+		PluginMenu *menu = new PluginMenu("KvC Moon Mods", 2, 0, 0,
+			"Mods for Pokemon Ultra Moon 1.2. Choose in Moonfix which ones start switched on; switch any of them here.");
 		menu->SynchronizeWithFrame(true);
-#endif
-		MenuEntry *all[] = {
-			new MenuEntry("Always shiny", Shiny, "Every new Pokemon is shiny."),
-			new MenuEntry("Always critical hits", Crit, "Your attacks are always critical hits."),
-			new MenuEntry("Eggs hatch at once", Hatch, "Eggs in your party hatch after a few steps."),
-			new MenuEntry("Money always full", Money, "Keeps your money at 9,999,999. It stays in your save."),
-		};
 		// The addresses fit version 1.2 (2080) only. On another version nothing starts by itself.
 		const bool fits = Process::GetTitleID() == 0x00040000001B5100ULL && Process::GetVersion() == 2080;
-		for (MenuEntry *e : all) { *menu += e; if (fits) e->Enable(); }
-		Log(Utils::Format("KvC Moon Mods 1.0, title %08X, version %d (2080 is 1.2), mods %s", (u32)Process::GetTitleID(), Process::GetVersion(), fits ? "on" : "off"), true);
+		bool start[MODS];
+		ReadChoice(start);
+		int count = 0;
+		for (int g = 0; g < GROUPS; g++)
+		{
+			MenuFolder *folder = new MenuFolder(GROUP[g].name);
+			for (int m = GROUP[g].first; m < (g + 1 < GROUPS ? GROUP[g + 1].first : MODS); m++)
+			{
+				g_entry[m] = new MenuEntry(MOD[m].name, Frame, MOD[m].help);
+				*folder += g_entry[m];
+				if (fits && start[m]) { g_entry[m]->Enable(); count++; }
+			}
+			*menu += folder;
+		}
+		Log(Utils::Format("KvC Moon Mods 2.0, title %08X, version %d (2080 is 1.2), %d mods chosen", (u32)Process::GetTitleID(), Process::GetVersion(), count), true);
 		*menu += Report;
-#ifndef TEST_NONOTIFY
-		OSD::Notify(fits ? "KvC Moon Mods: 4 mods on. SELECT: menu" : "KvC Moon Mods: not version 1.2, mods are off");
-#endif
 #ifdef TEST_DIRECT
-		Log("direct");
-		for (;;) { Shiny(all[0]); Crit(all[1]); Hatch(all[2]); Money(all[3]); Report(); Sleep(Milliseconds(16)); }
+		for (;;)                             // the emulator test, without the menu
+		{
+			Controller::Update();
+			for (int m = 0; m < MODS; m++) Step(m, fits && start[m]);
+			Report();
+			Sleep(Milliseconds(16));
+		}
 #endif
+		OSD::Notify(fits ? Utils::Format("KvC Moon Mods: %d on. SELECT: menu", count) : std::string("KvC Moon Mods: not version 1.2, mods are off"));
 		menu->Run();
 		delete menu;
 		return 0;

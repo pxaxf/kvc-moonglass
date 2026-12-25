@@ -2,7 +2,7 @@ name: build-plugin
 on:
   push:
     branches: [moonfix]
-    paths: ['plugin/main.cpp', 'plugin/KvCMoonMods.plgInfo', 'plugin/build.sh', '.github/workflows/plugin.yml']
+    paths: ['plugin/main.cpp', 'plugin/mods.h', 'plugin/KvCMoonMods.plgInfo', 'plugin/build.sh', '.github/workflows/plugin.yml']
 permissions:
   contents: write
 jobs:

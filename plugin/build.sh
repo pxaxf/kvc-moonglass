@@ -12,6 +12,6 @@ arm-none-eabi-g++ -T 3gx.ld $A -Os -Wl,--gc-sections,--strip-discarded,--strip-d
 3gxtool -s out/$1.elf KvCMoonMods.plgInfo out/$1.3gx
 }
 one KvCMoonMods ""
-one test-nosync "-DTEST_NOSYNC -DTEST_NONOTIFY"
-one test-direct "-DTEST_DIRECT -DTEST_NONOTIFY"
+
+one test-direct "-DTEST_DIRECT"
 sha256sum out/*.3gx

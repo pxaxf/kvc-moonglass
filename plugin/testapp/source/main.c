@@ -2,6 +2,7 @@
 // Shows what the plugin has changed. Contains nothing of the game.
 #include <3ds.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 u32 __ctru_heap_size = 8 * 1024 * 1024, __ctru_linear_heap_size = 52 * 1024 * 1024;
 // Plugins hook two system call stubs that every game has: "map shared memory" and "register for screen events".
@@ -16,30 +17,38 @@ __asm__(".section .text.zpad,\"ax\"\n.global pad\n.global game_register\n"
 Result game_register(Handle *gsp, Handle event, u32 flags, Handle *mem, u32 *thread);
 extern u32 pad[];
 #define R(a) (*(volatile u32 *)(a))
+// The test gives "address value" lines to put in place, and a list of addresses to report.
+static u32 A[2000]; static int n;
+static u32 dummy;
+static void unlock(MemPerm p) { svcControlMemory(&dummy, 0x08000000, 0, 0x200000, MEMOP_PROT, p); }
+static void report(const char *name)
+{
+	FILE *f = fopen(name, "w");
+	for (int i = 0; f && i < n; i++) fprintf(f, "%08lX %08lX\n", A[i], R(A[i]));
+	if (f) fclose(f);
+}
 int main(void)
 {
 	gfxInitDefault(); consoleInit(GFX_BOTTOM, NULL);
-	FILE *f = NULL;
-	// register once more, the way games do: this is where the plugin takes its place
+	void *keep = malloc(0x200000);                    // battle code will "lie" here
+	u32 a, v;
+	FILE *f = fopen("sdmc:/moonread.txt", "r");
+	while (f && n < 2000 && fscanf(f, "%lx", &a) == 1) A[n++] = a;
+	if (f) fclose(f);
 	svcSleepThread(500000000LL);
 	Handle ev, mem = 0; u32 thread = 9;
 	svcCreateEvent(&ev, RESET_ONESHOT);
-	Result r = game_register(gspGetSessionHandle(), ev, 1, &mem, &thread);
-	printf("register %08lX thread %lu, hooked: %08lX %08lX\n", (u32)r, thread, ((u32 *)game_register)[11], ((u32 *)game_register)[12]);
-	bool lin = osConvertVirtToPhys((void *)0x33015210) != 0;
-	printf("pad %p linear %d\n", pad, lin);
-	R(0x30000158) = 0; R(0x33015210) = 0; R(0x33012850) = 0;
-	R(0x08087FF0) = 0xE59D0000;
+	game_register(gspGetSessionHandle(), ev, 1, &mem, &thread);
+	R(0x30000158) = 0; R(0x33015210) = 0; R(0x33012850) = 0; R(0x33015328) = 0; R(0x33012890) = 0x40;
+	f = fopen("sdmc:/moonset.txt", "r");
+	while (f && fscanf(f, "%lx %lx", &a, &v) == 2) R(a) = v;
+	if (f) fclose(f);
+	printf("%p, %d addresses\n", keep, n);
 	for (int t = 0; aptMainLoop(); t++) {
-		hidScanInput();
-		if (hidKeysDown() & KEY_START) break;
-		if (t == 1100) { R(0x33015210) = 1234; R(0x33012850) = 'P'; }         // a save is loaded
-		if (t == 1500) { R(0x30000180) = 3; R(0x30000158) = 0x40001; }        // a battle starts
-		if (t % 60 == 0) {
-			printf("\x1b[4;0Ht=%d version-independent view\nshiny %08lX (EA00001C)\nhatch %08lX %08lX %08lX\n (E59D000C 00704650 EB04320D)\ncrit  %08lX %08lX\n (E59D0000 EBF976E6)\nmoney %lu   \n", t,
-			       R(0x320CF0), R(0x5BBE40), R(0x5BBE58), R(0x4AF604), R(0x5BBB90), R(0x08087FF0), R(0x33015210));
-			if ((f = fopen("sdmc:/moontest.txt", "a"))) { fprintf(f, "%d shiny %08lX hatch %08lX %08lX %08lX crit %08lX %08lX money %lu\n", t, R(0x320CF0), R(0x5BBE40), R(0x5BBE58), R(0x4AF604), R(0x5BBB90), R(0x08087FF0), R(0x33015210)); fclose(f); }
-		}
+		if (t == 600) { report("sdmc:/moon1.txt"); R(0x33015210) = 1234; R(0x33012850) = 'P'; }     // a save is loaded
+		if (t == 700) { unlock(0); R(0x30000180) = 3; R(0x30000158) = 0x40001; }                  // a battle starts, its memory is locked
+		if (t == 900) { unlock(MEMPERM_READ | MEMPERM_WRITE); report("sdmc:/moon2.txt"); printf("done\n"); }
+		if (t % 60 == 0) printf("\x1b[4;0Ht=%d", t);
 		gfxFlushBuffers(); gfxSwapBuffers(); svcSleepThread(16000000LL);
 	}
 	gfxExit();
