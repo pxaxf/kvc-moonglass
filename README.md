@@ -1,0 +1,26 @@
+# KvC Moonfix
+
+One-button repair for a modded **Pokémon Ultra Moon** that crashes on a 3DS with
+[Luma3DS](https://github.com/LumaTeam/Luma3DS). Not affiliated with Nintendo or Team Luma.
+
+<img src="docs/qr.png" width="260" alt="QR code that links to moonfix.cia">
+
+In FBI: **Remote Install**, **Scan QR Code**. Open Moonfix and press **A**.
+
+## What it does
+
+1. Switches off Luma3DS's Plugin Loader.
+2. Renames Ultra Moon's plugins and mods, so that they are not loaded (`_off` is added to the name):
+   `/luma/plugins/00040000001B5100`, `/luma/plugins/default.3gx`, `/luma/plugins/user_param.bin`,
+   `/luma/titles/00040000001B5100`.
+3. Writes 32 MB to the SD card, reads them back and compares. This finds a card that is failing, not
+   every bad spot: H2testw or F3 on a computer test all of it.
+4. If Luma3DS is older than 13.5, installs the official 13.5. The file is checked before and after
+   copying, and the old one stays on the card as `/boot_before_moonfix.firm`. Skipped if the SD card
+   fails its test, or if `boot.firm` is another boot loader.
+5. Restarts the 3DS, which also ends background tools such as recorders.
+
+**X** and **Y** put plugins and mods back. Nothing is deleted, and saves are not touched.
+A log is written to `/3ds/moonfix/log.txt`.
+
+Everything here is MIT licensed, except for the parts in [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -1,0 +1,13 @@
+# Third-party parts
+
+| Part | Used for | Licence |
+| --- | --- | --- |
+| [Luma3DS 13.5](https://github.com/LumaTeam/Luma3DS/tree/v13.5) | the official `boot.firm`, unmodified, carried inside the .cia and copied to the SD card | GPL-3.0 (with extra terms, see its LICENSE.txt); source at the link |
+| [libctru](https://github.com/devkitPro/libctru) | 3DS system library, linked in | zlib |
+| [newlib](https://github.com/devkitPro/newlib) (devkitPro branch) | C library, linked in | BSD-style, see its COPYING.NEWLIB |
+| [devkitarm-crtls](https://github.com/devkitPro/devkitarm-crtls) | start-up code, linked in | MPL 2.0 |
+| [Steveice10/buildtools](https://github.com/Steveice10/buildtools) | `meta/moonfix.rsf` is based on its template | MIT, (C) 2016-2020 Steveice10 |
+| [IBM Plex Sans Condensed](https://github.com/IBM/plex) | the glyphs in `source/font_data.h` and the banner | SIL Open Font License 1.1, (C) IBM Corp. |
+
+Build tools, not part of the app: [makerom](https://github.com/3DSGuy/Project_CTR),
+[3ds-bannertool](https://github.com/carstene1ns/3ds-bannertool).

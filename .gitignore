@@ -1,0 +1,15 @@
+build/
+romfs/
+*.elf
+*.smdh
+*.3dsx
+/moonfix*.cia
+*.map
+*.lst
+tests/host_test
+tests/ui_shot
+tests/sd/
+tests/*.bin
+tests/*.firm
+tests/*.ppm
+tests/*.png
