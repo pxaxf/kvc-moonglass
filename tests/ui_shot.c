@@ -17,7 +17,7 @@ int main(void)
 	FILE *g = fopen("../data/bg.bin", "rb"); static uint16_t bg[320 * 240];
 	if (!g || !fread(bg, 2, 320 * 240, g)) return 1;
 	fclose(g); ui_set_backdrop(bg);
-	UiState u = { .version = "Version 1.1.0", .progress = -1, .main = "A  Run the fixes", .get = "L  Install the mod menu (80 mods in one)", .plugins = "X  Plugins back", .mods = "Y  Mods back",
+	UiState u = { .version = "Version 1.2.0", .progress = -1, .main = "A  Run the fixes", .get = "L  Install shiny, crit, hatch and money mods", .plugins = "X  Plugins back", .mods = "Y  Mods back",
 		.row = { { "Luma3DS", "13.3.1, update to 13.5", M_TODO }, { "Plugin Loader", "on", M_TODO }, { "Ultra Moon plugins", "none found", M_IDLE },
 		         { "Ultra Moon mods", "set aside", M_GOOD }, { "SD card", "READ ERRORS", M_BAD } },
 		.head = "Ultra Moon repair", .line = { "Press A. Nothing is deleted:", "- the Plugin Loader is switched off", "- Ultra Moon's plugins and mods are set aside",

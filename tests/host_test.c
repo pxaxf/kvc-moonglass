@@ -65,8 +65,8 @@ int main(void)
 #define D "sd/luma/plugins/" T "/"
 		assert(!system("rm -rf sd/luma") && fix_menu_installed() == -1);
 		assert(fix_menu_install(0, "../romfs/menu") && fix_menu_installed() == 0 && fix_plugins() == ST_FOUND);
-		assert(!gone("sd/AlolanCTRPluginFramework/Language/German.txt") && !gone(D "AlolanCTRPluginFramework.3gx") && gone(D "AlolanCTRPluginFramework.3gx.new"));
-		assert(fix_menu_install(1, "../romfs/menu") && fix_menu_installed() == 1 && gone(D "AlolanCTRPluginFramework.3gx"));
+		assert(!gone(D "KvCMoonMods.3gx") && gone(D "KvCMoonMods.3gx.new"));
+		assert(fix_menu_install(1, "../romfs/menu") && fix_menu_installed() == 1 && !gone("sd/AlolanCTRPluginFramework/Language/German.txt") && gone(D "KvCMoonMods.3gx"));
 		// a plugin of the user's is set aside with its folder, and comes back
 		put(D "mine.3gx", "mine"); assert(fix_menu_installed() == -1);
 		assert(fix_menu_install(0, "../romfs/menu") && gone(D "mine.3gx") && has("sd/luma/plugins/" T "_off/mine.3gx", "mine"));

@@ -9,14 +9,16 @@ In FBI: **Remote Install**, **Scan QR Code**. Open Moonfix and press **A**.
 
 ## Mods
 
-**L** installs a mod menu for Ultra Moon and switches the Plugin Loader on. In the game, **SELECT** opens it.
-Two are included, unmodified; Luma3DS loads one plugin per game, so **L** switches between them:
+**L** installs mods for Ultra Moon and switches the Plugin Loader on. Luma3DS loads one plugin per game, so
+**L** switches between two:
 
-- [Alolan CTRPluginFramework](https://github.com/biometrix76/AlolanCTRPluginFramework) by biometrix76 (GPL-3.0)
-- [Multi-Pokemon Framework](https://github.com/semaj14/Multi-PokemonFramework) by semaj14 (GPL-3.0)
+- **KvC Moon Mods** (`plugin/`, GPL-3.0): always shiny, always critical hits, eggs hatch at once, money always
+  9,999,999. All on when the game starts; **SELECT** in the game opens the menu to switch them.
+- [Alolan CTRPluginFramework](https://github.com/biometrix76/AlolanCTRPluginFramework) by biometrix76 (GPL-3.0),
+  unmodified: about 80 mods to choose from.
 
 They fit **version 1.2** of the game only. Moonfix checks this and refuses on other versions, because the
-wrong one crashes. The menus can change your save: back it up with Checkpoint first.
+wrong one crashes. The mods change your save: back it up with Checkpoint first.
 
 ## What the repair does
 

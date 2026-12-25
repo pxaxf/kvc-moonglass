@@ -13,7 +13,7 @@ TOPDIR ?= $(CURDIR)
 include $(DEVKITARM)/3ds_rules
 
 VERSION_MAJOR	:=	1
-VERSION_MINOR	:=	1
+VERSION_MINOR	:=	2
 VERSION_MICRO	:=	0
 
 TARGET		:=	moonfix
@@ -173,10 +173,9 @@ romfs/.done: Makefile
 	@$(call fetch,luma.zip,$(GH)/LumaTeam/Luma3DS/releases/download/v13.5/Luma3DSv13.5.zip,c2b701143beaf4efd30794839d0802b58ea3d06355580485485bfe6806a0e2a3)
 	@$(call fetch,alolan.zip,$(GH)/biometrix76/AlolanCTRPluginFramework/releases/download/v0.1.2/luma.zip,f32b8c9ff448fbe98f19931228b014ef4241c7ac02fc8a2d5aaa8957d2764b37)
 	@$(call fetch,lang.zip,$(GH)/biometrix76/AlolanCTRPluginFramework/releases/download/v0.1.2/Language.zip,7c52e40929323fe8a207939acaa3432d9b082eff70da02d9e320e86740ebb45f)
-	@$(call fetch,multi.zip,$(GH)/semaj14/Multi-PokemonFramework/releases/download/v1.0.4/Release.zip,8cfb7dfcc21b0aaed93e352f21c4b22d914ae1e4b5832c537e0b1a4f152b514e)
 	@unzip -qo dl/luma.zip boot.firm -d romfs
 	@unzip -qoj dl/alolan.zip "$(UM)/*.3gx" -d romfs/menu
-	@unzip -qoj dl/multi.zip "$(UM)/*.3gx" -d romfs/menu
+	@cp plugin/KvCMoonMods.3gx romfs/menu/
 	@unzip -qo dl/lang.zip -d romfs/menu
 	@cp THIRD_PARTY.md LICENSES/GPL-3.0.txt romfs/
 	@rm -rf dl && touch $@

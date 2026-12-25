@@ -4,7 +4,8 @@
 | --- | --- | --- |
 | [Luma3DS 13.5](https://github.com/LumaTeam/Luma3DS/tree/v13.5) | the official `boot.firm`, unmodified, carried inside the .cia and copied to the SD card | GPL-3.0 (with extra terms, see its LICENSE.txt); source at the link |
 | [Alolan CTRPluginFramework 0.1.2](https://github.com/biometrix76/AlolanCTRPluginFramework/tree/v0.1.2) by biometrix76 | mod menu, unmodified release files, installed on request | GPL-3.0; source at the link |
-| [Multi-Pokemon Framework 1.0.4](https://github.com/semaj14/Multi-PokemonFramework/tree/v1.0.4) by semaj14 | the other mod menu, unmodified release file, installed on request | GPL-3.0; source at the link |
+| [Multi-Pokemon Framework](https://github.com/semaj14/Multi-PokemonFramework) by semaj14, [CTRPF-AR-CHEAT-CODES](https://github.com/JourneyOver/CTRPF-AR-CHEAT-CODES) | addresses and replacement code in KvC Moon Mods | GPL-3.0; community codes |
+| [CTRPluginFramework 0.8](https://gitlab.com/thepixellizeross/ctrpluginframework) by The Pixellizer Group | linked into KvC Moon Mods | see its LICENSE |
 | [libctru](https://github.com/devkitPro/libctru) | 3DS system library, linked in | zlib |
 | [newlib](https://github.com/devkitPro/newlib) (devkitPro branch) | C library, linked in | BSD-style, see its COPYING.NEWLIB |
 | [devkitarm-crtls](https://github.com/devkitPro/devkitarm-crtls) | start-up code, linked in | MPL 2.0 |

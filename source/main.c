@@ -126,7 +126,7 @@ static void show_switches(void)
 	else row(1, "Plugin Loader", !l && ran ? M_GOOD : l ? M_TODO : M_IDLE, l ? "on" : "off");
 	row(2, "Ultra Moon plugins", p == ST_FOUND ? M_TODO : p == ST_OFF ? M_GOOD : M_IDLE, p == ST_FOUND ? menu >= 0 ? fix_menu[menu].name : "active" : p == ST_OFF ? "set aside" : "none found");
 	row(3, "Ultra Moon mods",    m == ST_FOUND ? M_TODO : m == ST_OFF ? M_GOOD : M_IDLE, m == ST_FOUND ? "active" : m == ST_OFF ? "set aside" : "none found");
-	u.get = menu == 0 ? "L  Try the other mod menu" : menu == 1 ? "L  Back to the Alolan mod menu" : "L  Install the mod menu (80 mods in one)";
+	u.get = menu == 0 ? "L  Switch to the big menu (80 mods)" : menu == 1 ? "L  Switch to KvC Moon Mods (4 mods)" : "L  Install shiny, crit, hatch and money mods";
 	u.plugins = p == ST_OFF ? "X  Plugins back" : NULL;
 	u.mods    = m == ST_OFF ? "Y  Mods back" : NULL;
 }
@@ -202,7 +202,7 @@ static void run(void)
 		say("Done", "Press A to restart, then try Ultra Moon.", NULL,
 		    "If the Luma3DS menu appears, press START there.",
 		    "If the game runs, open Moonfix again and add mods",
-		    "one at a time: L mod menu, Y your mods, X your",
+		    "one at a time: L new mods, Y your mods, X your",
 		    "plugins. The one that brings the crash is to blame.");
 	show_switches();
 	if (l == 1) u.row[1].mark = M_BAD;
@@ -230,8 +230,8 @@ static void install(void)
 	logf_("game version %d, menu %d -> %d", g, now, want);
 	if (g >= 0 && g != GAME_12) {
 		say(g ? "Ultra Moon needs update 1.2 first" : "Ultra Moon was not found",
-		    g ? "The mod menu only fits version 1.2. On any other" : "Neither the game nor its update is installed here.",
-		    g ? "version it changes the wrong places in memory," : "If you use a cartridge, put it in and install the",
+		    g ? "The mods only fit version 1.2. On any other" : "Neither the game nor its update is installed here.",
+		    g ? "version they change the wrong places in memory," : "If you use a cartridge, put it in and install the",
 		    g ? "and the game crashes. Nothing was installed." : "game's update 1.2, then press L again.", NULL,
 		    "The title screen must say \"Ver. 1.2\".", NULL);
 		return;
@@ -244,7 +244,7 @@ static void install(void)
 	}
 	aptSetHomeAllowed(false);
 	u.plugins = u.mods = u.get = NULL;
-	u.main = "Installing the mod menu"; u.progress = 50; draw();
+	u.main = "Installing the mods"; u.progress = 50; draw();
 	bool ok = fix_menu_install(want, "romfs:/menu");
 	int l = ok ? loader(1) : loader(-1);
 	svcSleepThread(2000000000LL);                // Rosalina saves its setting in the background
@@ -253,11 +253,16 @@ static void install(void)
 	u.progress = -1;
 	u.main = ran ? "A  Restart the 3DS" : "A  Run the fixes";
 	show_switches();
-	if (ok && l == 1)
-		say(want ? "Multi-Pokemon menu is active" : "Alolan mod menu is active", "Back up your save with Checkpoint first.",
+	if (ok && l == 1 && want == 0)
+		say("KvC Moon Mods are active", "Always shiny, always critical hits, eggs hatch",
+		    "at once, money always 9,999,999.", "All four are on as soon as the game starts;",
+		    "SELECT in the game opens the menu to switch.", "Back up your save with Checkpoint first,",
+		    "then leave with START and start Ultra Moon.");
+	else if (ok && l == 1)
+		say("Alolan mod menu is active", "Back up your save with Checkpoint first.",
 		    "Leave with START and start Ultra Moon.", "A blue flash means that the menu was loaded.",
 		    "SELECT in the game opens it. Turn on one mod at", "a time, and save only when all looks right.",
-		    want ? NULL : "The first start asks for a language.");
+		    "The first start asks for a language.");
 	else if (ok) { say("Installed, but not switched on", "Press L + D-pad down + SELECT and turn on", "\"Plugin Loader\" there.", NULL, "If that line is missing, restart the 3DS first:", "Luma3DS 13.5 is needed.", NULL); }
 	else say("Could not be installed", "The SD card could not be written, or the copy", "was damaged. Press A to check the card.", NULL, NULL, NULL, NULL);
 }
