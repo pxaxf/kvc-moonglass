@@ -12,7 +12,7 @@ In FBI: **Remote Install**, **Scan QR Code**. Open Moonfix and press **A**.
 **L** opens the list of mods and plugins. **A** ticks a line, **START** saves, installs and switches the Plugin
 Loader on. Luma3DS loads one plugin per game, so choose one of:
 
-- **KvC Moon Mods** (`plugin/`, GPL-3.0): 39 mods, ticked in the list and on as soon as the game starts
+- **KvC Moon Mods** (`plugin/`, GPL-3.0): 42 mods, ticked in the list and on as soon as the game starts
   (`/3ds/moonfix/mods.txt`). **SELECT** in the game opens a menu to switch them.
 - [Alolan CTRPluginFramework](https://github.com/biometrix76/AlolanCTRPluginFramework) by biometrix76 (GPL-3.0)
 - [Multi-Pokemon Framework](https://github.com/semaj14/Multi-PokemonFramework) by semaj14 (GPL-3.0)
