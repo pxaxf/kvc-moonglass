@@ -100,7 +100,7 @@ namespace CTRPluginFramework
 	static void Report(void)                 // called every frame; writes a line whenever something has changed
 	{
 		static u32 last = ~0u;
-		u32 now = !g_shiny.before.empty() | !g_hatchCall.before.empty() << 1 | !g_critCode.before.empty() << 2 | InBattle() << 3;
+		u32 now = (g_shiny.before.empty() ? 0 : 1) | (g_hatchCall.before.empty() ? 0 : 2) | (g_critCode.before.empty() ? 0 : 4) | (InBattle() ? 8 : 0);
 		if (now == last) return;
 		last = now;
 		Log(Utils::Format("shiny %d, hatch %d, crit %d, battle %d", now & 1, now >> 1 & 1, now >> 2 & 1, now >> 3));

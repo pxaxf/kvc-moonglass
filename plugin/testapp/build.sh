@@ -10,4 +10,4 @@ printf '\x00\x40\x8E\xE2' | dd of=t.elf bs=1 seek=$O conv=notrunc status=none
 sed -e 's/^RomFs:/#RomFs:/; s/^  RootPath .*//; s/ReleaseKernelMinor .*/ReleaseKernelMinor : "46"/; s/SystemMode  .*/SystemMode : 80MB/' ../../meta/moonfix.rsf > t.rsf
 bannertool makebanner -i ../../meta/banner.png -a ../../meta/banner.wav -o t.bnr
 bannertool makesmdh -s "Moon Test" -l "Moon Test" -p KvC -i ../../meta/icon.png -r regionfree -f visible -o t.icn
-makerom -f cia -o moontest.cia -target t -exefslogo -rsf t.rsf -elf t.elf -icon t.icn -banner t.bnr -DAPP_TITLE="Moon Test" -DAPP_PRODUCT_CODE=CTR-P-KVCT -DAPP_UNIQUE_ID=0x1B51 -major 2 -minor 2 -micro 0
+makerom -f cia -o moontest.cia -target t -exefslogo -rsf t.rsf -elf t.elf -icon t.icn -banner t.bnr -DAPP_TITLE="Moon Test" -DAPP_PRODUCT_CODE=CTR-P-KVCT -DAPP_UNIQUE_ID=0x1B51 -ver 2080
