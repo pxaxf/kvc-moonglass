@@ -21,11 +21,11 @@ int main(void)
 	gfxInitDefault(); consoleInit(GFX_BOTTOM, NULL);
 	FILE *f = NULL;
 	// register once more, the way games do: this is where the plugin takes its place
-	svcSleepThread(3000000000LL);
+	svcSleepThread(500000000LL);
 	Handle ev, mem = 0; u32 thread = 9;
 	svcCreateEvent(&ev, RESET_ONESHOT);
 	Result r = game_register(gspGetSessionHandle(), ev, 1, &mem, &thread);
-	printf("register %08lX thread %lu\n", (u32)r, thread);
+	printf("register %08lX thread %lu, hooked: %08lX %08lX\n", (u32)r, thread, ((u32 *)game_register)[11], ((u32 *)game_register)[12]);
 	bool lin = osConvertVirtToPhys((void *)0x33015210) != 0;
 	printf("pad %p linear %d\n", pad, lin);
 	R(0x30000158) = 0; R(0x33015210) = 0; R(0x33012850) = 0;
@@ -33,8 +33,8 @@ int main(void)
 	for (int t = 0; aptMainLoop(); t++) {
 		hidScanInput();
 		if (hidKeysDown() & KEY_START) break;
-		if (t == 900) { R(0x33015210) = 1234; R(0x33012850) = 'P'; }         // a save is loaded
-		if (t == 1200) { R(0x30000180) = 3; R(0x30000158) = 0x40001; }        // a battle starts
+		if (t == 1100) { R(0x33015210) = 1234; R(0x33012850) = 'P'; }         // a save is loaded
+		if (t == 1500) { R(0x30000180) = 3; R(0x30000158) = 0x40001; }        // a battle starts
 		if (t % 60 == 0) {
 			printf("\x1b[4;0Ht=%d version-independent view\nshiny %08lX (EA00001C)\nhatch %08lX %08lX %08lX\n (E59D000C 00704650 EB04320D)\ncrit  %08lX %08lX\n (E59D0000 EBF976E6)\nmoney %lu   \n", t,
 			       R(0x320CF0), R(0x5BBE40), R(0x5BBE58), R(0x4AF604), R(0x5BBB90), R(0x08087FF0), R(0x33015210));
