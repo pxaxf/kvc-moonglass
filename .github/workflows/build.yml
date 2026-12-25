@@ -2,6 +2,8 @@ name: build-moonfix
 on:
   push:
     branches: [moonfix]
+permissions:
+  contents: write
 jobs:
   cia:
     runs-on: ubuntu-latest
@@ -28,3 +30,8 @@ jobs:
         with:
           name: moonfix
           path: out/
+      - name: Keep the build on its own branch
+        run: |
+          cd out && git init -q -b moonfix-build && git add -A
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Build of $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" moonfix-build
