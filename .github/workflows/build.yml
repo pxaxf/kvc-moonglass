@@ -23,7 +23,7 @@ jobs:
       - name: Test the SD card work
         run: make -C tests CFLAGS="-O2 -Wall -Wextra" && cd tests && ./host_test
       - name: Build for the emulator, which has no Luma3DS
-        run: make cia EXTRA=-DTEST_LUMA=0x0D0301 && mkdir -p out && mv moonfix.cia out/moonfix-emulator.cia && rm -rf build moonfix.elf moonfix.3dsx
+        run: make cia EXTRA="-DTEST_LUMA=0x0D0301 -DTEST_GAME=0x0820" && mkdir -p out && mv moonfix.cia out/moonfix-emulator.cia && rm -rf build moonfix.elf moonfix.3dsx
       - name: Build
         run: make cia && cp moonfix.cia moonfix.3dsx out/
       - uses: actions/upload-artifact@v4

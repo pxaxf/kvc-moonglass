@@ -16,9 +16,10 @@
 
 typedef struct { int x, y, w, h; } Rect;
 static const Rect R_LIST    = {  10,  28, 300, 112 };
-static const Rect R_MAIN    = {  10, 147, 300,  44 };
-static const Rect R_PLUGINS = {  10, 198, 146,  32 };
-static const Rect R_MODS    = { 164, 198, 146,  32 };
+static const Rect R_MAIN    = {  10, 146, 300,  36 };
+static const Rect R_GET     = {  10, 187, 300,  24 };
+static const Rect R_PLUGINS = {  10, 214, 146,  23 };
+static const Rect R_MODS    = { 164, 214, 146,  23 };
 
 static const uint16_t *backdrop;
 void ui_set_backdrop(const uint16_t *px) { backdrop = px; }
@@ -187,12 +188,13 @@ void ui_draw_bottom(Surface s, const UiState *u)
 	}
 	if (u->progress >= 0) {
 		PANE(R_MAIN);
-		fill(s, 30, R_MAIN.y + 28, 260, 6, RGB(176, 200, 220));
-		fill(s, 30, R_MAIN.y + 28, 260 * u->progress / 100, 6, C_DEEP);
-		centred(s, &font_small, (Rect){ 10, R_MAIN.y + 4, 300, 20 }, u->main, C_TEXT);
+		fill(s, 30, R_MAIN.y + 24, 260, 6, RGB(176, 200, 220));
+		fill(s, 30, R_MAIN.y + 24, 260 * u->progress / 100, 6, C_DEEP);
+		centred(s, &font_small, (Rect){ 10, R_MAIN.y + 2, 300, 20 }, u->main, C_TEXT);
 	} else {
 		glass(s, R_MAIN, 14, C_DEEP, 26, 32);
 		centred(s, &font_mid, R_MAIN, u->main, C_WHITE);
+		small_button(s, R_GET, u->get);
 		small_button(s, R_PLUGINS, u->plugins);
 		small_button(s, R_MODS, u->mods);
 	}
@@ -212,4 +214,4 @@ void ui_draw_top(Surface s, const UiState *u)
 }
 
 static bool in(Rect r, int x, int y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
-Button ui_hit(int x, int y) { return in(R_MAIN, x, y) ? BTN_MAIN : in(R_PLUGINS, x, y) ? BTN_PLUGINS : in(R_MODS, x, y) ? BTN_MODS : BTN_NONE; }
+Button ui_hit(int x, int y) { return in(R_MAIN, x, y) ? BTN_MAIN : in(R_GET, x, y) ? BTN_GET : in(R_PLUGINS, x, y) ? BTN_PLUGINS : in(R_MODS, x, y) ? BTN_MODS : BTN_NONE; }

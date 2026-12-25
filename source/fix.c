@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -162,6 +163,79 @@ static bool copy(const char *from, const char *to)
 	return ok;
 }
 
+// ---------------------------------------------------------------- mod menus
+#define DIR_PLG "/luma/plugins/" TITLE_ID
+const Menu fix_menu[MENUS] = {
+	{ "AlolanCTRPluginFramework.3gx", "Alolan menu",
+	  { 0xbd,0x08,0xd7,0x92,0x7c,0xdf,0x8f,0xdd,0x81,0x25,0x90,0xbc,0x39,0x68,0x3c,0x3b,0x6d,0x8a,0xf1,0x82,0xfb,0x7a,0x75,0x6a,0x15,0xfc,0xca,0x21,0x69,0x1c,0xd6,0x01 } },
+	{ "Multi-PokemonFramework.3gx", "Multi-Pokemon menu",
+	  { 0x6d,0xae,0x9d,0xa2,0x12,0xcb,0x16,0xf7,0x9b,0xdb,0x02,0xe7,0x99,0x57,0x04,0xe8,0xa5,0x36,0x5a,0x72,0xaa,0xeb,0xea,0xa2,0xd2,0xff,0x68,0x21,0x13,0xaf,0x1f,0x0e } },
+};
+
+// Looks at every .3gx in the folder. Luma3DS takes the first one it meets, so there must be only one.
+static void count(int *ours, int *others)
+{
+	char p[P];
+	*ours = -1; *others = 0;
+	full(p, DIR_PLG);
+	DIR *d = opendir(p);
+	if (!d) return;
+	int n = 0;
+	for (struct dirent *e; (e = readdir(d));) {
+		size_t l = strlen(e->d_name);
+		if (l < 5 || strcasecmp(e->d_name + l - 4, ".3gx")) continue;
+		int k = 0;
+		while (k < MENUS && strcasecmp(e->d_name, fix_menu[k].file)) k++;
+		if (k == MENUS) ++*others; else { *ours = k; n++; }
+	}
+	closedir(d);
+	if (n > 1) *ours = -1;
+}
+int fix_menu_installed(void) { int a, b; count(&a, &b); return b ? -1 : a; }
+
+static bool checked_copy(const char *from, const char *to, const uint8_t sha[32])
+{
+	uint8_t got[32];
+	char tmp[P + 8];
+	snprintf(tmp, sizeof tmp, "%s.new", to);
+	if (!copy(from, tmp) || (sha && (!sha256_file(tmp, got) || memcmp(got, sha, 32)))) { remove(tmp); return false; }
+	remove(to);
+	if (rename(tmp, to)) { remove(tmp); return false; }
+	return true;
+}
+
+bool fix_menu_install(int w, const char *src)
+{
+	static const char *const LANG[] = { "English", "French", "German", "Italian", "Japanese", "Spanish" };
+	char a[P], b[P];
+	uint8_t got[32];
+	snprintf(a, P, "%s/%s", src, fix_menu[w].file);
+	if (!sha256_file(a, got) || memcmp(got, fix_menu[w].sha, 32)) return false;
+	int ours, others;
+	count(&ours, &others);
+	// somebody else's plugin, or one meant for every game: set aside, not overwritten
+	full(b, "/luma/plugins/default.3gx");
+	char c[P]; full(c, "/luma/plugins/user_param.bin");
+	if (others || there(b) || there(c)) if (fix_set_plugins(false) < 0) return false;
+	full(b, "/luma");              mkdir(b, 0777);
+	full(b, "/luma/plugins");      mkdir(b, 0777);
+	full(b, DIR_PLG);              mkdir(b, 0777);
+	snprintf(b, P, "%s" DIR_PLG "/%s", fix_root, fix_menu[w].file);
+	if (!checked_copy(a, b, fix_menu[w].sha)) return false;
+	for (int i = 0; i < MENUS; i++) if (i != w) { snprintf(b, P, "%s" DIR_PLG "/%s", fix_root, fix_menu[i].file); remove(b); }
+	if (w == 0) {                                    // the Alolan menu reads its texts from the card
+		full(b, "/AlolanCTRPluginFramework"); mkdir(b, 0777);
+		full(b, "/AlolanCTRPluginFramework/Language"); mkdir(b, 0777);
+		for (int i = 0; i < 6; i++) {
+			snprintf(a, P, "%s/Language/%s.txt", src, LANG[i]);
+			snprintf(b, P, "%s/AlolanCTRPluginFramework/Language/%s.txt", fix_root, LANG[i]);
+			if (!checked_copy(a, b, NULL)) return false;
+		}
+	}
+	return fix_menu_installed() == w;
+}
+
+// ---------------------------------------------------------------- Luma3DS, continued
 LumaResult fix_luma_check(uint32_t v)
 {
 	char boot[P];

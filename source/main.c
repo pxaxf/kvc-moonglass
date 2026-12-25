@@ -67,6 +67,26 @@ out:
 	return r;
 }
 
+// The mod menus write to fixed places in the game's memory: right for 1.2, a crash for anything else.
+#define GAME_12 0x0820
+static int game_version(void)                    // -1 = could not be asked
+{
+#ifdef TEST_GAME
+	return TEST_GAME;
+#endif
+	if (R_FAILED(amInit())) return -1;
+	static const struct { u64 id; FS_MediaType m; } where[3] = {
+		{ 0x0004000E001B5100ULL, MEDIATYPE_SD }, { 0x00040000001B5100ULL, MEDIATYPE_SD }, { 0x00040000001B5100ULL, MEDIATYPE_GAME_CARD } };
+	int best = 0;
+	for (int i = 0; i < 3; i++) {
+		AM_TitleEntry e;
+		u64 id = where[i].id;
+		if (R_SUCCEEDED(AM_GetTitleInfo(where[i].m, 1, &id, &e)) && e.version > best) best = e.version;
+	}
+	amExit();
+	return best;
+}
+
 // ------------------------------------------------------- screens
 static void draw(void)
 {
@@ -100,11 +120,13 @@ static unsigned long free_mb(void)
 static void show_switches(void)
 {
 	State p = fix_plugins(), m = fix_mods();
+	int menu = fix_menu_installed();
 	int l = loader(-1);
 	if (l < 0) row(1, "Plugin Loader", M_IDLE, "not in this Luma3DS");
 	else row(1, "Plugin Loader", !l && ran ? M_GOOD : l ? M_TODO : M_IDLE, l ? "on" : "off");
-	row(2, "Ultra Moon plugins", p == ST_FOUND ? M_TODO : p == ST_OFF ? M_GOOD : M_IDLE, p == ST_FOUND ? "active" : p == ST_OFF ? "set aside" : "none found");
+	row(2, "Ultra Moon plugins", p == ST_FOUND ? M_TODO : p == ST_OFF ? M_GOOD : M_IDLE, p == ST_FOUND ? menu >= 0 ? fix_menu[menu].name : "active" : p == ST_OFF ? "set aside" : "none found");
 	row(3, "Ultra Moon mods",    m == ST_FOUND ? M_TODO : m == ST_OFF ? M_GOOD : M_IDLE, m == ST_FOUND ? "active" : m == ST_OFF ? "set aside" : "none found");
+	u.get = menu == 0 ? "L  Try the other mod menu" : menu == 1 ? "L  Back to the Alolan mod menu" : "L  Install the mod menu (80 mods in one)";
 	u.plugins = p == ST_OFF ? "X  Plugins back" : NULL;
 	u.mods    = m == ST_OFF ? "Y  Mods back" : NULL;
 }
@@ -128,7 +150,7 @@ static void look(void)
 	    "- Ultra Moon's plugins and mods are set aside",
 	    "- Luma3DS is updated if it is old (backup kept)",
 	    "- 32 MB are written to the SD card and checked",
-	    "Your save is not touched.  START: exit");
+	    "A does not touch your save.  START: exit");
 }
 
 static bool busy(int p) { u.progress = p; if (p % 4 == 0 || p == 100) draw(); return aptMainLoop(); }
@@ -137,7 +159,7 @@ static void run(void)
 {
 	aptSetHomeAllowed(false);
 	aptSetSleepAllowed(false);
-	u.plugins = u.mods = NULL;
+	u.plugins = u.mods = u.get = NULL;
 	u.main = "Setting plugins and mods aside"; busy(0);
 	bool bad = false;
 	int l = loader(-1);
@@ -146,7 +168,7 @@ static void run(void)
 	logf_("loader %d, plugins %d, mods %d", l, p, m);
 	ran = true;
 	show_switches();
-	u.plugins = u.mods = NULL;
+	u.plugins = u.mods = u.get = NULL;
 	if (l == 1) { u.row[1].mark = M_BAD; bad = true; }
 	if (p < 0)  { row(2, "Ultra Moon plugins", M_BAD, "could not be renamed"); bad = true; }
 	if (m < 0)  { row(3, "Ultra Moon mods", M_BAD, "could not be renamed"); bad = true; }
@@ -179,14 +201,14 @@ static void run(void)
 	else
 		say("Done", "Press A to restart, then try Ultra Moon.", NULL,
 		    "If the Luma3DS menu appears, press START there.",
-		    "If the game runs, open Moonfix again and put your",
-		    "mods and plugins back one at a time (Y and X).",
-		    "The one that brings the crash back is to blame.");
+		    "If the game runs, open Moonfix again and add mods",
+		    "one at a time: L mod menu, Y your mods, X your",
+		    "plugins. The one that brings the crash is to blame.");
 	show_switches();
 	if (l == 1) u.row[1].mark = M_BAD;
 	if (p < 0) row(2, "Ultra Moon plugins", M_BAD, "could not be renamed");
 	if (m < 0) row(3, "Ultra Moon mods", M_BAD, "could not be renamed");
-	u.plugins = u.mods = NULL;
+	u.plugins = u.mods = u.get = NULL;
 	aptSetSleepAllowed(true);
 	aptSetHomeAllowed(true);
 }
@@ -198,6 +220,46 @@ static void restart(void)
 	APT_HardwareResetAsync();
 	svcSleepThread(3000000000LL);
 	u.main = "Hold POWER to switch off"; draw();
+}
+
+static void install(void)
+{
+	int now = fix_menu_installed(), want = now == 0 ? 1 : 0;
+	static bool asked;
+	int g = game_version();
+	logf_("game version %d, menu %d -> %d", g, now, want);
+	if (g >= 0 && g != GAME_12) {
+		say(g ? "Ultra Moon needs update 1.2 first" : "Ultra Moon was not found",
+		    g ? "The mod menu only fits version 1.2. On any other" : "Neither the game nor its update is installed here.",
+		    g ? "version it changes the wrong places in memory," : "If you use a cartridge, put it in and install the",
+		    g ? "and the game crashes. Nothing was installed." : "game's update 1.2, then press L again.", NULL,
+		    "The title screen must say \"Ver. 1.2\".", NULL);
+		return;
+	}
+	if (g < 0 && !asked) {
+		asked = true;
+		say("Please check the game's version", "Moonfix could not read it.", "Start Ultra Moon and look at the title screen.",
+		    "It must say \"Ver. 1.2\". On other versions the mod", "menu makes the game crash.", NULL, "It says Ver. 1.2: press L again to install.");
+		return;
+	}
+	aptSetHomeAllowed(false);
+	u.plugins = u.mods = u.get = NULL;
+	u.main = "Installing the mod menu"; u.progress = 50; draw();
+	bool ok = fix_menu_install(want, "romfs:/menu");
+	int l = ok ? loader(1) : loader(-1);
+	svcSleepThread(2000000000LL);                // Rosalina saves its setting in the background
+	logf_("installed %d, loader %d", ok, l);
+	aptSetHomeAllowed(true);
+	u.progress = -1;
+	u.main = ran ? "A  Restart the 3DS" : "A  Run the fixes";
+	show_switches();
+	if (ok && l == 1)
+		say(want ? "Multi-Pokemon menu is active" : "Alolan mod menu is active", "Back up your save with Checkpoint first.",
+		    "Leave with START and start Ultra Moon.", "A blue flash means that the menu was loaded.",
+		    "SELECT in the game opens it. Turn on one mod at", "a time, and save only when all looks right.",
+		    want ? NULL : "The first start asks for a language.");
+	else if (ok) { say("Installed, but not switched on", "Press L + D-pad down + SELECT and turn on", "\"Plugin Loader\" there.", NULL, "If that line is missing, restart the 3DS first:", "Luma3DS 13.5 is needed.", NULL); }
+	else say("Could not be installed", "The SD card could not be written, or the copy", "was damaged. Press A to check the card.", NULL, NULL, NULL, NULL);
 }
 
 static void back(bool plugins)
@@ -224,6 +286,7 @@ int main(void)
 	u.version = "Version " VERSION;
 	luma = luma_version();
 	logf_("---- Moonfix " VERSION ", Luma3DS %06lx, kernel %08lx", (unsigned long)luma, (unsigned long)osGetKernelVersion());
+	logf_("Ultra Moon version %d (2080 = 1.2)", game_version());
 	list("sdmc:/luma/plugins/" TITLE_ID);
 	list("sdmc:/luma/titles/" TITLE_ID);
 	list("sdmc:/luma/sysmodules");
@@ -238,6 +301,7 @@ int main(void)
 		if (k & KEY_TOUCH) { touchPosition t; hidTouchRead(&t); b = ui_hit(t.px, t.py); }
 		if (k & KEY_START) break;
 		if (k & KEY_A || b == BTN_MAIN) { if (ran) restart(); else run(); redraw = true; }
+		else if ((k & KEY_L || b == BTN_GET) && u.get)         { install(); redraw = true; }
 		else if ((k & KEY_X || b == BTN_PLUGINS) && u.plugins) { back(true); redraw = true; }
 		else if ((k & KEY_Y || b == BTN_MODS) && u.mods)       { back(false); redraw = true; }
 	}

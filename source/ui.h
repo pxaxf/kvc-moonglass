@@ -9,12 +9,13 @@ typedef struct { const uint8_t *px; const Glyph *gl; int lo, hi, h, asc; } Font;
 typedef struct { uint16_t *px; int w; } Surface;   // height is always 240
 
 typedef enum { M_IDLE, M_TODO, M_GOOD, M_BAD } Mark;
-typedef enum { BTN_NONE, BTN_MAIN, BTN_PLUGINS, BTN_MODS } Button;
+typedef enum { BTN_NONE, BTN_MAIN, BTN_PLUGINS, BTN_MODS, BTN_GET } Button;
 #define ROWS 5
 typedef struct {
 	const char *version;
 	struct { const char *name, *value; Mark mark; } row[ROWS];
 	const char *main;                 // the big button
+	const char *get;                  // the wide one below it
 	const char *plugins, *mods;       // the two small ones, NULL = nothing to do
 	int  progress;                    // 0..100 instead of the big button, -1 = none
 	const char *head, *line[6];       // top screen

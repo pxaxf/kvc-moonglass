@@ -7,7 +7,18 @@ One-button repair for a modded **Pokémon Ultra Moon** that crashes on a 3DS wit
 
 In FBI: **Remote Install**, **Scan QR Code**. Open Moonfix and press **A**.
 
-## What it does
+## Mods
+
+**L** installs a mod menu for Ultra Moon and switches the Plugin Loader on. In the game, **SELECT** opens it.
+Two are included, unmodified; Luma3DS loads one plugin per game, so **L** switches between them:
+
+- [Alolan CTRPluginFramework](https://github.com/biometrix76/AlolanCTRPluginFramework) by biometrix76 (GPL-3.0)
+- [Multi-Pokemon Framework](https://github.com/semaj14/Multi-PokemonFramework) by semaj14 (GPL-3.0)
+
+They fit **version 1.2** of the game only. Moonfix checks this and refuses on other versions, because the
+wrong one crashes. The menus can change your save: back it up with Checkpoint first.
+
+## What the repair does
 
 1. Switches off Luma3DS's Plugin Loader.
 2. Renames Ultra Moon's plugins and mods, so that they are not loaded (`_off` is added to the name):
@@ -20,7 +31,7 @@ In FBI: **Remote Install**, **Scan QR Code**. Open Moonfix and press **A**.
    fails its test, or if `boot.firm` is another boot loader.
 5. Restarts the 3DS, which also ends background tools such as recorders.
 
-**X** and **Y** put plugins and mods back. Nothing is deleted, and saves are not touched.
+**X** and **Y** put plugins and mods back. Nothing of yours is deleted, and Moonfix itself does not touch saves.
 A log is written to `/3ds/moonfix/log.txt`.
 
 Everything here is MIT licensed, except for the parts in [THIRD_PARTY.md](THIRD_PARTY.md).

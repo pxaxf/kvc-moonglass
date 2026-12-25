@@ -60,6 +60,23 @@ int main(void)
 	remove("sd/boot.firm");                                             // started from the console's memory
 	assert(fix_luma_update(0x0D0301, "new.firm", good) == LU_DONE && has("sd/boot.firm", "FIRM new Luma3DS v1"));
 	assert(fix_sd_test(8, NULL) == SD_OK && gone("sd/3ds/moonfix/test.bin"));
+	// mod menus: needs the real files in ../romfs/menu
+	if (!gone("../romfs/menu/Language/German.txt")) {
+#define D "sd/luma/plugins/" T "/"
+		assert(!system("rm -rf sd/luma") && fix_menu_installed() == -1);
+		assert(fix_menu_install(0, "../romfs/menu") && fix_menu_installed() == 0 && fix_plugins() == ST_FOUND);
+		assert(!gone("sd/AlolanCTRPluginFramework/Language/German.txt") && !gone(D "AlolanCTRPluginFramework.3gx") && gone(D "AlolanCTRPluginFramework.3gx.new"));
+		assert(fix_menu_install(1, "../romfs/menu") && fix_menu_installed() == 1 && gone(D "AlolanCTRPluginFramework.3gx"));
+		// a plugin of the user's is set aside with its folder, and comes back
+		put(D "mine.3gx", "mine"); assert(fix_menu_installed() == -1);
+		assert(fix_menu_install(0, "../romfs/menu") && gone(D "mine.3gx") && has("sd/luma/plugins/" T "_off/mine.3gx", "mine"));
+		put("sd/luma/plugins/default.3gx", "all");
+		assert(fix_menu_install(0, "../romfs/menu") && gone("sd/luma/plugins/default.3gx") && fix_menu_installed() == 0);
+		assert(fix_set_plugins(false) == 1 && fix_menu_installed() == -1 && fix_plugins() == ST_OFF);
+		assert(fix_set_plugins(true) == 2 && fix_menu_installed() == 0);
+		assert(!fix_menu_install(1, "nowhere") && fix_menu_installed() == 0);
+		puts("mod menus tested");
+	}
 	puts("all passed");
 	return 0;
 }

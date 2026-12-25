@@ -13,3 +13,5 @@ tests/*.bin
 tests/*.firm
 tests/*.ppm
 tests/*.png
+dl/
+tests/new.firm
