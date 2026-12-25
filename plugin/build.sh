@@ -9,6 +9,8 @@ make TOOL=3gxtool; mv AlolanCTRPluginFramework.3gx "$HERE/out/original-rebuilt.3
 git apply "$HERE/kvc.patch"
 make clean; make TOOL=3gxtool; mv AlolanCTRPluginFramework.3gx "$HERE/out/KvCMoonMods.3gx"
 # the same with the newer CTRPluginFramework 0.8.0 of the container
-make clean; make TOOL=3gxtool CTRPFLIB="$DEVKITPRO/libctrpf" && mv AlolanCTRPluginFramework.3gx "$HERE/out/KvCMoonMods-ctrpf080.3gx" || echo "0.8.0 DOES NOT BUILD"
+sed -i '1i #include <algorithm>\n#include <cmath>\n#include <map>\n#include <string>\n#include <vector>\nusing namespace std;' Includes/*.hpp
+sed -i 's/gnu++11/gnu++17/' Makefile
+make clean; make -k TOOL=3gxtool CTRPFLIB="$DEVKITPRO/libctrpf" && mv AlolanCTRPluginFramework.3gx "$HERE/out/KvCMoonMods-ctrpf080.3gx" || echo "0.8.0 DOES NOT BUILD"
 cp AlolanCTRPluginFramework.elf "$HERE/out/KvCMoonMods.elf" 2>/dev/null || true
 sha256sum "$HERE"/out/*
