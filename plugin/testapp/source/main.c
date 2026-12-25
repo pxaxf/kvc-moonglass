@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 u32 __ctru_heap_size = 8 * 1024 * 1024, __ctru_linear_heap_size = 52 * 1024 * 1024;
-__asm__(".section .text.zpad,\"ax\"\n.global pad\npad: .rept 1310720\n .word 0xE1A0F00E\n .endr\n.text\n");
+__asm__(".section .text.zpad,\"ax\"\n.global pad\npad: .rept 2097152\n .word 0xE1A0F00E\n .endr\n.text\n");
 extern u32 pad[];
 #define R(a) (*(volatile u32 *)(a))
 int main(void)
