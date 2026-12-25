@@ -8,5 +8,7 @@ cd "$W/a"; git -c advice.detachedHead=false checkout -q a8883e0b33584c71c3504fd6
 make TOOL=3gxtool; mv AlolanCTRPluginFramework.3gx "$HERE/out/original-rebuilt.3gx"
 git apply "$HERE/kvc.patch"
 make clean; make TOOL=3gxtool; mv AlolanCTRPluginFramework.3gx "$HERE/out/KvCMoonMods.3gx"
+# the same with the newer CTRPluginFramework 0.8.0 of the container
+make clean; make TOOL=3gxtool CTRPFLIB="$DEVKITPRO/libctrpf" && mv AlolanCTRPluginFramework.3gx "$HERE/out/KvCMoonMods-ctrpf080.3gx" || echo "0.8.0 DOES NOT BUILD"
 cp AlolanCTRPluginFramework.elf "$HERE/out/KvCMoonMods.elf" 2>/dev/null || true
 sha256sum "$HERE"/out/*
