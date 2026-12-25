@@ -19,10 +19,14 @@ int   fix_set_mods(bool on);
 
 // The mod menus Moonfix carries. Luma3DS loads one plugin per game, so one at a time.
 typedef struct { const char *file, *name; uint8_t sha[32]; } Menu;
-#define MENUS 2
+#define MENUS 3
 extern const Menu fix_menu[MENUS];
 int  fix_menu_installed(void);                   // which one is alone in the folder, -1 = none
 bool fix_menu_install(int which, const char *src_dir);   // src_dir holds the .3gx files and Language/
+
+// A code patch of the user's own (code.ips): calls hit() for every changed piece of the game's program.
+typedef enum { OWN_NONE, OWN_READ, OWN_UNREADABLE } OwnPatch;       // unreadable: code.bin, .bps or .ups, which cannot be compared
+OwnPatch fix_own_patch(void (*hit)(uint32_t from, uint32_t to));
 
 typedef enum { LU_DONE, LU_CURRENT, LU_TOO_OLD, LU_NOT_LUMA, LU_BAD_COPY, LU_WRITE, LU_UNKNOWN } LumaResult;
 LumaResult fix_luma_check(uint32_t version);     // LU_DONE = an update is possible

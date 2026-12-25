@@ -11,6 +11,8 @@ static void put(const char *p, const char *t) { FILE *f = fopen(p, "wb"); assert
 static bool has(const char *p, const char *t) { char b[99] = ""; FILE *f = fopen(p, "rb"); if (!f) return false; size_t n = fread(b, 1, 98, f); b[n] = 0; fclose(f); return !strcmp(b, t); }
 static bool gone(const char *p) { struct stat s; return stat(p, &s) != 0; }
 #define T "00040000001B5100"
+static uint32_t H[9][2]; static int hn;
+static void hit(uint32_t a, uint32_t b) { H[hn][0] = a; H[hn++][1] = b; }
 int main(void)
 {
 	uint8_t h[32], good[32];
@@ -44,6 +46,12 @@ int main(void)
 	assert(fix_set_mods(true) == 0 && has("sd/luma/titles/" T "/code.ips", "mod2"));
 	assert(fix_set_mods(false) == 1 && has("sd/luma/titles/" T "_off2/code.ips", "mod2") && has("sd/luma/titles/" T "_off/code.ips", "mod"));
 	assert(!mkdir("sd/luma/titles/" T, 0755) && fix_set_mods(true) == 1 && has("sd/luma/titles/" T "/code.ips", "mod2"));
+	// the user's own code.ips: one normal record, one repeated byte
+	assert(!system("mkdir -p sd/luma/titles/" T " && rm -f sd/luma/titles/" T "/*") && fix_own_patch(hit) == OWN_NONE);
+	FILE *ip = fopen("sd/luma/titles/" T "/code.ips", "wb"); fwrite("PATCH\x22\x0C\xF0\0\4abcd\1\0\0\0\0\1\0\xff" "EOF", 1, 5 + 9 + 8 + 3, ip); fclose(ip);
+	assert(fix_own_patch(hit) == OWN_READ && hn == 2 && H[0][0] == 0x320CF0 && H[0][1] == 0x320CF4 && H[1][0] == 0x110000 && H[1][1] == 0x110100);
+	put("sd/luma/titles/" T "/code.ips", "PATCHab"); assert(fix_own_patch(hit) == OWN_UNREADABLE);
+	put("sd/luma/titles/" T "/code.bps", "x"); assert(fix_own_patch(hit) == OWN_UNREADABLE);
 	// Luma3DS
 	put("new.firm", "FIRM new Luma3DS v1"); assert(sha256_file("new.firm", good));
 	put("sd/boot.firm", "FIRM old Luma3DS v1");
@@ -75,6 +83,7 @@ int main(void)
 		assert(fix_set_plugins(false) == 1 && fix_menu_installed() == -1 && fix_plugins() == ST_OFF);
 		assert(fix_set_plugins(true) == 2 && fix_menu_installed() == 0);
 		assert(!fix_menu_install(1, "nowhere") && fix_menu_installed() == 0);
+		assert(fix_menu_install(2, "../romfs/menu") && fix_menu_installed() == 2 && fix_menu_install(0, "../romfs/menu") && fix_menu_installed() == 0);
 		puts("mod menus tested");
 	}
 	puts("all passed");

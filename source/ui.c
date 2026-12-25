@@ -210,8 +210,69 @@ void ui_draw_top(Surface s, const UiState *u)
 	PANE(r);
 	logo(s, 56, 58, 18, C_DEEP);
 	text(s, &font_mid, 86, 46, u->head, C_TEXT);
-	for (int i = 0; i < 6; i++) if (u->line[i]) text(s, &font_small, 42, 90 + i * 19, u->line[i], C_TEXT);
+	for (int i = 0; i < 6; i++) if (u->line[i]) text(s, &font_small, 42, 90 + i * 19, u->line[i], i >= 6 - u->red ? C_WINE : C_TEXT);
 }
 
 static bool in(Rect r, int x, int y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }
 Button ui_hit(int x, int y) { return in(R_MAIN, x, y) ? BTN_MAIN : in(R_GET, x, y) ? BTN_GET : in(R_PLUGINS, x, y) ? BTN_PLUGINS : in(R_MODS, x, y) ? BTN_MODS : BTN_NONE; }
+
+static const Rect R_MODLIST = {  10,  28, 300, 172 };
+static const Rect R_BACK    = {  10, 206,  92,  28 };
+static const Rect R_SAVE    = { 110, 206, 200,  28 };
+
+void ui_draw_list(Surface s, const UiList *l)
+{
+	if (backdrop) memcpy(s.px, backdrop, 320 * 240 * 2); else ui_clear(s, RGB(190, 216, 236));
+	logo(s, 20, 14, 9, C_DEEP);
+	text(s, &font_mid, 36, 14 - font_mid.h / 2, "Mods and plugins", C_TEXT);
+	right(s, &font_small, 306, 14 - font_small.h / 2, l->status, C_TEXT);
+	PANE(R_MODLIST);
+	for (int i = 0; i < l->rows; i++) {
+		const UiRow *r = &l->row[i];
+		int y = R_MODLIST.y + 6 + i * 20;
+		if (r->kind == K_HEAD) { text(s, &font_small, 18, y + 1, r->name, C_DEEP); continue; }
+		if (i == l->chosen) glass(s, (Rect){ 14, y, 284, 20 }, 8, C_ICE, 14, 18);
+		if (r->kind == K_ONE)  { disc(s, 27, y + 10, 7, C_DEEP); disc(s, 27, y + 10, 5.5f, C_WHITE); if (r->on) disc(s, 27, y + 10, 3.5f, C_DEEP); }
+		if (r->kind == K_TICK) { fill(s, 20, y + 3, 14, 14, C_DEEP); if (!r->on) fill(s, 21, y + 4, 12, 12, C_WHITE); else tick(s, 27, y + 10, 5, C_WHITE); }
+		if (r->kind == K_INFO) disc(s, 27, y + 10, 3, C_DIM);
+		text(s, &font_small, 42, y + 1, r->name, C_TEXT);
+		if (r->warn) mark(s, 284, y + 10, M_BAD);
+	}
+	if (l->total > LIST_ROWS) {
+		int h = 156 * LIST_ROWS / l->total;
+		fill(s, 303, R_MODLIST.y + 8, 3, 156, RGB(176, 200, 220));
+		fill(s, 303, R_MODLIST.y + 8 + (156 - h) * l->top / (l->total - LIST_ROWS), 3, h, C_DEEP);
+	}
+	small_button(s, R_BACK, "B  Back");
+	glass(s, R_SAVE, 12, C_DEEP, 26, 32);
+	centred(s, &font_small, R_SAVE, l->save, C_WHITE);
+}
+
+int ui_hit_list(int x, int y)
+{
+	if (in(R_BACK, x, y)) return -2;
+	if (in(R_SAVE, x, y)) return -3;
+	if (!in(R_MODLIST, x, y) || y < R_MODLIST.y + 6) return -1;
+	int i = (y - R_MODLIST.y - 6) / 20;
+	return i < LIST_ROWS ? i : -1;
+}
+
+int ui_wrap(const char *t, char out[][72], int max)
+{
+	int n = 0;
+	while (*t && n < max) {
+		int best = 0, len = 0;
+		char *o = out[n];
+		while (t[len] && t[len] != '\n' && len < 71) {
+			o[len] = t[len]; o[len + 1] = 0; len++;
+			if (text_w(&font_small, o) > 318) { len--; break; }
+			if (t[len] == ' ' || !t[len] || t[len] == '\n') best = len;
+		}
+		if (!best) best = len ? len : 1;
+		memcpy(o, t, best); o[best] = 0;
+		t += best;
+		while (*t == ' ' || *t == '\n') t++;
+		n++;
+	}
+	return n;
+}

@@ -18,3 +18,4 @@ tests/new.firm
 plugin/out/
 plugin/testapp/t.*
 plugin/testapp/*.cia
+__pycache__/
