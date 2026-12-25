@@ -132,18 +132,18 @@ namespace CTRPluginFramework
 	}
 	static void Skipper(bool on)
 	{
-		static ThreadEx thread(Tap, 0x1000, 0x1A, -2);
-		static bool started = false;
+		static ThreadEx *thread = nullptr;           // the framework's threads run once: a new one for every hold
 		static u64 since = 0;
 		g_off = !on;
 		if (g_alive) return;
-		if (started) { thread.Join(true); started = false; since = 0; }
+		if (thread) { thread->Join(true); delete thread; thread = nullptr; since = 0; }
 		if (!on || g_away || !HoldsA()) { since = 0; return; }
 		const u64 now = svcGetSystemTick();
 		if (!since) since = now;
 		if (now - since < 500ULL * 268123) return;     // half a second
 		g_alive = true;
-		if (R_FAILED(thread.Start(nullptr))) { g_alive = false; since = 0; } else started = true;
+		thread = new ThreadEx(Tap, 0x1000, 0x1A, -2);
+		if (R_FAILED(thread->Start(nullptr))) { g_alive = false; delete thread; thread = nullptr; since = 0; }
 	}
 	static void OnEvent(Process::Event e)            // the framework waits for this before it answers Luma3DS
 	{
@@ -308,11 +308,11 @@ namespace CTRPluginFramework
 			Report();
 			static int held = 0;             // with A held: press HOME, come back, close
 			if (g_alive) held++;
-			if (g_alive && (held == 60 || held == 120))
+			if (g_alive && held % 60 == 0 && held <= 180)
 			{
-				OnEvent(held == 60 ? Process::Event::SWAP_ENTER : Process::Event::EXIT);
-				Log(Utils::Format("%s: thread alive %d, mark %08X", held == 60 ? "HOME" : "closing", (int)g_alive, g_magic));
-				if (held == 60) { Sleep(Milliseconds(500)); OnEvent(Process::Event::SWAP_EXIT); }
+				OnEvent(held < 180 ? Process::Event::SWAP_ENTER : Process::Event::EXIT);
+				Log(Utils::Format("%s: thread alive %d, mark %08X", held < 180 ? "HOME" : "closing", (int)g_alive, g_magic));
+				if (held < 180) { Sleep(Milliseconds(500)); OnEvent(Process::Event::SWAP_EXIT); }
 			}
 			Sleep(Milliseconds(16));
 		}
