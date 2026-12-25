@@ -56,9 +56,11 @@ namespace CTRPluginFramework
 	}
 	static const MemPerm ALL = (MemPerm)(MEMPERM_READ | MEMPERM_WRITE | MEMPERM_EXECUTE);
 
+	static bool Writable(u32 a) { MemInfo m; PageInfo p; return R_SUCCEEDED(svcQueryMemory(&m, &p, a)) && (m.perm & MEMPERM_WRITE); }
+
 	static bool Holds(const ModPart &p, const u32 *what)
 	{
-		if (!Reach(p.at, ALL, MEMPERM_READ)) return false;
+		if (!Reach(p.at, MEMPERM_READ, MEMPERM_READ)) return false;
 		for (int i = 0; i < p.n; i++) if (((vu32 *)p.at)[i] != what[i]) return false;
 		return true;
 	}
@@ -78,10 +80,12 @@ namespace CTRPluginFramework
 				const ModPart &p = mod.part[i];
 				if (p.kind == 'P' || p.set != set) continue;
 				if (!pass) { if (!Holds(p, on ? p.was : p.now)) return false; n++; continue; }
-				if (!Reach(p.at, ALL, MEMPERM_READ | MEMPERM_WRITE)) return false;
+				const bool open = Writable(p.at);
+				if (!open && !Reach(p.at, ALL, MEMPERM_WRITE)) return false;
 				for (int k = 0; k < p.n; k++) ((vu32 *)p.at)[k] = on ? p.now[k] : p.was[k];
 				svcFlushEntireDataCache();
 				svcInvalidateEntireInstructionCache();
+				if (!open) Reach(p.at, MEMPERM_READ, 8);     // lock it again (8: always)
 			}
 			if (!n) return false;
 		}
@@ -139,7 +143,7 @@ namespace CTRPluginFramework
 
 		// what only counts while a button is held
 		u32 held = 0;
-		if (on && (!mod.guard || (Reach(mod.guard, ALL, MEMPERM_READ) && *(vu32 *)mod.guard == mod.guard_is)))
+		if (on && (!mod.guard || (Reach(mod.guard, MEMPERM_READ, MEMPERM_READ) && *(vu32 *)mod.guard == mod.guard_is)))
 			for (int i = 0; i < mod.parts && !held; i++) if (mod.part[i].key && Controller::IsKeyDown((Key)mod.part[i].key)) held = mod.part[i].key;
 		for (int i = mod.parts - 1; i >= 0; i--) if (mod.part[i].key && mod.part[i].key != held) Take(m, i);
 

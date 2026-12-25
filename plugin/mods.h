@@ -148,7 +148,7 @@ static const ModInfo MOD[MODS] = {
 	{ "megas", "Several Mega Evolutions", "More than one per battle.", m17p, 1, 0, 0, 0x0, 0x0 },
 	{ "megakeep", "Mega Evolution stays", "Is not undone after the battle.", m18p, 2, 0, 0, 0x0, 0x0 },
 	{ "zmany", "Several Z-Moves", "More than one per battle.", m19p, 1, 0, 0, 0x0, 0x0 },
-	{ "zfree", "Z-Moves without a crystal", "Hold L for the version that needs no Z-Crystal type.", m20p, 5, 0, 0, 0x0, 0x0 },
+	{ "zfree", "Z-Moves without a crystal", "In battle, hold L while you choose what to do.", m20p, 5, 0, 0, 0x0, 0x0 },
 	{ "royal", "Battle Royal: same species", "Same species allowed in the Battle Royal Dome and Tree.", m21p, 1, 0, 0, 0x0, 0x0 },
 	{ "noforced", "No forced trainer battles", "Trainers do not stop you.", m22p, 1, 0, 0, 0x0, 0x0 },
 	{ "rematch", "Rematch trainers", "Hold L and talk to a trainer to battle again.", m23p, 1, 0, 0, 0x0, 0x0 },

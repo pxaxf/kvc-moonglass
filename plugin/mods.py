@@ -54,7 +54,7 @@ mod('megakeep', 'Mega Evolution stays', 'Is not undone after the battle.',
     P(0x5BBC54, H('E59D6020 E28F901C E499A004 E35A0000 01A06000 012FFF1E E15A0006 08BD4FF0 012FFF1E EAFFFFF7 0075D0D8 0075D48C 0075D4A4 0075D4C8 0075D4E8 0075D520 0075D548 00324F90 00000000')),
     P(0x324450, H('EB0A5DFF')), ar='Mega evolution does not cancel after battle v1.2')
 mod('zmany', 'Several Z-Moves', 'More than one per battle.', B(0x8031E74, H('E3A00000 E5C30005 E1500000'), H('EB0195FE E3500000 E320F000')), ar='Can use Z-moves multiple times v1.1 & v1.2')
-mod('zfree', 'Z-Moves without a crystal', 'Hold L for the version that needs no Z-Crystal type.',
+mod('zfree', 'Z-Moves without a crystal', 'In battle, hold L while you choose what to do.',
     P(0x5BBDE0, H('E92D407D E1A00006 EA000000 E92D407D E1D510B4 E59D201C E202530F E3550203 18BD807D E59F300C EB000004 E59F3008 EB000002 E8BD807D 30000404 300073EC E2834018 E4935004 E1550002 01A01000 E1530004 1AFFFFFA E12FFF1E')),
     P(0x31C494, H('EB0A7E51')), P(0x31C504, H('EB0A7E38')), P(0x376EB0, H('E3A00000')), P(0x376EB0, H('E3A00001'), L), ar='Z-moves use is possible without Z-Crystal v1.1 & v1.2')
 mod('royal', 'Battle Royal: same species', 'Same species allowed in the Battle Royal Dome and Tree.', P(0x1602A4, H('EA000012')), ar='Same pokemon species at Battle Royal Dome & Battle Tree(Super) v1.2')
