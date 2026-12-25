@@ -44,10 +44,13 @@ int main(void)
 	while (f && fscanf(f, "%lx %lx", &a, &v) == 2) R(a) = v;
 	if (f) fclose(f);
 	printf("%p, %d addresses\n", keep, n);
+	int downs = 0, frames = 0, as = 0;                 // how often the "game" sees B pressed, and A
 	for (int t = 0; aptMainLoop(); t++) {
+		hidScanInput();
+		frames += !!(hidKeysHeld() & KEY_A); downs += !!(hidKeysDown() & KEY_B); as += !!(hidKeysDown() & KEY_A);
 		if (t == 600) { report("sdmc:/moon1.txt"); R(0x33015210) = 1234; R(0x33012850) = 'P'; }     // a save is loaded
 		if (t == 700) { unlock(0); R(0x30000180) = 3; R(0x30000158) = 0x40001; }                  // a battle starts, its memory is locked
-		if (t == 900) { unlock(MEMPERM_READ | MEMPERM_WRITE); report("sdmc:/moon2.txt"); printf("done\n"); }
+		if (t == 900) { unlock(MEMPERM_READ | MEMPERM_WRITE); report("sdmc:/moon2.txt"); f = fopen("sdmc:/moon3.txt", "w"); if (f) { fprintf(f, "A held %d frames, A pressed %d, B pressed %d\n", frames, as, downs); fclose(f); } printf("done\n"); }
 		if (t % 60 == 0) printf("\x1b[4;0Ht=%d", t);
 		gfxFlushBuffers(); gfxSwapBuffers(); svcSleepThread(16000000LL);
 	}

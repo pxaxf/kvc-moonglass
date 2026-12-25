@@ -104,6 +104,39 @@ namespace CTRPluginFramework
 		if (kind == 3 && Process::Read16(0x33012890, v) && !(v & 1))            Process::Write16(0x33012890, v | 1);
 	}
 
+	// Hold A to skip texts: taps B, about 12 times a second, for as long as A stays down.
+	// The console renews the button data every 4 ms, so a tap has to be written again and again while it lasts.
+	static volatile bool g_skip = false;
+	static u32 g_taps = 0;
+	static vu32 *Pad(int i) { return &hidSharedMem[10 + i * 4]; }
+	static bool HoldsA(void) { u32 i = hidSharedMem[4]; return hidSharedMem && (*Pad(i < 8 ? i : 7) & KEY_A); }
+	static void Skipper(void *)
+	{
+		int held = 0;
+		for (;;)
+		{
+			svcSleepThread(10000000LL);
+			if (!g_skip || !hidSharedMem || !HoldsA()) { held = 0; continue; }
+			if (++held < 50) continue;                                   // half a second
+			while (g_skip && HoldsA())
+			{
+				for (int t = 0; t < 80; t++) { for (int i = 0; i < 8; i++) *Pad(i) |= KEY_B; svcSleepThread(500000LL); }
+				for (int i = 0; i < 8; i++) *Pad(i) &= ~KEY_B;
+				g_taps++;
+				svcSleepThread(40000000LL);
+			}
+			held = 0;
+		}
+	}
+	static void StartSkipper(void)
+	{
+		static u32 stack[0x400] __attribute__((aligned(8)));
+		static bool started = false;
+		Handle h;
+		if (started) return;
+		started = R_SUCCEEDED(svcCreateThread(&h, Skipper, 0, stack + 0x400, 0x1A, -2));
+	}
+
 	static bool Blocked(int m)              // something that is on already changes the same code
 	{
 		for (int i = 0; i < CLASHES; i++)
@@ -136,6 +169,7 @@ namespace CTRPluginFramework
 		}
 		if (!on && !g_on[m]) return;
 		g_on[m] = on;
+		if (mod.special == 4) { StartSkipper(); g_skip = on; return; }
 		if (mod.special) { if (on) Special(mod.special); return; }
 
 		bool module = false, battle = false;
@@ -227,7 +261,7 @@ namespace CTRPluginFramework
 
 	int main(void)
 	{
-		PluginMenu *menu = new PluginMenu("KvC Moon Mods", 2, 0, 0,
+		PluginMenu *menu = new PluginMenu("KvC Moon Mods", 2, 1, 0,
 			"Mods for Pokemon Ultra Moon 1.2. Choose in Moonfix which ones start switched on; switch any of them here.");
 		menu->SynchronizeWithFrame(true);
 		// The addresses fit version 1.2 (2080) only. On another version nothing starts by itself.
@@ -246,7 +280,7 @@ namespace CTRPluginFramework
 			}
 			*menu += folder;
 		}
-		Log(Utils::Format("KvC Moon Mods 2.0, title %08X, version %d (2080 is 1.2), %d mods chosen", (u32)Process::GetTitleID(), Process::GetVersion(), count), true);
+		Log(Utils::Format("KvC Moon Mods 2.1, title %08X, version %d (2080 is 1.2), %d mods chosen", (u32)Process::GetTitleID(), Process::GetVersion(), count), true);
 		*menu += Report;
 #ifdef TEST_DIRECT
 		for (;;)                             // the emulator test, without the menu

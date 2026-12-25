@@ -71,62 +71,68 @@ static const ModPart m14p[] = { { 0x5BBD40, m14n0, 0, 0x0, 5, 'P', 0, 0 }, { 0x4
 static const uint32_t m15n0[] = { 0xE1D002B2, 0xE92D4002, 0xE3A0100A, 0xE0000190, 0xE8BD8002 };
 static const uint32_t m15n1[] = { 0xEB043C00 };
 static const ModPart m15p[] = { { 0x5BBD40, m15n0, 0, 0x0, 5, 'P', 0, 0 }, { 0x4ACD38, m15n1, 0, 0x0, 1, 'P', 0, 0 } };
-static const uint32_t m17n0[] = { 0xE3A00000 };
-static const uint32_t m17w0[] = { 0xE12FFF32 };
-static const ModPart m17p[] = { { 0x80A6150, m17n0, m17w0, 0x0, 1, 'B', 0, 1 } };
-static const uint32_t m18n0[] = { 0xE59D6020, 0xE28F901C, 0xE499A004, 0xE35A0000, 0x01A06000, 0x012FFF1E, 0xE15A0006, 0x08BD4FF0, 0x012FFF1E, 0xEAFFFFF7, 0x0075D0D8, 0x0075D48C, 0x0075D4A4, 0x0075D4C8, 0x0075D4E8, 0x0075D520, 0x0075D548, 0x00324F90, 0x00000000 };
-static const uint32_t m18n1[] = { 0xEB0A5DFF };
-static const ModPart m18p[] = { { 0x5BBC54, m18n0, 0, 0x0, 19, 'P', 0, 0 }, { 0x324450, m18n1, 0, 0x0, 1, 'P', 0, 0 } };
-static const uint32_t m19n0[] = { 0xE3A00000, 0xE5C30005, 0xE1500000 };
-static const uint32_t m19w0[] = { 0xEB0195FE, 0xE3500000, 0xE320F000 };
-static const ModPart m19p[] = { { 0x8031E74, m19n0, m19w0, 0x0, 3, 'B', 0, 1 } };
-static const uint32_t m20n0[] = { 0xE92D407D, 0xE1A00006, 0xEA000000, 0xE92D407D, 0xE1D510B4, 0xE59D201C, 0xE202530F, 0xE3550203, 0x18BD807D, 0xE59F300C, 0xEB000004, 0xE59F3008, 0xEB000002, 0xE8BD807D, 0x30000404, 0x300073EC, 0xE2834018, 0xE4935004, 0xE1550002, 0x01A01000, 0xE1530004, 0x1AFFFFFA, 0xE12FFF1E };
-static const uint32_t m20n1[] = { 0xEB0A7E51 };
-static const uint32_t m20n2[] = { 0xEB0A7E38 };
-static const uint32_t m20n3[] = { 0xE3A00000 };
-static const uint32_t m20n4[] = { 0xE3A00001 };
-static const ModPart m20p[] = { { 0x5BBDE0, m20n0, 0, 0x0, 23, 'P', 0, 0 }, { 0x31C494, m20n1, 0, 0x0, 1, 'P', 0, 0 }, { 0x31C504, m20n2, 0, 0x0, 1, 'P', 0, 0 }, { 0x376EB0, m20n3, 0, 0x0, 1, 'P', 0, 0 }, { 0x376EB0, m20n4, 0, 0x200, 1, 'P', 0, 0 } };
-static const uint32_t m21n0[] = { 0xEA000012 };
-static const ModPart m21p[] = { { 0x1602A4, m21n0, 0, 0x0, 1, 'P', 0, 0 } };
-static const uint32_t m22n0[] = { 0xE3A00001 };
-static const uint32_t m22w0[] = { 0xEB00F53B };
-static const ModPart m22p[] = { { 0x8032034, m22n0, m22w0, 0x0, 1, 'F', 0, 0 } };
-static const uint32_t m23n0[] = { 0xE3A00000, 0xE12FFF1E };
-static const ModPart m23p[] = { { 0x4BB03C, m23n0, 0, 0x200, 2, 'P', 0, 0 } };
-static const uint32_t m26n0[] = { 0xE3A04000, 0xE5C34000, 0xE3A04001, 0xE5CC4000 };
-static const ModPart m26p[] = { { 0x44E538, m26n0, 0, 0x0, 4, 'P', 0, 0 } };
-static const uint32_t m27n0[] = { 0xE3A04000, 0xE5C14000, 0xE3A04001, 0xE5CC4000 };
-static const ModPart m27p[] = { { 0x44D94C, m27n0, 0, 0x0, 4, 'P', 0, 0 } };
-static const uint32_t m28n0[] = { 0xE3A0600E };
-static const ModPart m28p[] = { { 0x44DEC0, m28n0, 0, 0x0, 1, 'P', 0, 0 } };
-static const uint32_t m29n0[] = { 0xE3A05003 };
-static const uint32_t m29n1[] = { 0xE3A04003 };
-static const ModPart m29p[] = { { 0x3D1B5C, m29n0, 0, 0x0, 1, 'P', 0, 0 }, { 0x3D12B8, m29n1, 0, 0x0, 1, 'P', 0, 0 } };
-static const uint32_t m30n0[] = { 0x3FB33333 };
-static const ModPart m30p[] = { { 0x3AAEB4, m30n0, 0, 0x0, 1, 'P', 0, 0 } };
-static const uint32_t m31n0[] = { 0xE1A00000 };
-static const uint32_t m31n1[] = { 0xE1A00000 };
-static const ModPart m31p[] = { { 0x3AD22C, m31n0, 0, 0x100, 1, 'P', 0, 0 }, { 0x3AD360, m31n1, 0, 0x100, 1, 'P', 0, 0 } };
-static const uint32_t m32n0[] = { 0xE320F000 };
-static const ModPart m32p[] = { { 0x42FBA8, m32n0, 0, 0x0, 1, 'P', 0, 0 } };
-static const uint32_t m33n0[] = { 0xED940A1C, 0xED9F1A03, 0xEE300A01, 0xED840A1C, 0xE2840004, 0xE12FFF1E, 0xC4BB8000 };
-static const uint32_t m33n1[] = { 0xEBFAA996 };
-static const uint32_t m33w1[] = { 0xE2840004 };
-static const ModPart m33p[] = { { 0x5BBF80, m33n0, 0, 0x0, 7, 'P', 0, 0 }, { 0x803B920, m33n1, m33w1, 0x0, 1, 'F', 0, 0 } };
-static const uint32_t m34n0[] = { 0xE92D400E, 0xE59F1074, 0xE5912000, 0xE3A03000, 0xE5813000, 0xE3A03C13, 0xE2833093, 0xE1520003, 0x03A04000, 0x11A04000, 0xE8BD800E, 0xE350000E, 0xEAF70DE3, 0xE92D400F, 0xE24DD010, 0xE3A00000, 0xE58D0000, 0xE58D0004, 0xE58D0008, 0xE58D000C, 0xE1A03000, 0xE1A02000, 0xE3A01C13, 0xE2811093, 0xE59F0018, 0xE5801000, 0xE59F0014, 0xE5900000, 0xEBF77D15, 0xE3A00002, 0xE28DD010, 0xE8BD800F, 0x00669000, 0x006A59C4 };
-static const uint32_t m34n1[] = { 0xEB08F8F7 };
-static const uint32_t m34n2[] = { 0xEB08C3AA };
-static const uint32_t m34n3[] = { 0x1AF70DE3 };
-static const ModPart m34p[] = { { 0x5BBEE0, m34n0, 0, 0x0, 34, 'P', 0, 0 }, { 0x37DB28, m34n1, 0, 0x0, 1, 'P', 0, 0 }, { 0x38B030, m34n2, 0, 0x0, 1, 'P', 0, 0 }, { 0x5BBF10, m34n3, 0, 0x8, 1, 'P', 0, 0 } };
-static const uint32_t m35n0[] = { 0xE3A01000 };
-static const ModPart m35p[] = { { 0x2DD36C, m35n0, 0, 0x0, 1, 'P', 0, 0 } };
-static const uint32_t m36n0[] = { 0xE2400000 };
-static const ModPart m36p[] = { { 0x455678, m36n0, 0, 0x0, 1, 'P', 0, 0 } };
-static const uint32_t m37n0[] = { 0xE3510000 };
-static const ModPart m37p[] = { { 0x4555A0, m37n0, 0, 0x0, 1, 'P', 0, 0 } };
-static const uint32_t m38n0[] = { 0xE3A00000 };
-static const ModPart m38p[] = { { 0x4553D8, m38n0, 0, 0x0, 1, 'P', 0, 0 } };
-#define MODS 39
+static const uint32_t m16n0[] = { 0xE1D002B2, 0xE92D4002, 0xE3A01064, 0xE0000190, 0xE8BD8002 };
+static const uint32_t m16n1[] = { 0xEB043C00 };
+static const ModPart m16p[] = { { 0x5BBD40, m16n0, 0, 0x0, 5, 'P', 0, 0 }, { 0x4ACD38, m16n1, 0, 0x0, 1, 'P', 0, 0 } };
+static const uint32_t m17n0[] = { 0xE1D002B2, 0xE92D4002, 0xE3A01FFA, 0xE0000190, 0xE6F00010, 0xE8BD8002 };
+static const uint32_t m17n1[] = { 0xEB043C00 };
+static const ModPart m17p[] = { { 0x5BBD40, m17n0, 0, 0x0, 6, 'P', 0, 0 }, { 0x4ACD38, m17n1, 0, 0x0, 1, 'P', 0, 0 } };
+static const uint32_t m19n0[] = { 0xE3A00000 };
+static const uint32_t m19w0[] = { 0xE12FFF32 };
+static const ModPart m19p[] = { { 0x80A6150, m19n0, m19w0, 0x0, 1, 'B', 0, 1 } };
+static const uint32_t m20n0[] = { 0xE59D6020, 0xE28F901C, 0xE499A004, 0xE35A0000, 0x01A06000, 0x012FFF1E, 0xE15A0006, 0x08BD4FF0, 0x012FFF1E, 0xEAFFFFF7, 0x0075D0D8, 0x0075D48C, 0x0075D4A4, 0x0075D4C8, 0x0075D4E8, 0x0075D520, 0x0075D548, 0x00324F90, 0x00000000 };
+static const uint32_t m20n1[] = { 0xEB0A5DFF };
+static const ModPart m20p[] = { { 0x5BBC54, m20n0, 0, 0x0, 19, 'P', 0, 0 }, { 0x324450, m20n1, 0, 0x0, 1, 'P', 0, 0 } };
+static const uint32_t m21n0[] = { 0xE3A00000, 0xE5C30005, 0xE1500000 };
+static const uint32_t m21w0[] = { 0xEB0195FE, 0xE3500000, 0xE320F000 };
+static const ModPart m21p[] = { { 0x8031E74, m21n0, m21w0, 0x0, 3, 'B', 0, 1 } };
+static const uint32_t m22n0[] = { 0xE92D407D, 0xE1A00006, 0xEA000000, 0xE92D407D, 0xE1D510B4, 0xE59D201C, 0xE202530F, 0xE3550203, 0x18BD807D, 0xE59F300C, 0xEB000004, 0xE59F3008, 0xEB000002, 0xE8BD807D, 0x30000404, 0x300073EC, 0xE2834018, 0xE4935004, 0xE1550002, 0x01A01000, 0xE1530004, 0x1AFFFFFA, 0xE12FFF1E };
+static const uint32_t m22n1[] = { 0xEB0A7E51 };
+static const uint32_t m22n2[] = { 0xEB0A7E38 };
+static const uint32_t m22n3[] = { 0xE3A00000 };
+static const uint32_t m22n4[] = { 0xE3A00001 };
+static const ModPart m22p[] = { { 0x5BBDE0, m22n0, 0, 0x0, 23, 'P', 0, 0 }, { 0x31C494, m22n1, 0, 0x0, 1, 'P', 0, 0 }, { 0x31C504, m22n2, 0, 0x0, 1, 'P', 0, 0 }, { 0x376EB0, m22n3, 0, 0x0, 1, 'P', 0, 0 }, { 0x376EB0, m22n4, 0, 0x200, 1, 'P', 0, 0 } };
+static const uint32_t m23n0[] = { 0xEA000012 };
+static const ModPart m23p[] = { { 0x1602A4, m23n0, 0, 0x0, 1, 'P', 0, 0 } };
+static const uint32_t m24n0[] = { 0xE3A00001 };
+static const uint32_t m24w0[] = { 0xEB00F53B };
+static const ModPart m24p[] = { { 0x8032034, m24n0, m24w0, 0x0, 1, 'F', 0, 0 } };
+static const uint32_t m25n0[] = { 0xE3A00000, 0xE12FFF1E };
+static const ModPart m25p[] = { { 0x4BB03C, m25n0, 0, 0x200, 2, 'P', 0, 0 } };
+static const uint32_t m28n0[] = { 0xE3A04000, 0xE5C34000, 0xE3A04001, 0xE5CC4000 };
+static const ModPart m28p[] = { { 0x44E538, m28n0, 0, 0x0, 4, 'P', 0, 0 } };
+static const uint32_t m29n0[] = { 0xE3A04000, 0xE5C14000, 0xE3A04001, 0xE5CC4000 };
+static const ModPart m29p[] = { { 0x44D94C, m29n0, 0, 0x0, 4, 'P', 0, 0 } };
+static const uint32_t m30n0[] = { 0xE3A0600E };
+static const ModPart m30p[] = { { 0x44DEC0, m30n0, 0, 0x0, 1, 'P', 0, 0 } };
+static const uint32_t m31n0[] = { 0xE3A05003 };
+static const uint32_t m31n1[] = { 0xE3A04003 };
+static const ModPart m31p[] = { { 0x3D1B5C, m31n0, 0, 0x0, 1, 'P', 0, 0 }, { 0x3D12B8, m31n1, 0, 0x0, 1, 'P', 0, 0 } };
+static const uint32_t m33n0[] = { 0x3FB33333 };
+static const ModPart m33p[] = { { 0x3AAEB4, m33n0, 0, 0x0, 1, 'P', 0, 0 } };
+static const uint32_t m34n0[] = { 0xE1A00000 };
+static const uint32_t m34n1[] = { 0xE1A00000 };
+static const ModPart m34p[] = { { 0x3AD22C, m34n0, 0, 0x100, 1, 'P', 0, 0 }, { 0x3AD360, m34n1, 0, 0x100, 1, 'P', 0, 0 } };
+static const uint32_t m35n0[] = { 0xE320F000 };
+static const ModPart m35p[] = { { 0x42FBA8, m35n0, 0, 0x0, 1, 'P', 0, 0 } };
+static const uint32_t m36n0[] = { 0xED940A1C, 0xED9F1A03, 0xEE300A01, 0xED840A1C, 0xE2840004, 0xE12FFF1E, 0xC4BB8000 };
+static const uint32_t m36n1[] = { 0xEBFAA996 };
+static const uint32_t m36w1[] = { 0xE2840004 };
+static const ModPart m36p[] = { { 0x5BBF80, m36n0, 0, 0x0, 7, 'P', 0, 0 }, { 0x803B920, m36n1, m36w1, 0x0, 1, 'F', 0, 0 } };
+static const uint32_t m37n0[] = { 0xE92D400E, 0xE59F1074, 0xE5912000, 0xE3A03000, 0xE5813000, 0xE3A03C13, 0xE2833093, 0xE1520003, 0x03A04000, 0x11A04000, 0xE8BD800E, 0xE350000E, 0xEAF70DE3, 0xE92D400F, 0xE24DD010, 0xE3A00000, 0xE58D0000, 0xE58D0004, 0xE58D0008, 0xE58D000C, 0xE1A03000, 0xE1A02000, 0xE3A01C13, 0xE2811093, 0xE59F0018, 0xE5801000, 0xE59F0014, 0xE5900000, 0xEBF77D15, 0xE3A00002, 0xE28DD010, 0xE8BD800F, 0x00669000, 0x006A59C4 };
+static const uint32_t m37n1[] = { 0xEB08F8F7 };
+static const uint32_t m37n2[] = { 0xEB08C3AA };
+static const uint32_t m37n3[] = { 0x1AF70DE3 };
+static const ModPart m37p[] = { { 0x5BBEE0, m37n0, 0, 0x0, 34, 'P', 0, 0 }, { 0x37DB28, m37n1, 0, 0x0, 1, 'P', 0, 0 }, { 0x38B030, m37n2, 0, 0x0, 1, 'P', 0, 0 }, { 0x5BBF10, m37n3, 0, 0x8, 1, 'P', 0, 0 } };
+static const uint32_t m38n0[] = { 0xE3A01000 };
+static const ModPart m38p[] = { { 0x2DD36C, m38n0, 0, 0x0, 1, 'P', 0, 0 } };
+static const uint32_t m39n0[] = { 0xE2400000 };
+static const ModPart m39p[] = { { 0x455678, m39n0, 0, 0x0, 1, 'P', 0, 0 } };
+static const uint32_t m40n0[] = { 0xE3510000 };
+static const ModPart m40p[] = { { 0x4555A0, m40n0, 0, 0x0, 1, 'P', 0, 0 } };
+static const uint32_t m41n0[] = { 0xE3A00000 };
+static const ModPart m41p[] = { { 0x4553D8, m41n0, 0, 0x0, 1, 'P', 0, 0 } };
+#define MODS 42
 static const ModInfo MOD[MODS] = {
 	{ "shiny", "Always shiny", "Pokemon you meet or receive are shiny.", m0p, 1, 1, 0, 0x0, 0x0 },
 	{ "hatch", "Eggs hatch at once", "Eggs in your party hatch without the long walk.", m1p, 2, 1, 0, 0x0, 0x0 },
@@ -144,44 +150,54 @@ static const ModInfo MOD[MODS] = {
 	{ "pp", "Your PP never drops", "Moves can be used without end.", m13p, 2, 0, 0, 0x0, 0x0 },
 	{ "exp3", "EXP x3", "Battles give 3 times the experience.", m14p, 2, 0, 0, 0x0, 0x0 },
 	{ "exp10", "EXP x10", "Battles give 10 times the experience.", m15p, 2, 0, 0, 0x0, 0x0 },
+	{ "exp100", "EXP x100", "Battles give 100 times the experience.", m16p, 2, 0, 0, 0x0, 0x0 },
+	{ "exp1000", "EXP x1000", "Up to 1000 times. Capped, so that the game's numbers do not overflow: strong opponents give about as much as with x100.", m17p, 2, 0, 0, 0x0, 0x0 },
 	{ "megaflag", "Mega Evolution unlocked", "As after the story. Stays in your save.", 0, 0, 0, 3, 0x0, 0x0 },
-	{ "megas", "Several Mega Evolutions", "More than one per battle.", m17p, 1, 0, 0, 0x0, 0x0 },
-	{ "megakeep", "Mega Evolution stays", "Is not undone after the battle.", m18p, 2, 0, 0, 0x0, 0x0 },
-	{ "zmany", "Several Z-Moves", "More than one per battle.", m19p, 1, 0, 0, 0x0, 0x0 },
-	{ "zfree", "Z-Moves without a crystal", "In battle, hold L while you choose what to do.", m20p, 5, 0, 0, 0x0, 0x0 },
-	{ "royal", "Battle Royal: same species", "Same species allowed in the Battle Royal Dome and Tree.", m21p, 1, 0, 0, 0x0, 0x0 },
-	{ "noforced", "No forced trainer battles", "Trainers do not stop you.", m22p, 1, 0, 0, 0x0, 0x0 },
-	{ "rematch", "Rematch trainers", "Hold L and talk to a trainer to battle again.", m23p, 1, 0, 0, 0x0, 0x0 },
+	{ "megas", "Several Mega Evolutions", "More than one per battle.", m19p, 1, 0, 0, 0x0, 0x0 },
+	{ "megakeep", "Mega Evolution stays", "Is not undone after the battle.", m20p, 2, 0, 0, 0x0, 0x0 },
+	{ "zmany", "Several Z-Moves", "More than one per battle.", m21p, 1, 0, 0, 0x0, 0x0 },
+	{ "zfree", "Z-Moves without a crystal", "In battle, hold L while you choose what to do.", m22p, 5, 0, 0, 0x0, 0x0 },
+	{ "royal", "Battle Royal: same species", "Same species allowed in the Battle Royal Dome and Tree.", m23p, 1, 0, 0, 0x0, 0x0 },
+	{ "noforced", "No forced trainer battles", "Trainers do not stop you.", m24p, 1, 0, 0, 0x0, 0x0 },
+	{ "rematch", "Rematch trainers", "Hold L and talk to a trainer to battle again.", m25p, 1, 0, 0, 0x0, 0x0 },
 	{ "money", "Money always full", "Kept at 9,999,999. Stays in your save.", 0, 0, 1, 1, 0x0, 0x0 },
 	{ "bp", "Battle Points always full", "Kept at 9999. Stays in your save.", 0, 0, 0, 2, 0x0, 0x0 },
-	{ "treasure", "Fast treasure hunt", "Poke Pelago finds treasure at once.", m26p, 1, 0, 0, 0x0, 0x0 },
-	{ "berries", "Fast berries", "Poke Pelago berries grow at once.", m27p, 1, 0, 0, 0x0, 0x0 },
-	{ "beans", "Always rainbow beans", "In Poke Pelago.", m28p, 1, 0, 0, 0x0, 0x0 },
-	{ "text", "Instant messages", "Texts appear at once.", m29p, 2, 0, 0, 0x0, 0x0 },
-	{ "walk", "Walk faster", "1.4 times the speed.", m30p, 1, 0, 0, 0x0, 0x0 },
-	{ "walls", "Walk through walls", "While you hold R. Do not save inside a wall.", m31p, 2, 0, 0, 0x0, 0x0 },
-	{ "outlines", "No outlines", "Removes the black lines around people. Lighter for the 3DS.", m32p, 1, 0, 0, 0x0, 0x0 },
-	{ "camera", "Camera further away", "You see more of the map.", m33p, 2, 0, 0, 0x0, 0x0 },
-	{ "pc", "PC box anywhere", "Hold START and open OPTIONS in the menu.", m34p, 4, 0, 0, 0x0, 0x0 },
-	{ "wormhole", "Ultra Beast wormholes", "Every wormhole leads to an Ultra Beast.", m35p, 1, 0, 0, 0x0, 0x0 },
-	{ "scan", "Endless Island Scans", "As often as you like.", m36p, 1, 0, 0, 0x0, 0x0 },
-	{ "qr100", "QR scan gives 100 points", "One scan is enough for an Island Scan.", m37p, 1, 0, 0, 0x0, 0x0 },
-	{ "qrwait", "No waiting for QR scans", "Scan again straight away.", m38p, 1, 0, 0, 0x0, 0x0 },
+	{ "treasure", "Fast treasure hunt", "Poke Pelago finds treasure at once.", m28p, 1, 0, 0, 0x0, 0x0 },
+	{ "berries", "Fast berries", "Poke Pelago berries grow at once.", m29p, 1, 0, 0, 0x0, 0x0 },
+	{ "beans", "Always rainbow beans", "In Poke Pelago.", m30p, 1, 0, 0, 0x0, 0x0 },
+	{ "text", "Instant messages", "Texts appear at once.", m31p, 2, 0, 0, 0x0, 0x0 },
+	{ "skip", "Hold A to skip texts", "After half a second, texts and level-up windows run through (it taps B for you). Let go when a Pokemon evolves: B stops that.", 0, 0, 0, 4, 0x0, 0x0 },
+	{ "walk", "Walk faster", "1.4 times the speed.", m33p, 1, 0, 0, 0x0, 0x0 },
+	{ "walls", "Walk through walls", "While you hold R. Do not save inside a wall.", m34p, 2, 0, 0, 0x0, 0x0 },
+	{ "outlines", "No outlines", "Removes the black lines around people. Lighter for the 3DS.", m35p, 1, 0, 0, 0x0, 0x0 },
+	{ "camera", "Camera further away", "You see more of the map.", m36p, 2, 0, 0, 0x0, 0x0 },
+	{ "pc", "PC box anywhere", "Hold START and open OPTIONS in the menu.", m37p, 4, 0, 0, 0x0, 0x0 },
+	{ "wormhole", "Ultra Beast wormholes", "Every wormhole leads to an Ultra Beast.", m38p, 1, 0, 0, 0x0, 0x0 },
+	{ "scan", "Endless Island Scans", "As often as you like.", m39p, 1, 0, 0, 0x0, 0x0 },
+	{ "qr100", "QR scan gives 100 points", "One scan is enough for an Island Scan.", m40p, 1, 0, 0, 0x0, 0x0 },
+	{ "qrwait", "No waiting for QR scans", "Scan again straight away.", m41p, 1, 0, 0, 0x0, 0x0 },
 };
-#define CLASHES 12
+#define CLASHES 19
 static const ModClash CLASH[CLASHES] = {
 	{ 0, 11, 0, "One-hit knockout can finish a shiny before you catch it." },
 	{ 2, 11, 0, "One-hit knockout leaves nothing to catch: throw the ball first." },
 	{ 3, 11, 0, "One-hit knockout leaves nothing to catch: throw the ball first." },
 	{ 5, 6, 0, "Both react to START: they can get in each other's way." },
-	{ 5, 34, 0, "Both react to START: they can get in each other's way." },
-	{ 6, 20, 0, "Both react to L: they can get in each other's way." },
-	{ 6, 23, 0, "Both react to L: they can get in each other's way." },
-	{ 6, 34, 0, "Both react to START: they can get in each other's way." },
+	{ 5, 37, 0, "Both react to START: they can get in each other's way." },
+	{ 6, 22, 0, "Both react to L: they can get in each other's way." },
+	{ 6, 25, 0, "Both react to L: they can get in each other's way." },
+	{ 6, 37, 0, "Both react to START: they can get in each other's way." },
 	{ 10, 11, 0, "Critical hits make no difference with one-hit knockouts." },
 	{ 14, 15, 1, "Both change the same place in the game: only one can work." },
-	{ 20, 23, 0, "Both react to L: they can get in each other's way." },
-	{ 22, 23, 0, "Without trainer battles, rematches may not start." },
+	{ 14, 16, 1, "Both change the same place in the game: only one can work." },
+	{ 14, 17, 1, "Both change the same place in the game: only one can work." },
+	{ 15, 16, 1, "Both change the same place in the game: only one can work." },
+	{ 15, 17, 1, "Both change the same place in the game: only one can work." },
+	{ 16, 17, 1, "Both change the same place in the game: only one can work." },
+	{ 16, 32, 0, "After a big level-up, let go of A before the evolution, or it is stopped." },
+	{ 17, 32, 0, "After a big level-up, let go of A before the evolution, or it is stopped." },
+	{ 22, 25, 0, "Both react to L: they can get in each other's way." },
+	{ 24, 25, 0, "Without trainer battles, rematches may not start." },
 };
 #define GROUPS 4
-static const ModGroup GROUP[GROUPS] = { { 0, "Pokemon and catching" }, { 10, "Battle" }, { 24, "Money and items" }, { 29, "World and comfort" } };
+static const ModGroup GROUP[GROUPS] = { { 0, "Pokemon and catching" }, { 10, "Battle" }, { 26, "Money and items" }, { 31, "World and comfort" } };

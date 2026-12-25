@@ -46,8 +46,12 @@ mod('hp', 'Your HP never drops', 'Your Pokemon take no damage.',
 mod('pp', 'Your PP never drops', 'Moves can be used without end.',
     P(0x5BBC14, H('E1A04000 E92D4007 E59F0018 E2801018 E4902004 E1560002 03A04000 E1510000 1AFFFFFA E8BD8007 300073EC')),
     B(0x808FA28, H('EBF95879'), H('E1A04000')), ar='PP Not Decrease v1.2')
-for n in (3, 10):
+for n in (3, 10, 100):
     mod('exp%d' % n, 'EXP x%d' % n, 'Battles give %d times the experience.' % n, P(0x5BBD40, [0xE1D002B2, 0xE92D4002, 0xE3A01000 + n, 0xE0000190, 0xE8BD8002]), P(0x4ACD38, H('EB043C00')))
+# ldrh r0,[r0,#0x22]; push {r1,lr}; mov r1,#1000; mul r0,r0,r1; usat r0,#16,r0; pop {r1,pc}
+# The cap keeps the value in the range that x100 reaches: the game goes on calculating with it. usat leaves the flags alone.
+mod('exp1000', 'EXP x1000', "Up to 1000 times. Capped, so that the game's numbers do not overflow: strong opponents give about as much as with x100.",
+    P(0x5BBD40, H('E1D002B2 E92D4002 E3A01FFA E0000190 E6F00010 E8BD8002')), P(0x4ACD38, H('EB043C00')))
 mod('megaflag', 'Mega Evolution unlocked', 'As after the story. Stays in your save.', special=3)
 mod('megas', 'Several Mega Evolutions', 'More than one per battle.', B(0x80A6150, H('E3A00000'), H('E12FFF32')), ar='Can use mega evolution multiple times in a fight v1.2')
 mod('megakeep', 'Mega Evolution stays', 'Is not undone after the battle.',
@@ -70,6 +74,7 @@ mod('beans', 'Always rainbow beans', 'In Poke Pelago.', P(0x44DEC0, H('E3A0600E'
 
 G('World and comfort')
 mod('text', 'Instant messages', 'Texts appear at once.', P(0x3D1B5C, H('E3A05003')), P(0x3D12B8, H('E3A04003')), ar='Instant Messages v1.2')
+mod('skip', 'Hold A to skip texts', 'After half a second, texts and level-up windows run through (it taps B for you). Let go when a Pokemon evolves: B stops that.', special=4)
 mod('walk', 'Walk faster', '1.4 times the speed.', P(0x3AAEB4, H('3FB33333')))
 mod('walls', 'Walk through walls', 'While you hold R. Do not save inside a wall.', P(0x3AD22C, H('E1A00000'), R), P(0x3AD360, H('E1A00000'), R), ar='(Hold R)Walk through Walls v1.2')
 mod('outlines', 'No outlines', 'Removes the black lines around people. Lighter for the 3DS.', P(0x42FBA8, H('E320F000')), ar='No Outlines v1.2')
@@ -88,6 +93,8 @@ NOTES = [  # soft: both work, but one spoils the other
     ('catch', 'onehit', 'One-hit knockout leaves nothing to catch: throw the ball first.'),
     ('steal', 'onehit', "One-hit knockout leaves nothing to catch: throw the ball first."),
     ('crit', 'onehit', 'Critical hits make no difference with one-hit knockouts.'),
+    ('skip', 'exp1000', 'After a big level-up, let go of A before the evolution, or it is stopped.'),
+    ('skip', 'exp100', 'After a big level-up, let go of A before the evolution, or it is stopped.'),
     ('noforced', 'rematch', 'Without trainer battles, rematches may not start.'),
 ]
 mods = [m for m in MODS if 'id' in m]
