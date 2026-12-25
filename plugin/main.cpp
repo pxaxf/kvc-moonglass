@@ -106,35 +106,51 @@ namespace CTRPluginFramework
 
 	// Hold A to skip texts: taps B, about 12 times a second, for as long as A stays down.
 	// The console renews the button data every 4 ms, so a tap has to be written again and again while it lasts.
-	static volatile bool g_skip = false;
-	static u32 g_taps = 0;
+	//
+	// That takes a thread, and a thread must never outlive the plugin's memory: Luma3DS removes that memory when the
+	// game closes, and on an Old 3DS also whenever HOME is pressed. So the thread
+	//  - exists only while A is held,
+	//  - is one of the framework's own (Luma3DS recognises those, and freezes them before it moves the memory),
+	//  - has ended before the framework answers that the game may close, go to HOME or sleep.
+	static volatile bool g_away = false;             // closing, at HOME, or asleep
+	static volatile u32 g_magic = 0;
+	static volatile bool g_off = false, g_alive = false;
 	static vu32 *Pad(int i) { return &hidSharedMem[10 + i * 4]; }
-	static bool HoldsA(void) { u32 i = hidSharedMem[4]; return hidSharedMem && (*Pad(i < 8 ? i : 7) & KEY_A); }
-	static void Skipper(void *)
+	static bool HoldsA(void) { if (!hidSharedMem) return false; u32 i = hidSharedMem[4]; return *Pad(i < 8 ? i : 7) & KEY_A; }
+	static void Tap(void *)
 	{
-		int held = 0;
-		for (;;)
+#ifdef TEST_DIRECT
+		g_magic = *(u32 *)getThreadLocalStorage();
+#endif
+		while (!g_away && !g_off && HoldsA())
 		{
-			svcSleepThread(10000000LL);
-			if (!g_skip || !hidSharedMem || !HoldsA()) { held = 0; continue; }
-			if (++held < 50) continue;                                   // half a second
-			while (g_skip && HoldsA())
-			{
-				for (int t = 0; t < 80; t++) { for (int i = 0; i < 8; i++) *Pad(i) |= KEY_B; svcSleepThread(500000LL); }
-				for (int i = 0; i < 8; i++) *Pad(i) &= ~KEY_B;
-				g_taps++;
-				svcSleepThread(40000000LL);
-			}
-			held = 0;
+			for (int t = 0; t < 80 && !g_away; t++) { for (int i = 0; i < 8; i++) *Pad(i) |= KEY_B; svcSleepThread(500000LL); }
+			for (int i = 0; i < 8; i++) *Pad(i) &= ~KEY_B;
+			for (int t = 0; t < 10 && !g_away; t++) svcSleepThread(4000000LL);
 		}
+		g_alive = false;                             // the last thing it does
 	}
-	static void StartSkipper(void)
+	static void Skipper(bool on)
 	{
-		static u32 stack[0x400] __attribute__((aligned(8)));
+		static ThreadEx thread(Tap, 0x1000, 0x1A, -2);
 		static bool started = false;
-		Handle h;
-		if (started) return;
-		started = R_SUCCEEDED(svcCreateThread(&h, Skipper, 0, stack + 0x400, 0x1A, -2));
+		static u64 since = 0;
+		g_off = !on;
+		if (g_alive) return;
+		if (started) { thread.Join(true); started = false; since = 0; }
+		if (!on || g_away || !HoldsA()) { since = 0; return; }
+		const u64 now = svcGetSystemTick();
+		if (!since) since = now;
+		if (now - since < 500ULL * 268123) return;     // half a second
+		g_alive = true;
+		if (R_FAILED(thread.Start(nullptr))) { g_alive = false; since = 0; } else started = true;
+	}
+	static void OnEvent(Process::Event e)            // the framework waits for this before it answers Luma3DS
+	{
+		g_away = e == Process::Event::EXIT || e == Process::Event::SLEEP_ENTER || e == Process::Event::HOME_ENTER || e == Process::Event::SWAP_ENTER;
+		if (!g_away) return;
+		for (int i = 0; i < 100 && g_alive; i++) svcSleepThread(2000000LL);
+		svcSleepThread(5000000LL);
 	}
 
 	static bool Blocked(int m)              // something that is on already changes the same code
@@ -169,7 +185,7 @@ namespace CTRPluginFramework
 		}
 		if (!on && !g_on[m]) return;
 		g_on[m] = on;
-		if (mod.special == 4) { StartSkipper(); g_skip = on; return; }
+		if (mod.special == 4) { Skipper(on); return; }
 		if (mod.special) { if (on) Special(mod.special); return; }
 
 		bool module = false, battle = false;
@@ -232,6 +248,8 @@ namespace CTRPluginFramework
 	static void Report(void)                 // writes a line whenever something has changed
 	{
 		static std::string last;
+		static u32 tick = 0;
+		if (g_away || tick++ % 30) return;       // twice a second is enough
 		std::string now = InBattle() ? "battle:" : "running:";
 		for (int m = 0; m < MODS; m++)
 		{
@@ -257,13 +275,13 @@ namespace CTRPluginFramework
 	}
 
 	void PatchProcess(FwkSettings &) {}
-	void OnProcessExit(void) {}
 
 	int main(void)
 	{
-		PluginMenu *menu = new PluginMenu("KvC Moon Mods", 2, 1, 0,
+		PluginMenu *menu = new PluginMenu("KvC Moon Mods", 2, 2, 0,
 			"Mods for Pokemon Ultra Moon 1.2. Choose in Moonfix which ones start switched on; switch any of them here.");
 		menu->SynchronizeWithFrame(true);
+		Process::SetProcessEventCallback(OnEvent);
 		// The addresses fit version 1.2 (2080) only. On another version nothing starts by itself.
 		const bool fits = Process::GetTitleID() == 0x00040000001B5100ULL && Process::GetVersion() == 2080;
 		bool start[MODS];
@@ -280,14 +298,22 @@ namespace CTRPluginFramework
 			}
 			*menu += folder;
 		}
-		Log(Utils::Format("KvC Moon Mods 2.1, title %08X, version %d (2080 is 1.2), %d mods chosen", (u32)Process::GetTitleID(), Process::GetVersion(), count), true);
+		Log(Utils::Format("KvC Moon Mods 2.2, title %08X, version %d (2080 is 1.2), %d mods chosen", (u32)Process::GetTitleID(), Process::GetVersion(), count), true);
 		*menu += Report;
 #ifdef TEST_DIRECT
-		for (;;)                             // the emulator test, without the menu
+		for (int t = 0;; t++)                // the emulator test, without the menu
 		{
 			Controller::Update();
 			for (int m = 0; m < MODS; m++) Step(m, fits && start[m]);
 			Report();
+			static int held = 0;             // with A held: press HOME, come back, close
+			if (g_alive) held++;
+			if (g_alive && (held == 60 || held == 120))
+			{
+				OnEvent(held == 60 ? Process::Event::SWAP_ENTER : Process::Event::EXIT);
+				Log(Utils::Format("%s: thread alive %d, mark %08X", held == 60 ? "HOME" : "closing", (int)g_alive, g_magic));
+				if (held == 60) { Sleep(Milliseconds(500)); OnEvent(Process::Event::SWAP_EXIT); }
+			}
 			Sleep(Milliseconds(16));
 		}
 #endif

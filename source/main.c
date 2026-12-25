@@ -483,11 +483,24 @@ static void mods_page(void)
 	}
 }
 
+// A new Moonfix brings a new KvC Moon Mods: replace the one on the card, the choice of mods stays.
+static bool refresh(void)
+{
+	if (!fix_menu_outdated()) return false;
+	bool ok = fix_menu_install(0, "romfs:/menu");
+	logf_("KvC Moon Mods replaced by the version in Moonfix: %d", ok);
+	show_switches();
+	if (ok) say("KvC Moon Mods were updated", "The new version is already in place, with the", "mods you had chosen.", NULL, "Leave with START and start Ultra Moon.", "L: change the mods", NULL);
+	else    say("KvC Moon Mods could not be updated", "The version on the SD card is old. Press L, then", "START, to install it again.", NULL, NULL, NULL, NULL);
+	return true;
+}
+
 static void back(bool plugins)
 {
 	int n = plugins ? fix_set_plugins(true) : fix_set_mods(true);
 	if (plugins && n > 0) loader(1);
 	logf_("%s back: %d", plugins ? "plugins" : "mods", n);
+	if (plugins && fix_menu_outdated()) fix_menu_install(0, "romfs:/menu");
 	show_switches();
 	if (n > 0) say(plugins ? "Plugins are active again" : "Mods are active again", "Leave with START and try Ultra Moon.", NULL,
 	               "If it crashes now, this is the cause:", "open Moonfix and press A to set it aside again,",
@@ -512,6 +525,7 @@ int main(void)
 	list("sdmc:/luma/titles/" TITLE_ID);
 	list("sdmc:/luma/sysmodules");
 	look();
+	refresh();
 	hidSetRepeatParameters(20, 5);
 	bool redraw = true;
 	while (aptMainLoop()) {

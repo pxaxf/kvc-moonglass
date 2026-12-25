@@ -15,4 +15,3 @@ one KvCMoonMods ""
 
 one test-direct "-DTEST_DIRECT"
 sha256sum out/*.3gx
-grep -n "Event" -B3 -A22 $L/include/CTRPluginFramework/System/Process.hpp | head -150; cat $L/include/CTRPluginFramework/System/Thread*.hpp | head -80; grep -rn "threadCreate" $L/include $C/include | head -4

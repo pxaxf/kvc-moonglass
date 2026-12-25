@@ -84,6 +84,7 @@ int main(void)
 		assert(fix_set_plugins(true) == 2 && fix_menu_installed() == 0);
 		assert(!fix_menu_install(1, "nowhere") && fix_menu_installed() == 0);
 		assert(fix_menu_install(2, "../romfs/menu") && fix_menu_installed() == 2 && fix_menu_install(0, "../romfs/menu") && fix_menu_installed() == 0);
+		assert(!fix_menu_outdated()); put("sd/luma/plugins/" T "/KvCMoonMods.3gx", "old"); assert(fix_menu_outdated() && fix_menu_install(0, "../romfs/menu") && !fix_menu_outdated());
 		puts("mod menus tested");
 	}
 	puts("all passed");

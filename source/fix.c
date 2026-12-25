@@ -195,6 +195,15 @@ static void count(int *ours, int *others)
 }
 int fix_menu_installed(void) { int a, b; count(&a, &b); return b ? -1 : a; }
 
+bool fix_menu_outdated(void)
+{
+	char p[P];
+	uint8_t got[32];
+	if (fix_menu_installed() != 0) return false;
+	snprintf(p, P, "%s" DIR_PLG "/%s", fix_root, fix_menu[0].file);
+	return !sha256_file(p, got) || memcmp(got, fix_menu[0].sha, 32);
+}
+
 static bool checked_copy(const char *from, const char *to, const uint8_t sha[32])
 {
 	uint8_t got[32];

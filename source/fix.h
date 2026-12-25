@@ -22,6 +22,7 @@ typedef struct { const char *file, *name; uint8_t sha[32]; } Menu;
 #define MENUS 3
 extern const Menu fix_menu[MENUS];
 int  fix_menu_installed(void);                   // which one is alone in the folder, -1 = none
+bool fix_menu_outdated(void);                    // KvC Moon Mods are installed, but not the version carried here
 bool fix_menu_install(int which, const char *src_dir);   // src_dir holds the .3gx files and Language/
 
 // A code patch of the user's own (code.ips): calls hit() for every changed piece of the game's program.
