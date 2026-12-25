@@ -26,6 +26,8 @@ jobs:
         run: make cia EXTRA="-DTEST_LUMA=0x0D0301 -DTEST_GAME=0x0820" && mkdir -p out && mv moonfix.cia out/moonfix-emulator.cia && rm -rf build moonfix.elf moonfix.3dsx
       - name: Build
         run: make cia && cp moonfix.cia moonfix.3dsx out/
+      - name: The stand-in for the game, for emulator tests of the plugin
+        run: plugin/testapp/build.sh && cp plugin/testapp/moontest.cia out/
       - uses: actions/upload-artifact@v4
         with:
           name: moonfix

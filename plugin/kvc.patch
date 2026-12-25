@@ -11,23 +11,33 @@ index e6e3e8c..0a8424a 100644
     void ApplyBattlePoints(MenuEntry *entry);
  
 diff --git a/Sources/Main.cpp b/Sources/Main.cpp
-index 926604f..e2d1d6a 100644
+index 926604f..9613ede 100644
 --- a/Sources/Main.cpp
 +++ b/Sources/Main.cpp
-@@ -223,6 +223,12 @@ namespace CTRPluginFramework {
+@@ -223,6 +223,22 @@ namespace CTRPluginFramework {
      // This function is called when the process exits. Useful to save settings, undo patchs or clean up things
      void OnProcessExit(void);
  
 +    // KvC: an entry that is already on when the game starts. It can be switched off in the menu.
++    // Every address belongs to game version 1.2, so on another one nothing starts by itself.
 +    static MenuEntry *StartOn(MenuEntry *entry) {
-+        entry->Enable();
++        static const bool supported = IsUpdateSupported(Process::GetVersion());
++        static bool told = false;
++
++        if (supported)
++            entry->Enable();
++        else if (!told) {
++            told = true;
++            OSD::Notify("KvC Moon Mods: this is not game version 1.2. All mods are off.");
++        }
++
 +        return entry;
 +    }
 +
      void InitMenu(PluginMenu &menu) {
          SetLanguage(false);
  
-@@ -265,14 +271,14 @@ namespace CTRPluginFramework {
+@@ -265,14 +281,14 @@ namespace CTRPluginFramework {
          *combat += inBattle;
          *combat += new MenuEntry((*name)[15], nullptr, ExpMultiplier);
          *combat += HotkeyEntry(new MenuEntry((*name)[16], nullptr, ViewPokemonInfo, ""), {Key::Start, ""});
@@ -44,7 +54,7 @@ index 926604f..e2d1d6a 100644
          // *encounter += new MenuEntry((*name)[25]);
          *encounter += new MenuEntry((*name)[26], TrainerRematch);
          *encounter += new MenuEntry((*name)[27], NoTrainerBattle);
-@@ -293,6 +299,7 @@ namespace CTRPluginFramework {
+@@ -293,6 +309,7 @@ namespace CTRPluginFramework {
          *trainer += info;
          bag = new MenuFolder((*name)[38]);
          *bag += new MenuEntry((*name)[39], nullptr, Money);
@@ -52,7 +62,7 @@ index 926604f..e2d1d6a 100644
          *bag += new MenuEntry((*name)[40], nullptr, BattlePoints);
          *bag += new MenuEntry((*name)[41], nullptr, Items);
          *bag += new MenuEntry((*name)[42], nullptr, Medicines);
-@@ -369,7 +376,7 @@ namespace CTRPluginFramework {
+@@ -369,7 +386,7 @@ namespace CTRPluginFramework {
          *other += new MenuEntry((*name)[100], RenameAnyPokemon);
          *other += new MenuEntry((*name)[101], LearnAnyTeachable);
          *other += new MenuEntry((*name)[102], InstantEgg);
@@ -61,7 +71,7 @@ index 926604f..e2d1d6a 100644
          *misc += other;
          *misc += HotkeyEntry(new MenuEntry((*name)[104], ViewValuesInSummary, ""), {Hotkey(Key::L, ""), Hotkey(Key::Start, "")});
          *misc += new MenuEntry((*name)[105], NoOutlines);
-@@ -380,7 +387,7 @@ namespace CTRPluginFramework {
+@@ -380,7 +397,7 @@ namespace CTRPluginFramework {
      }
  
      int main(void) {
@@ -70,21 +80,6 @@ index 926604f..e2d1d6a 100644
          // Enable menu synchronization with the game's frame rate
          menu->SynchronizeWithFrame(true);
          // Pause the execution for 100 milliseconds to ensure the menu is properly initialized
-@@ -390,6 +397,14 @@ namespace CTRPluginFramework {
-         if (currGameName == GameName::None || currGameSet == GameSet::None)
-             Process::ReturnToHomeMenu(); // If not recognized, return to the home menu of the console
- 
-+        // KvC: every address here belongs to game version 1.2. On another one, change nothing.
-+        if (!IsUpdateSupported(Process::GetVersion())) {
-+            OSD::Notify("KvC Moon Mods: game version 1.2 is needed. Mods are off.");
-+            menu->Run(); // an empty menu
-+            delete menu;
-+            return (0);
-+        }
-+
-         // Initialize the menu with entries and folders
-         InitMenu(*menu);
-         // Set the battle offset callback for the menu
 diff --git a/Sources/PKHeX.cpp b/Sources/PKHeX.cpp
 index c838790..274d50c 100644
 --- a/Sources/PKHeX.cpp
