@@ -1,6 +1,7 @@
 #!/bin/bash
 # makes moontest.cia (needs devkitARM, makerom, bannertool)
 set -e
+command -v awk || apt-get install -y mawk
 cd "$(dirname "$0")"; G=$DEVKITARM/bin/arm-none-eabi-gcc
 A="-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft"
 $G $A -O2 -D__3DS__ -I$DEVKITPRO/libctru/include source/main.c -specs=3dsx.specs -L$DEVKITPRO/libctru/lib -lctru -lm -o t.elf

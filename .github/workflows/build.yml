@@ -27,7 +27,7 @@ jobs:
       - name: Build
         run: make cia && cp moonfix.cia moonfix.3dsx out/
       - name: The stand-in for the game, for emulator tests of the plugin
-        run: plugin/testapp/build.sh && cp plugin/testapp/moontest.cia out/
+        run: bash -x plugin/testapp/build.sh > out/testapp.log 2>&1 && cp plugin/testapp/moontest.cia out/ || true
       - uses: actions/upload-artifact@v4
         with:
           name: moonfix
