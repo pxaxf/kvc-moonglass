@@ -5,8 +5,13 @@ cd "$(dirname "$0")"; mkdir -p out
 export PATH=$DEVKITARM/bin:$DEVKITPRO/tools/bin:$PATH
 L=${CTRPFLIB:-$DEVKITPRO/libctrpf}; C=$DEVKITPRO/libctru
 A="-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft"
+one() { # name, extra flags
 arm-none-eabi-g++ $A -Os -Wall -Wextra -mword-relocations -fomit-frame-pointer -ffunction-sections -fno-strict-aliasing \
-  -fno-rtti -fno-exceptions -std=gnu++17 -D__3DS__ -Iinclude -I$L/include -I$C/include -c main.cpp -o out/main.o
-arm-none-eabi-g++ -T 3gx.ld $A -Os -Wl,--gc-sections,--strip-discarded,--strip-debug out/main.o -L$L/lib -L$C/lib -lctrpf -lctru -o out/KvCMoonMods.elf
-3gxtool -s out/KvCMoonMods.elf KvCMoonMods.plgInfo out/KvCMoonMods.3gx
-sha256sum out/KvCMoonMods.3gx
+  -fno-rtti -fno-exceptions -std=gnu++17 -D__3DS__ $2 -Iinclude -isystem $L/include -isystem $C/include -c main.cpp -o out/$1.o
+arm-none-eabi-g++ -T 3gx.ld $A -Os -Wl,--gc-sections,--strip-discarded,--strip-debug out/$1.o -L$L/lib -L$C/lib -lctrpf -lctru -o out/$1.elf
+3gxtool -s out/$1.elf KvCMoonMods.plgInfo out/$1.3gx
+}
+one KvCMoonMods ""
+one test-nosync "-DTEST_NOSYNC -DTEST_NONOTIFY"
+one test-direct "-DTEST_DIRECT -DTEST_NONOTIFY"
+sha256sum out/*.3gx

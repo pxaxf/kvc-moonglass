@@ -113,7 +113,9 @@ namespace CTRPluginFramework
 	{
 		PluginMenu *menu = new PluginMenu("KvC Moon Mods", 1, 0, 0,
 			"Four mods for Pokemon Ultra Moon 1.2. They are on when the game starts; switch off what you do not want.");
+#ifndef TEST_NOSYNC
 		menu->SynchronizeWithFrame(true);
+#endif
 		MenuEntry *all[] = {
 			new MenuEntry("Always shiny", Shiny, "Every new Pokemon is shiny."),
 			new MenuEntry("Always critical hits", Crit, "Your attacks are always critical hits."),
@@ -125,7 +127,13 @@ namespace CTRPluginFramework
 		for (MenuEntry *e : all) { *menu += e; if (fits) e->Enable(); }
 		Log(Utils::Format("KvC Moon Mods 1.0, title %08X, version %d (2080 is 1.2), mods %s", (u32)Process::GetTitleID(), Process::GetVersion(), fits ? "on" : "off"), true);
 		*menu += Report;
+#ifndef TEST_NONOTIFY
 		OSD::Notify(fits ? "KvC Moon Mods: 4 mods on. SELECT: menu" : "KvC Moon Mods: not version 1.2, mods are off");
+#endif
+#ifdef TEST_DIRECT
+		Log("direct");
+		for (;;) { Shiny(all[0]); Crit(all[1]); Hatch(all[2]); Money(all[3]); Report(); Sleep(Milliseconds(16)); }
+#endif
 		menu->Run();
 		delete menu;
 		return 0;
