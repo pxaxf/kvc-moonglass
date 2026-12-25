@@ -4,7 +4,24 @@
 #include <stdio.h>
 #include <string.h>
 u32 __ctru_heap_size = 8 * 1024 * 1024, __ctru_linear_heap_size = 52 * 1024 * 1024;
-__asm__(".section .text.zpad,\"ax\"\n.global pad\npad: .rept 2097152\n .word 0xE1A0F00E\n .endr\n.text\n");
+// Plugins hook two system call stubs that every game has: "map shared memory" and "register for screen events".
+// The start of the code has both, in the instruction order they look for; the rest is filler up to the game's size.
+__asm__(".section .text.zpad,\"ax\"\n.global pad\n.global game_register\n"
+	"mov r3, #0x10000000\n svc 0x1F\n bx lr\n"
+	"game_register: push {r4-r6, lr}\n mov r6, r3\n ldr r5, [sp, #16]\n mrc p15, 0, r3, c13, c0, 3\n add r4, r3, #0x80\n"
+	" ldr r3, 1f\n mov r12, #0\n str r1, [r4, #12]\n stmib r4, {r2, r12}\n str r3, [r4]\n ldr r0, [r0]\n svc 0x32\n"
+	" ands r1, r0, #0x80000000\n bmi 2f\n ldr r0, [r4, #8]\n str r0, [r5]\n ldr r0, [r4, #16]\n str r0, [r6]\n ldr r0, [r4, #4]\n"
+	"2: pop {r4-r6, pc}\n1: .word 0x00130042\n"
+	"pad: .rept 2097152\n .word 0xE1A0F00E\n .endr\n.text\n");
+Result game_register(Handle *gsp, Handle event, u32 flags, Handle *mem, u32 *thread);
+// build.sh makes libctru's own stub jump here
+__attribute__((used)) Result instead_of_libctru(Handle event, u32 flags, Handle *mem, u8 *thread)
+{
+	u32 t = 0;
+	Result r = game_register(gspGetSessionHandle(), event, flags, mem, &t);
+	*thread = (u8)t;
+	return r;
+}
 extern u32 pad[];
 #define R(a) (*(volatile u32 *)(a))
 int main(void)
