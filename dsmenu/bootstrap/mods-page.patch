@@ -1,5 +1,5 @@
 diff --git a/retail/cardenginei/arm9_igm/source/inGameMenu.c b/retail/cardenginei/arm9_igm/source/inGameMenu.c
-index 9645d05..d81a3de 100644
+index 9645d05..e5c136e 100644
 --- a/retail/cardenginei/arm9_igm/source/inGameMenu.c
 +++ b/retail/cardenginei/arm9_igm/source/inGameMenu.c
 @@ -386,11 +386,146 @@ static void drawCursor(u8 line) {
@@ -10,7 +10,7 @@ index 9645d05..d81a3de 100644
 +// KvC Moonfix: switches the mods of its "mod menu" cheat code. The table lies in the cheat list, in memory that only the
 +// ARM7 can reach; its format is in dsmenu/menu7.h of github.com/pxaxf/kvc-moonglass (branch moonfix).
 +#define MOD_MAX 40
-+#define MOD_LINES 18
++#define MOD_LINES 20
 +typedef struct { char name[24]; u8 want, kept, group, combo, now, fade; u16 at; } ModEntry;
 +static ModEntry mods[MOD_MAX];
 +
@@ -73,12 +73,12 @@ index 9645d05..d81a3de 100644
 +			if (cursor < top) top = cursor;
 +			if (cursor >= top + MOD_LINES) top = cursor - MOD_LINES + 1;
 +			for (int i = top; i < count && i < top + MOD_LINES; i++) {
-+				print(2, 2 + i - top, (const unsigned char*)mods[i].name, mods[i].want ? FONT_WHITE : FONT_LIGHT_GRAY, false);
-+				printRight(0x1F, 2 + i - top, (const unsigned char*)(mods[i].want ? "on" : "off"), mods[i].want ? FONT_LIME : FONT_LIGHT_GRAY, false);
++				print(2, 1 + i - top, (const unsigned char*)mods[i].name, mods[i].want ? FONT_WHITE : FONT_LIGHT_GRAY, false);
++				printRight(0x1F, 1 + i - top, (const unsigned char*)(mods[i].want ? "on" : "off"), mods[i].want ? FONT_LIME : FONT_LIGHT_GRAY, false);
 +			}
 +			if (top) printChar(1, 1, '^', FONT_LIGHT_BLUE, false);
-+			if (top + MOD_LINES < count) printChar(1, 2 + MOD_LINES, 'v', FONT_LIGHT_BLUE, false);
-+			printChar(0, 2 + cursor - top, '>', FONT_WHITE, false);
++			if (top + MOD_LINES < count) printChar(1, MOD_LINES, 'v', FONT_LIGHT_BLUE, false);
++			printChar(0, 1 + cursor - top, '>', FONT_WHITE, false);
 +			const u8 key = mods[cursor].combo & 0x7F;
 +			if (mods[cursor].combo & 0x80) {
 +				print(1, 21, (const unsigned char*)"Works from the next battle on", FONT_LIGHT_BLUE, false);
