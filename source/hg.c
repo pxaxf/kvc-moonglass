@@ -145,10 +145,22 @@ static bool build(Words *o, const HgMod *m, const HgGame *g, uint8_t *const *b, 
 		for (; j < m->parts && m->part[j].site == p->site && !m->part[j].key; j++) {
 			const HgPart *q = &m->part[j];
 			uint32_t at = g->at[q->site] + q->at, k = 0;
-			if (at - base[mi] + q->n > n[mi] || (q->was && memcmp(b[mi] + (at - base[mi]), q->was, q->n))) return false;
-			if (at & 2) { put(o, 0x10000000 | at, q->now[0] | q->now[1] << 8); k = 2; }
-			for (; k + 4 <= q->n; k += 4) put(o, at + k, rd(q->now + k));
-			if (k < q->n) put(o, 0x10000000 | (at + k), q->now[k] | q->now[k + 1] << 8);
+			if (at - base[mi] + q->n > n[mi] || (q->was && memcmp(b[mi] + (at - base[mi]), q->was, q->known))) return false;
+			uint8_t now[256];
+			memcpy(now, q->now, q->n);
+			for (int x = 0; x < q->fixes; x++) {                 // calls to other functions: take over where the game's own calls go
+				uint32_t from = g->at[q->site] + q->fix[x][1], o_ = from - base[mi], in = at + q->fix[x][0];
+				if (o_ + 4 > n[mi]) return false;
+				uint32_t h = rd(b[mi] + o_);
+				if ((h & 0xF800F800) != 0xF800F000) return false;
+				int32_t d = (int32_t)((h & 0x7FF) << 21) >> 9 | (h >> 16 & 0x7FF) << 1;
+				d += (int32_t)(from - in);
+				if (d < -0x400000 || d > 0x3FFFFE) return false;
+				wr(now + q->fix[x][0], 0xF800F000 | ((uint32_t)d >> 12 & 0x7FF) | ((uint32_t)d >> 1 & 0x7FF) << 16);
+			}
+			if (at & 2) { put(o, 0x10000000 | at, now[0] | now[1] << 8); k = 2; }
+			for (; k + 4 <= q->n; k += 4) put(o, at + k, rd(now + k));
+			if (k < q->n) put(o, 0x10000000 | (at + k), now[k] | now[k + 1] << 8);
 		}
 		put(o, 0xD2000000, 0);
 		i = j;

@@ -34,6 +34,12 @@ A = lambda *f: [Mod(-1, x, 0) for x in f]
 MAIN = {m.file: m for m in A('render_text', 'player_data', 'unk_0205C268', 'unk_0206979C', 'pokemon_full', 'bag_full')}
 OV = {n: Mod(n, 'overlay_%02d' % n, 0) for n in (1, 2, 12)}
 
+def e_relocs(m, sec):
+    if not hasattr(m, 'rel'):
+        e = ELFFile(open(os.path.join(OBJ, m.file + '.o'), 'rb')); r = e.get_section_by_name('.rel' + sec); y = e.get_section_by_name('.symtab')
+        m.rel = [(x['r_offset'], y.get_symbol(x['r_info_sym']).name) for x in r.iter_relocations()]
+    return m.rel
+
 def asm(src, pad=0):
     with tempfile.TemporaryDirectory() as d:
         open(d + '/a.s', 'w').write('.syntax divided\n.thumb\n' + src.replace(';', '\n') + '\n')
@@ -151,6 +157,115 @@ mod('items', 'Items never run out', 'Balls, TMs, Rare Candies and all others sta
     site(bg, 'Bag_TakeItem', 'ldrh r1, [r0, #2]; sub r1, r1, r5; strh r1, [r0, #2]', 'ldrh r1, [r0, #2]; nop; strh r1, [r0, #2]'))
 
 group('World and comfort')
+def quick():
+    """Task_GetExp raises one level at a time: bar, animation, message, table of values, moves, and again.
+    Now it raises all levels at once, shows that once, and then goes through the moves of every level passed.
+    The added code lies where three states were that are no longer reached (the questions after saying no to a move)."""
+    m, f = b12, 'ov12_02245898'
+    sec, at, size = m.func(f)
+    d, mask, _ = m.secs[sec]
+    L = lambda a: a - 0x02245898                # addresses of the US version, only to name places inside this function
+    table, cave, end = L(0x0224595E), L(0x022461BE), L(0x0224625A)
+    s, o = pattern(m, sec, at + table, 40)      # the table of states: unlike any other place
+    o -= table
+    src = '''
+s18:    mov r0, #0x14
+        b go
+s24:    mov r0, #0x1e
+        b go
+s31:    mov r0, #0xf
+go:     add sp, #0xd8
+        str r0, [r4, #0x28]
+        pop {r3, r4, r5, r6, r7, pc}
+@ r6 = the Pokemon, r4 = the task's data. [r4, #0x4c] = the level whose moves have been offered
+all:    push {r7, lr}
+        mov r7, #0
+        add r0, r6, #0
+        mov r1, #0xa1
+        mov r2, #0
+        CALL get
+        str r0, [r4, #0x4c]
+1:      add r0, r6, #0
+        CALL up
+        cmp r0, #0
+        beq 2f
+        mov r7, #1
+        b 1b
+2:      add r0, r7, #0
+        pop {r7, pc}
+learn:  push {r5, r7, lr}
+        sub sp, #8
+        add r7, r2, #0
+        add r0, r6, #0
+        mov r1, #0xa1
+        mov r2, #0
+        CALL get
+        str r0, [sp]
+1:      mov r5, #0
+        ldr r0, [r4, #0x4c]
+        add r0, #1
+        str r0, [sp, #4]
+        ldr r1, [sp]
+        cmp r0, r1
+        bgt 2f
+        add r2, sp, #4
+        bl level
+        add r0, r6, #0
+        add r1, r4, #0
+        add r1, #0x38
+        add r2, r7, #0
+        CALL try
+        add r5, r0, #0
+        mov r2, sp
+        bl level
+        cmp r5, #0
+        bne 2f
+        str r5, [r4, #0x38]
+        ldr r0, [sp, #4]
+        str r0, [r4, #0x4c]
+        b 1b
+2:      add r0, r5, #0
+        add sp, #8
+        pop {r5, r7, pc}
+level:  push {lr}
+        add r0, r6, #0
+        mov r1, #0xa1
+        CALL set
+        pop {pc}
+'''
+    calls = {}                                  # the calls in the game's own code whose targets are reused
+    for off in range(0, size - 4, 2):
+        for r in e_relocs(m, sec):
+            if r[0] == at + off: calls.setdefault(r[1], off)
+    from_ = dict(get=calls['GetMonData'], set=calls['SetMonData'], up=calls['sub_02070DB4'])
+    from_['try'] = calls['MonTryLearnMoveOnLevelUp']
+    n, fixes, names, lines = 0, [], [], []
+    for l in src.split('\n'):
+        c = re.search(r'CALL (\w+)', l)
+        if c: names.append(c.group(1)); l = l[:c.start()] + 'fix%d: .short 0xF000, 0xF800' % n; n += 1
+        lines.append(l)
+    with tempfile.TemporaryDirectory() as t:
+        open(t + '/a.s', 'w').write('.syntax divided\n.thumb\n' + '\n'.join(lines) + '\n')
+        subprocess.check_call(['arm-none-eabi-as', '-mcpu=arm946e-s', t + '/a.s', '-o', t + '/a.o'])
+        subprocess.check_call(['arm-none-eabi-ld', '-Ttext=0', '--entry=0', t + '/a.o', '-o', t + '/a.elf'])
+        E = ELFFile(open(t + '/a.elf', 'rb'))
+        code = E.get_section_by_name('.text').data(); lab = {y.name: y['st_value'] & ~1 for y in E.get_section_by_name('.symtab').iter_symbols()}
+    code = code[:lab['level'] + 14]
+    assert len(code) <= end - cave, (len(code), end - cave)
+    fixes = [(lab['fix%d' % i], o + from_[x]) for i, x in enumerate(names)]
+    def bl(a, b): v = (b - a - 4) >> 1; return struct.pack('<HH', 0xF000 | (v >> 11 & 0x7FF), 0xF800 | (v & 0x7FF))
+    parts = []
+    for state, l in ((18, 's18'), (24, 's24'), (31, 's31')):
+        p = table + 2 * state
+        parts.append((s, o + p, d[at + p:at + p + 2], struct.pack('<h', cave + lab[l] - table - 2), 0))
+    head = d[at + cave:at + cave + 12]
+    assert all(mask[at + cave:at + cave + 12])
+    parts.append((s, o + cave, head, code, 0, fixes))
+    for x, l in (('up', 'all'), ('try', 'learn')): parts.append((s, o + from_[x], None, bl(from_[x], cave + lab[l]), 0))
+    two = d.index(asm('mov r0, #2; str r0, [sp, #0xd0]; mov r0, #0x50'), at, at + size) - at      # room for +100 and more in the table of values
+    parts.append((s, o + two, d[at + two:at + two + 2], asm('mov r0, #3'), 0))
+    return parts
+mod('quick', 'Fast level-ups', 'All levels at once, with one animation. Then you choose for each new move: learn it or not. No more questions after "no".', quick(), on=1)
 hold = lambda m, f: site(m, f, 'ldr r1, [r0, #0x48]', 'ldr r1, [r0, #0x44]')
 mod('skip', 'Hold A to skip texts', 'Texts and level-up windows run through while you hold A. Let go to read or to choose.',
     hold(rt, 'sub_02002220'), hold(b12, 'ov12_0223E2F0'),
@@ -164,7 +279,7 @@ NOTES = [
     ('crit', 'onehit', 0, 'Critical hits make no difference with one-hit knockouts.'),
 ] + [('exp%d' % a, 'exp%d' % b, 1, 'Both change the experience: only one can work.') for a, b in ((3, 10), (3, 100), (3, 1000), (10, 100), (10, 1000), (100, 1000))]
 ix = {m[0]: i for i, m in enumerate(MODS)}
-span = lambda m: [(SITES[s][1], o, o + len(b)) for s, o, a, b, k in m[3]]
+span = lambda m: [(SITES[s][1], o, o + len(b)) for s, o, a, b, k, *_ in m[3]]
 for i, a in enumerate(MODS):           # nothing overlaps unless it is listed
     for b in MODS[i + 1:]:
         hit = any(x[0] == y[0] and x[1] < y[2] and y[1] < x[2] for x in span(a) for y in span(b))
@@ -172,7 +287,7 @@ for i, a in enumerate(MODS):           # nothing overlaps unless it is listed
 
 o = ['// Made by mods.py. Do not edit.', '#pragma once', '#include <stdint.h>',
      'typedef struct { int8_t module; uint8_t n; const uint8_t *is, *mask; } HgSite;              // module: -1 = main program, else overlay',
-     'typedef struct { uint8_t site, n; int16_t at; uint16_t key; const uint8_t *was, *now; } HgPart;',
+     'typedef struct { uint8_t site, n; int16_t at; uint16_t key; uint8_t known, fixes; const uint8_t *was, *now; const int16_t (*fix)[2]; } HgPart;   // known: length of was; fix: calls in now, and the calls in the game whose targets they take',
      'typedef struct { const char *id, *name, *help; const HgPart *part; uint8_t parts, on; } HgMod;',
      'typedef struct { uint8_t a, b, hard; const char *why; } HgClash;', 'typedef struct { uint8_t first; const char *name; } HgGroup;']
 hx = lambda b: ','.join('0x%02x' % x for x in b)
@@ -181,8 +296,8 @@ for i, (n, d, m) in enumerate(SITES): o.append('static const uint8_t hs%d[] = {%
 o.append('#define HG_SITES %d\nstatic const HgSite HG_SITE[HG_SITES] = {' % len(SITES))
 o += ['\t{ %d, %d, hs%d, hm%d },' % (n, len(d), i, i) for i, (n, d, m) in enumerate(SITES)] + ['};']
 for i, m in enumerate(MODS):
-    for j, p in enumerate(m[3]): o.append(('static const uint8_t hw%d_%d[] = {%s};\n' % (i, j, hx(p[2])) if p[2] else '') + 'static const uint8_t hn%d_%d[] = {%s};' % (i, j, hx(p[3])))
-    o.append('static const HgPart hp%d[] = { %s };' % (i, ', '.join('{ %d, %d, %d, 0x%X, %s, hn%d_%d }' % (p[0], len(p[3]), p[1], p[4], 'hw%d_%d' % (i, j) if p[2] else '0', i, j) for j, p in enumerate(m[3]))))
+    for j, p in enumerate(m[3]): o.append(('static const uint8_t hw%d_%d[] = {%s};\n' % (i, j, hx(p[2])) if p[2] else '') + 'static const uint8_t hn%d_%d[] = {%s};' % (i, j, hx(p[3])) + ('\nstatic const int16_t hf%d_%d[][2] = {%s};' % (i, j, ', '.join('{%d,%d}' % x for x in p[5])) if len(p) > 5 else ''))
+    o.append('static const HgPart hp%d[] = { %s };' % (i, ', '.join('{ %d, %d, %d, 0x%X, %d, %d, %s, hn%d_%d, %s }' % (p[0], len(p[3]), p[1], p[4], len(p[2] or b''), len(p[5]) if len(p) > 5 else 0, 'hw%d_%d' % (i, j) if p[2] else '0', i, j, 'hf%d_%d' % (i, j) if len(p) > 5 else '0') for j, p in enumerate(m[3]))))
 o.append('#define HG_MODS %d\nstatic const HgMod HG_MOD[HG_MODS] = {' % len(MODS))
 o += ['\t{ %s, %s, %s, hp%d, %d, %d },' % (q(m[0]), q(m[1]), q(m[2]), i, len(m[3]), m[4]) for i, m in enumerate(MODS)]
 o.append('};\n#define HG_CLASHES %d\nstatic const HgClash HG_CLASH[HG_CLASHES] = {' % len(NOTES))

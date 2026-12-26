@@ -10,6 +10,7 @@
 #include <vector>
 #include "csvc.h"
 #include "mods.h"
+#include "levels.h"
 
 namespace CTRPluginFramework
 {
@@ -153,6 +154,118 @@ namespace CTRPluginFramework
 		svcSleepThread(5000000LL);
 	}
 
+	// ---------------------------------------------------------------- fast level-ups
+	static Levels::Watch g_watch;
+	static bool g_quick = false;                     // on, and the party in memory has been understood
+	static bool g_wish[MODS];                        // what is ticked, also while something else does the work
+	static bool IsExp(int m) { const char *i = MOD[m].id; return i[0] == 'e' && i[1] == 'x' && i[2] == 'p'; }
+	static u32 Factor(void)
+	{
+		for (int m = 0; m < MODS; m++) if (g_wish[m] && IsExp(m)) { u32 n = 0; for (const char *c = MOD[m].id + 3; *c; c++) n = n * 10 + *c - '0'; return n; }
+		return 1;
+	}
+	static std::string Name(const Levels::Mon &m)
+	{
+		std::string s;
+		for (int i = 0; i < 12; i++)
+		{
+			const u32 c = Levels::G16(m.d + 0x40 + 2 * i);
+			if (!c) break;
+			if (c < 0x80) s += (char)c;
+			else if (c < 0x800) { s += (char)(0xC0 | c >> 6); s += (char)(0x80 | (c & 63)); }
+			else { s += (char)(0xE0 | c >> 12); s += (char)(0x80 | (c >> 6 & 63)); s += (char)(0x80 | (c & 63)); }
+		}
+		return s.empty() ? "Pokemon" : s;
+	}
+	static std::string MoveName(int move)
+	{
+		static int l = -1;
+		if (l < 0) switch (System::GetSystemLanguage())
+		{
+			case LanguageId::French: l = 1; break;
+			case LanguageId::German: l = 2; break;
+			case LanguageId::Italian: l = 3; break;
+			case LanguageId::Spanish: l = 4; break;
+			default: l = 0;
+		}
+		if (!move) return "-";
+		const char *n = move < (int)(sizeof MOVENAME[0] / sizeof MOVENAME[0][0]) ? MOVENAME[l][move] : nullptr;
+		return n ? n : Utils::Format("Move %d", move);
+	}
+	static u8 *Slot(u32 key, Levels::Mon &m)         // where that Pokemon is now
+	{
+		for (int i = 0; i < 6; i++) { u8 *p = (u8 *)Levels::PARTY + i * Levels::STEP; if (Levels::Read(p, m) == Levels::GOOD && Levels::Key(m) == key) return p; }
+		return nullptr;
+	}
+	static int Ask(const std::string &text, const std::vector<std::string> &choice)
+	{
+#ifdef TEST_DIRECT                                    // the emulator test cannot show the list: always the first line
+		Log("ask: " + text); for (const std::string &s : choice) Log("  " + s);
+		return 0;
+#else
+		Keyboard k(text, choice);
+		return k.Open();                              // -1: B
+#endif
+	}
+	static void ChooseMoves(const Levels::Done &d)
+	{
+		Levels::Mon m;
+		for (;;)
+		{
+			if (!Slot(d.key, m)) return;
+			u16 move[40]; u8 level[40];
+			const int n = Levels::NewMoves(m, d.from, move, level, 40);
+			if (!n) return;
+			std::vector<std::string> l;
+			for (int i = 0; i < n; i++) l.push_back(Utils::Format("%s (Lv. %d)", MoveName(move[i]).c_str(), level[i]));
+			l.push_back("Done");
+			std::string t = Name(m) + Utils::Format(" is now level %d.\nWhich move should it learn?\n\nIt knows:", Levels::Level(m));
+			for (int i = 0; i < 4; i++) if (Levels::Move(m, i)) t += "\n- " + MoveName(Levels::Move(m, i));
+			const int a = Ask(t, l);
+			if (a < 0 || a >= n) return;
+			int place = Levels::Free(m);
+			if (place < 0)
+			{
+				std::vector<std::string> o;
+				for (int i = 0; i < 4; i++) o.push_back(MoveName(Levels::Move(m, i)));
+				o.push_back("Back");
+				place = Ask(Name(m) + " learns " + MoveName(move[a]) + ".\nWhich move should it forget?", o);
+				if (place < 0 || place > 3) continue;
+			}
+			u8 *p = Slot(d.key, m);                   // read again: time has passed
+			if (!p) return;
+			Levels::Teach(m, place, move[a]);
+			Levels::Write(p, m);
+			Log(Name(m) + " learns " + MoveName(move[a]));
+#ifdef TEST_DIRECT
+			return;
+#endif
+		}
+	}
+	static void Quick(bool on)
+	{
+		static u32 tick = 0;
+		if (!on) { if (g_quick || g_watch.seen) g_watch.Reset(); g_quick = false; return; }
+		if (g_away || tick++ % 30 || !SaveLoaded()) return;
+		if (!Process::CheckAddress(Levels::PARTY, MEMPERM_READ | MEMPERM_WRITE) || !Process::CheckAddress(Levels::PARTY + 6 * Levels::STEP, MEMPERM_READ | MEMPERM_WRITE)) return;
+		const bool given = g_watch.Tick((u8 *)Levels::PARTY, InBattle(), Factor());
+		if (g_watch.seen && !g_quick) { g_quick = true; Log("fast level-ups: party understood"); }
+		if (!given) return;
+		const int n = g_watch.count;
+		g_watch.count = 0;
+		for (int i = 0; i < n; i++)
+		{
+			const Levels::Done d = g_watch.done[i];
+			Levels::Mon m;
+			if (!Slot(d.key, m)) continue;
+			const std::string s = Name(m) + (d.to > d.from ? Utils::Format(": level %d -> %d", d.from, d.to) : std::string(": more EXP"));
+			Log(s);
+			OSD::Notify(s, Color::Lime);
+			if (d.waits) OSD::Notify(Name(m) + " can evolve after its next battle.", Color::Yellow);
+			ChooseMoves(d);
+		}
+	}
+
 	static bool Blocked(int m)              // something that is on already changes the same code
 	{
 		for (int i = 0; i < CLASHES; i++)
@@ -178,14 +291,17 @@ namespace CTRPluginFramework
 	{
 		const ModInfo &mod = MOD[m];
 		static u32 tick[MODS];
+		g_wish[m] = on;
+		if (g_quick && IsExp(m)) on = false;         // the battle gives normal experience, Quick() the rest
 		if (on && !g_on[m])
 		{
 			if (Blocked(m)) return;                  // Warn() has said why; it starts when the other one is switched off
 			g_on[m] = true;
 		}
-		if (!on && !g_on[m]) return;
+		if (!on && !g_on[m] && mod.special != 5) return;
 		g_on[m] = on;
 		if (mod.special == 4) { Skipper(on); return; }
+		if (mod.special == 5) { Quick(on); return; }
 		if (mod.special) { if (on) Special(mod.special); return; }
 
 		bool module = false, battle = false;
@@ -279,7 +395,7 @@ namespace CTRPluginFramework
 
 	int main(void)
 	{
-		PluginMenu *menu = new PluginMenu("KvC Moon Mods", 2, 2, 0,
+		PluginMenu *menu = new PluginMenu("KvC Moon Mods", 2, 3, 0,
 			"Mods for Pokemon Ultra Moon 1.2. Choose in Moonfix which ones start switched on; switch any of them here.");
 		menu->SynchronizeWithFrame(true);
 		Process::SetProcessEventCallback(OnEvent);
@@ -299,7 +415,7 @@ namespace CTRPluginFramework
 			}
 			*menu += folder;
 		}
-		Log(Utils::Format("KvC Moon Mods 2.2, title %08X, version %d (2080 is 1.2), %d mods chosen", (u32)Process::GetTitleID(), Process::GetVersion(), count), true);
+		Log(Utils::Format("KvC Moon Mods 2.3, title %08X, version %d (2080 is 1.2), %d mods chosen", (u32)Process::GetTitleID(), Process::GetVersion(), count), true);
 		*menu += Report;
 #ifdef TEST_DIRECT
 		for (int t = 0;; t++)                // the emulator test, without the menu

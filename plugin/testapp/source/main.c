@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-u32 __ctru_heap_size = 8 * 1024 * 1024, __ctru_linear_heap_size = 52 * 1024 * 1024;
+u32 __ctru_heap_size = 4 * 1024 * 1024, __ctru_linear_heap_size = 64 * 1024 * 1024;     // the party lies far up
 // Plugins hook two system call stubs that every game has: "map shared memory" and "register for screen events".
 // The start of the code has both, in the instruction order they look for; the rest is filler up to the game's size.
 __asm__(".section .text.zpad,\"ax\"\n.global pad\n.global game_register\n"
@@ -27,6 +27,8 @@ static void report(const char *name)
 	for (int i = 0; f && i < n; i++) fprintf(f, "%08lX %08lX\n", A[i], R(A[i]));
 	if (f) fclose(f);
 }
+#define PARTY 0x33F7FA44
+static void party(const char *name, const char *mode) { FILE *f = fopen(name, mode); if (!f) return; if (*mode == 'r') fread((void *)PARTY, 1, 6 * 0x1E4, f); else fwrite((void *)PARTY, 1, 6 * 0x1E4, f); fclose(f); }
 int main(void)
 {
 	gfxInitDefault(); consoleInit(GFX_BOTTOM, NULL);
@@ -48,9 +50,11 @@ int main(void)
 	for (int t = 0; aptMainLoop(); t++) {
 		hidScanInput();
 		frames += !!(hidKeysHeld() & KEY_A); downs += !!(hidKeysDown() & KEY_B); as += !!(hidKeysDown() & KEY_A);
-		if (t == 600) { report("sdmc:/moon1.txt"); R(0x33015210) = 1234; R(0x33012850) = 'P'; }     // a save is loaded
+		if (t == 600) { report("sdmc:/moon1.txt"); R(0x33015210) = 1234; R(0x33012850) = 'P'; party("sdmc:/moonparty1.bin", "rb"); }     // a save is loaded
 		if (t == 700) { unlock(0); R(0x30000180) = 3; R(0x30000158) = 0x40001; }                  // a battle starts, its memory is locked
 		if (t == 900) { unlock(MEMPERM_READ | MEMPERM_WRITE); report("sdmc:/moon2.txt"); f = fopen("sdmc:/moon3.txt", "w"); if (f) { fprintf(f, "A held %d frames, A pressed %d, B pressed %d\n", frames, as, downs); fclose(f); } printf("done\n"); }
+		if (t == 960) { party("sdmc:/moonparty2.bin", "rb"); R(0x30000158) = 0; }                // the battle is over, with a little experience
+		if (t == 1500) { party("sdmc:/moonparty3.bin", "wb"); printf("party written\n"); }
 		if (t % 60 == 0) printf("\x1b[4;0Ht=%d", t);
 		gfxFlushBuffers(); gfxSwapBuffers(); svcSleepThread(16000000LL);
 	}

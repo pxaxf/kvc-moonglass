@@ -3,7 +3,7 @@ run.py <build folder> <cheat_engine.bin> <hg_tool> <twlparse>"""
 import json, re, os, shutil, struct, subprocess, sys
 from unicorn import *
 from unicorn.arm_const import *
-T, ENG, TOOL, TWL = sys.argv[1:]
+T, ENG, TOOL, TWL = sys.argv[1:]; T_ = T
 J = json.load(open(T + '/sym.json')); S = J['sym']; STUB = {a: n for n, a in J['stubs'].items() if a >> 16 == 0x239 and not re.match('g[A-Z]|_0', n)}
 IMG = {int(m): (lo, open('%s/m%s.bin' % (T, m), 'rb').read()) for m, lo in J['img'].items()}
 CARD = '/tmp/hgcard'
@@ -68,7 +68,7 @@ def check(what, got, want):
 def memory(battle, *m):
     d = DS(*m, battle=battle); d.tick(); return {k: bytes(d.u.mem_read(IMG[k][0], len(IMG[k][1]))) for k in ((-1, 12) if battle else (-1, 1, 2))}
 check('no cheats: memory unchanged', all(v == IMG[k][1] for b in (False, True) for k, v in memory(b).items()), True)
-MAINLY = ['ivs', 'hatch', 'money', 'items', 'skip', 'walls']; FIELD = ['view3d', 'shiny']; BATTLE = ['catch', 'crit', 'onehit', 'hp', 'pp', 'exp100']
+MAINLY = ['ivs', 'hatch', 'money', 'items', 'skip', 'walls']; FIELD = ['view3d', 'shiny']; BATTLE = ['quick', 'catch', 'crit', 'onehit', 'hp', 'pp', 'exp100']
 al = MAINLY + FIELD + BATTLE
 check('all together: outside, only the mods for outside act', memory(False, *al) == memory(False, *MAINLY, *FIELD), True)
 check('all together: in battle, only the mods for battles act', memory(True, *al) == memory(True, *MAINLY, *BATTLE), True)
@@ -116,6 +116,61 @@ def pp(who, *m):
     for f in ('ov12_022454E8', 'ov12_022527CC', 'ov12_0223A7E0', 'ov12_0223AB1C', 'ov12_02253178', 'ov12_022581D4'): d.at(f, lambda *a: 0)
     d.w(CTX + 0x64, who); d.w(CTX + 0x6c, 1 - who); d.w(CTX + who * 0xC0 + 0x2D6C, 15, '<B'); d.call('ov12_0224B1FC', W, CTX); return d.r(CTX + who * 0xC0 + 0x2D6C, '<B'), saved
 check('PP 15 after one attack: you, opponent', (pp(0), pp(1)), ((14, [0]), (14, [1]))); check('  with mod', (pp(0, 'pp'), pp(1, 'pp')), ((15, [0]), (15, [1])))
+
+# The whole level-up, with the game's own routine. A Pokemon goes from level 5 to `to`; four moves are known.
+LEARN = {5: [1], 6: [101], 7: [102, 103], 9: [104], 12: [101], 20: [105], 60: [106]}
+def levelup(to, answers, *m, known=(1, 2, 3, 4), frames=20000):
+    d = DS(*m, battle=True); T = W + 0x1000; M = W + 0x2000
+    mon = {0xa1: 5, 8: to, 0xa3: 20, 6: 0, 5: 25, **{0x36 + i: v for i, v in enumerate(known)}, **{0x42 + i: 10 for i in range(4)}}
+    ev = []; ans = list(answers)
+    body = re.search(r'func_start ov12_02245898\n.*?func_end', open(T_ + '/ov12.s').read(), re.S).group(0)
+    for f in set(re.findall(r'\tbl ([a-zA-Z]\w+)', body)): d.at(f, lambda *a: 0)
+    d.at('GetMonData', lambda p, w, *_: mon.get(w, mon[0xa1] * 2)); d.at('SetMonData', lambda p, w, v, _: mon.__setitem__(w, d.r(v, '<B')))
+    def up(*a):
+        if mon[0xa1] < mon[8]: mon[0xa1] += 1; return 1
+        return 0
+    def learn(p, ix, mv, _):
+        l = [(lv, x) for lv in sorted(LEARN) for x in LEARN[lv]]; i = d.r(ix)
+        while i < len(l) and l[i][0] != mon[0xa1]: i += 1
+        d.w(ix, i + (i < len(l)))
+        if i >= len(l): return 0
+        d.w(mv, l[i][1], '<H')
+        if l[i][1] in [mon[0x36 + k] for k in range(4)]: return 0xFFFE
+        for k in range(4):
+            if not mon[0x36 + k]: mon[0x36 + k] = l[i][1]; return l[i][1]
+        return 0xFFFF
+    d.at('sub_02070DB4', up); d.at('MonTryLearnMoveOnLevelUp', learn)
+    d.at('ov12_0223A834', lambda *a: 1); d.at('ov12_0223A880', lambda *a: M); d.at('MaskOfFlagNo', lambda *a: 1); d.at('ov12_0223A7E0', lambda *a: 1)
+    d.at('ov12_0224ED48', lambda *a: 1); d.at('sub_02020094', lambda *a: 0); d.at('sub_02025358', lambda *a: 1)
+    d.at('AllocFromHeap', lambda *a: ev.append('alloc') or W + 0x3000); d.at('FreeToHeap', lambda *a: ev.append('free'))
+    d.at('ov12_02263564', lambda *a: ev.append('bar')); d.at('ov12_0226399C', lambda *a: ev.append('animation'))
+    d.at('ov12_0226337C', lambda a, b, c, t: ev.append('ask %X' % t)); d.at('ov12_02263D14', lambda a, b, mv, sl: ev.append('screen for %d' % mv))
+    d.at('ov12_0223C494', lambda a, b, msg, _: ev.append('text %X %d' % (d.r(msg + 2, '<H'), d.r(msg + 8))) or 0)
+    d.at('MonSetMoveInSlot', lambda p, mv, sl, _: mon.__setitem__(0x36 + sl, mv)); d.at('_s32_div_f', div)
+    def answer(*a):
+        v = ans[0][0]; ans[0][1] -= 1
+        if not ans[0][1]: ans.pop(0)
+        return v
+    d.at('ov12_0225682C', answer)
+    d.w(T, W); d.w(T + 4, CTX); d.w(T + 0x28, 3); d.w(CTX + 0xa4, 1); d.w(CTX + 0x2300, 2, '<B')                    # "forget the second move"
+    n = 0
+    while d.r(T + 0x28) not in (0x25, 0x26):
+        d.call('ov12_02245898', W, T); n += 1; assert n < frames, (d.r(T + 0x28), ev[-6:])
+    assert ev.count('alloc') == ev.count('free'), 'memory'
+    return dict(level=mon[0xa1], moves=[mon[0x36 + k] for k in range(4)], animations=ev.count('animation'), texts=sum(e.startswith('text') for e in ev), asked=[e for e in ev if e.startswith('ask')], screens=[int(e.split()[-1]) for e in ev if e.startswith('screen')], bars=ev.count('bar'), steps=n)
+NO, YES = [0xFF, 2], [1, 2]                                                     # each answer is read twice
+old_no = [NO, YES]; pick = [[1, 2]]
+a = levelup(20, [x[:] for x in (YES, [1, 2], NO, YES, NO, YES, NO, YES, NO, YES)])
+b = levelup(20, [x[:] for x in (YES, [1, 2], NO, NO, NO, NO)], 'quick')
+check('level 5 to 20: level, moves (one learned, others refused)', (a['level'], a['moves']), (20, [1, 101, 3, 4]))
+check('  with mod: same', (b['level'], b['moves']), (20, [1, 101, 3, 4]))
+check('  animations, texts', ((a['animations'], a['texts']), (b['animations'], b['texts'])), ((15, 38), (1, 8)))
+check('  questions', (len(a['asked']), len(b['asked'])), (9, 5))
+check('  steps of the routine', (a['steps'], b['steps'] < a['steps'] / 4), (a['steps'], True))
+b = levelup(100, [x[:] for x in [YES, [1, 2]] * 7], 'quick'); check('  5 to 100, every move accepted', (b['level'], b['animations'], b['screens']), (100, 1, b['screens'])); print('     moves offered in order:', b['screens'])
+b = levelup(7, [], 'quick', known=(1, 0, 0, 0)); check('  empty places are filled without questions', (b['level'], b['moves'], b['asked']), (7, [1, 101, 102, 103], []))
+b = levelup(5, [], 'quick'); check('  no new level: nothing extra', (b['level'], b['animations'], b['texts'], b['bars']), (5, 0, 0, 1))
+b = levelup(100, [x[:] for x in [NO] * 7], 'quick', 'skip'); check('  5 to 100, every move refused, together with the skipper', (b['level'], b['moves'], len(b['asked'])), (100, [1, 2, 3, 4], 7))
 
 def ball(*m):
     d = DS(*m, battle=True); d.at('ov12_0223A7E0', lambda *a: 0); d.at('ov12_0223BD98', lambda *a: 0xFFFF); d.at('_u32_div_f', lambda a, b, *_: div(a, max(b, 1))); d.at('_s32_div_f', div)
