@@ -1,5 +1,7 @@
 #include "hg.h"
 #include "fix.h"
+#include "../dsmenu/menu7.h"
+#include "../dsmenu/menu7.bin.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -121,63 +123,98 @@ static uint32_t find(const uint8_t *b, uint32_t n, const HgSite *s)     // offse
 	return hit;
 }
 
-// ---------------------------------------------------------------- Action Replay codes
-typedef struct { uint32_t w[400]; int n; } Words;
-static void put(Words *o, uint32_t a, uint32_t b) { if (o->n + 2 <= 400) { o->w[o->n++] = a; o->w[o->n++] = b; } }
+// ---------------------------------------------------------------- the changes of a mod
+#define WORDS 1200
+typedef struct { uint32_t w[WORDS]; int n; } Words;
+static void put(Words *o, uint32_t v) { if (o->n < WORDS) o->w[o->n] = v; o->n++; }
 
-// Changes are made only while the original is in memory: a module that is not loaded, or already changed, is left alone.
-static bool build(Words *o, const HgMod *m, const HgGame *g, uint8_t *const *b, const uint32_t *n, const uint32_t *base)
+static const int MODULE[4] = { -1, 1, 2, 12 };
+typedef struct { uint8_t *b; uint32_t n, base; } Part;               // a module as it lies in the DS's memory
+
+static bool changed(const HgGame *g, uint32_t a, int module)         // does any mod write to one of these 8 bytes?
+{
+	for (int m = 0; m < HG_MODS; m++) for (int i = 0; i < HG_MOD[m].parts; i++) {
+		const HgPart *p = &HG_MOD[m].part[i];
+		if (HG_SITE[p->site].module != module || !g->at[p->site]) continue;
+		uint32_t at = g->at[p->site] + p->at;
+		if (at < a + 8 && a < at + p->n) return true;
+	}
+	return false;
+}
+// Overlays take turns in the same memory. Two words that no mod changes, close to the changes, tell which one is there.
+// shared: only where another overlay lies too. The end of a long one stays in memory after it was left, its start does not.
+static uint32_t witness(const HgGame *g, const Part *part, int mi, uint32_t near, bool shared)
+{
+	for (int d = 0; d < 256; d++) {
+		uint32_t a = (near & ~3u) + (d & 1 ? -4 * ((d + 1) / 2) : 4 * (d / 2));
+		if (a < part[mi].base || a - part[mi].base + 8 > part[mi].n || changed(g, a, MODULE[mi])) continue;
+		uint32_t x = rd(part[mi].b + (a - part[mi].base)), y = rd(part[mi].b + (a - part[mi].base) + 4);
+		if (x == y || !x || !y || !~x || !~y) continue;
+		bool other = false, over = false;
+		for (int k = 0; k < 4 && !other; k++)
+			if (k != mi && part[k].b && a >= part[k].base && a - part[k].base + 8 <= part[k].n) { over = true; other = rd(part[k].b + (a - part[k].base)) == x; }
+		if (!other && (over || !shared)) return a;
+	}
+	return 0;
+}
+
+// The format is described in dsmenu/menu7.h. Both versions, original and new, so that the game can switch back and forth.
+static bool build(Words *o, const HgMod *m, const HgGame *g, const Part part[4])
 {
 	o->n = 0;
 	for (int i = 0; i < m->parts;) {
 		const HgPart *p = &m->part[i];
 		const HgSite *s = &HG_SITE[p->site];
 		if (!g->at[p->site]) return false;
-		int mi = s->module < 0 ? 0 : s->module == 1 ? 1 : s->module == 2 ? 2 : 3;
-		uint32_t a = g->at[p->site] + p->at, off = (a & ~3u) - base[mi];
-		if (off + 8 > n[mi]) return false;
-		if (p->key) {                                      // held buttons: put the original back first, then change it
-			if (p->n != 2 && p->n != 4) return false;
-			uint32_t was = p->was[0] | p->was[1] << 8, now = p->now[0] | p->now[1] << 8;
-			put(o, 0x90000000 | a, now); put(o, 0x10000000 | a, was); put(o, 0xD2000000, 0);
-			put(o, 0x94000130, (uint32_t)p->key << 16);
-			put(o, 0x90000000 | a, was); put(o, 0x10000000 | a, now); put(o, 0xD2000000, 0);
-			if (memcmp(b[mi] + (a - base[mi]), p->was, p->n)) return false;
-			i++;
-			continue;
-		}
-		put(o, 0x50000000 | (a & ~3u), rd(b[mi] + off));
-		put(o, 0x50000000 | ((a & ~3u) + 4), rd(b[mi] + off + 4));
-		int j = i;
-		for (; j < m->parts && m->part[j].site == p->site && !m->part[j].key; j++) {
-			const HgPart *q = &m->part[j];
-			uint32_t at = g->at[q->site] + q->at, k = 0;
-			if (at - base[mi] + q->n > n[mi] || (q->was && memcmp(b[mi] + (at - base[mi]), q->was, q->known))) return false;
-			uint8_t now[256];
-			memcpy(now, q->now, q->n);
-			for (int x = 0; x < q->fixes; x++) {                 // calls to other functions: take over where the game's own calls go
-				uint32_t from = g->at[q->site] + q->fix[x][1], o_ = from - base[mi], in = at + q->fix[x][0];
-				if (o_ + 4 > n[mi]) return false;
-				uint32_t h = rd(b[mi] + o_);
-				if ((h & 0xF800F800) != 0xF800F000) return false;
-				int32_t d = (int32_t)((h & 0x7FF) << 21) >> 9 | (h >> 16 & 0x7FF) << 1;
-				d += (int32_t)(from - in);
-				if (d < -0x400000 || d > 0x3FFFFE) return false;
-				wr(now + q->fix[x][0], 0xF800F000 | ((uint32_t)d >> 12 & 0x7FF) | ((uint32_t)d >> 1 & 0x7FF) << 16);
+		int mi = 0;
+		while (MODULE[mi] != s->module) mi++;
+		const Part *M = &part[mi];
+		bool late = m->combo >> 7;
+		uint32_t w = witness(g, part, mi, late ? M->base + 0x200 : g->at[p->site] + p->at, late);
+		if (!w) return false;
+		put(o, w); put(o, rd(M->b + (w - M->base))); put(o, rd(M->b + (w - M->base) + 4));
+		int head = o->n, count = 0, j = i;
+		put(o, 0);
+		while (j < m->parts && m->part[j].site == p->site && m->part[j].key == p->key) {
+			static uint8_t was[1024], now[1024];
+			uint32_t from = g->at[p->site] + m->part[j].at, n = 0;
+			for (; j < m->parts && m->part[j].site == p->site && m->part[j].key == p->key; j++) {
+				const HgPart *q = &m->part[j];
+				uint32_t at = g->at[q->site] + q->at, gap = at - from - n;
+				if (n && (at < from + n || gap > 4)) break;           // small gaps are filled, that is shorter than a new head
+				if (at - M->base + q->n > M->n || n + gap + q->n > sizeof now) return false;
+				const uint8_t *here = M->b + (at - M->base);
+				if (q->was && memcmp(here, q->was, q->known)) return false;
+				memcpy(was + n, here - gap, gap + q->n); memcpy(now + n, here - gap, gap); n += gap;
+				memcpy(now + n, q->now, q->n);
+				for (int x = 0; x < q->fixes; x++) {                 // calls to other functions: take over where the game's own calls go
+					uint32_t call = g->at[q->site] + q->fix[x][1], in = at + q->fix[x][0];
+					if (call - M->base + 4 > M->n) return false;
+					uint32_t h = rd(M->b + (call - M->base));
+					if ((h & 0xF800F800) != 0xF800F000) return false;
+					int32_t d = (int32_t)((h & 0x7FF) << 21) >> 9 | (h >> 16 & 0x7FF) << 1;
+					d += (int32_t)(call - in);
+					if (d < -0x400000 || d > 0x3FFFFE) return false;
+					wr(now + n + q->fix[x][0], 0xF800F000 | ((uint32_t)d >> 12 & 0x7FF) | ((uint32_t)d >> 1 & 0x7FF) << 16);
+				}
+				n += q->n;
 			}
-			if (at & 2) { put(o, 0x10000000 | at, now[0] | now[1] << 8); k = 2; }
-			for (; k + 4 <= q->n; k += 4) put(o, at + k, rd(now + k));
-			if (k < q->n) put(o, 0x10000000 | (at + k), now[k] | now[k + 1] << 8);
+			if (n & 1 || from & 1) return false;
+			uint8_t both[2048];
+			memcpy(both, was, n); memcpy(both + n, now, n);
+			put(o, from); put(o, n / 2);
+			for (uint32_t k = 0; k < 2 * n; k += 4) put(o, rd(both + k));
+			count++;
 		}
-		put(o, 0xD2000000, 0);
+		if (o->n > WORDS) return false;
+		o->w[head] = count | (uint32_t)p->key << 16;
 		i = j;
 	}
-	return o->n < 400;
+	return o->n < WORDS;
 }
 
 static void inspect(const char *path)
 {
-	static const int MODULE[4] = { -1, 1, 2, 12 };
 	FILE *f = fopen(path, "rb");
 	if (!f) return;
 	uint8_t h[512];
@@ -187,22 +224,22 @@ static void inspect(const char *path)
 		snprintf(g->path, sizeof g->path, "%s", path);
 		memcpy(g->code, h + 12, 4);
 		g->crc = crc32(h, 512);
-		uint8_t *b[4]; uint32_t n[4] = { 0 }, base[4] = { 0 };
+		Part part[4]; memset(part, 0, sizeof part);
 		g->readable = true;
-		for (int i = 0; i < 4; i++) if (!(b[i] = module(f, h, MODULE[i], &n[i], &base[i]))) { g->readable = false; n[i] = 0; }
+		for (int i = 0; i < 4; i++) if (!(part[i].b = module(f, h, MODULE[i], &part[i].n, &part[i].base))) { g->readable = false; part[i].n = 0; }
 		for (int s = 0; s < HG_SITES; s++)
-			for (int i = 0; i < 4; i++) if (HG_SITE[s].module == MODULE[i] && b[i]) {
-				uint32_t at = find(b[i], n[i], &HG_SITE[s]);
-				if (at) g->at[s] = base[i] + at - 1;
+			for (int i = 0; i < 4; i++) if (HG_SITE[s].module == MODULE[i] && part[i].b) {
+				uint32_t at = find(part[i].b, part[i].n, &HG_SITE[s]);
+				if (at) g->at[s] = part[i].base + at - 1;
 			}
 		static Words w;
 		for (int m = 0; m < HG_MODS; m++) {
-			if (!(g->fits[m] = build(&w, &HG_MOD[m], g, b, n, base))) continue;
+			if (!(g->fits[m] = build(&w, &HG_MOD[m], g, part))) continue;
 			if (!(g->code_of[m] = malloc(w.n * 4))) { g->fits[m] = false; continue; }
 			memcpy(g->code_of[m], w.w, w.n * 4);
 			g->words[m] = w.n;
 		}
-		for (int i = 0; i < 4; i++) free(b[i]);
+		for (int i = 0; i < 4; i++) free(part[i].b);
 	}
 	fclose(f);
 }
@@ -322,18 +359,58 @@ static int copy_foreign(Buf *o, const Block *k, int *on)
 	return n;
 }
 
+// One code for everything: the table of the mods, their changes and the switcher (dsmenu). Returns bytes, 0 = no memory.
+static uint32_t menu(Buf *o, const HgGame *g, const bool *on)
+{
+	uint32_t start = o->n;
+	MenuTable h = { .magic = MENU_MAGIC };
+	for (int m = 0; m < HG_MODS; m++) h.count += g->fits[m];
+	uint32_t at = sizeof h + h.count * sizeof(MenuEntry);
+	if (!word(o, 0xC2000000) || !word(o, 0) || !add(o, &h, sizeof h)) return 0;
+	for (int m = 0; m < HG_MODS; m++) if (g->fits[m]) {
+		MenuEntry e = { .want = on[m], .kept = on[m], .now = on[m], .group = HG_MOD[m].group, .combo = HG_MOD[m].combo, .at = at };
+		if (e.group) {                                       // the button belongs to the one that is ticked
+			int to = -1, of = 0;
+			for (int k = 0; k < HG_MODS; k++) if (HG_MOD[k].group == e.group) {
+				if (HG_MOD[k].combo) { of = HG_MOD[k].combo; if (to < 0) to = k; }
+				if (on[k] && g->fits[k]) to = k;
+			}
+			e.combo = to == m ? of : 0;
+		}
+		snprintf(e.name, sizeof e.name, "%s", HG_MOD[m].name);
+		if (!add(o, &e, sizeof e)) return 0;
+		at += g->words[m] * 4 + 4;
+	}
+	for (int m = 0; m < HG_MODS; m++) if (g->fits[m]) {
+		if (!add(o, g->code_of[m], g->words[m] * 4) || !word(o, ~0u)) return 0;
+	}
+	uint32_t table = start + 8, prog = o->n - table;
+	if (!add(o, MENU7, sizeof MENU7) || ((o->n - start) & 7 && !word(o, 0))) return 0;
+	wr(o->b + table + prog + MENU7_DISTANCE, prog);
+	wr(o->b + table, 0xEA000000 | (prog - 8) / 4);               // a jump over the table
+	wr(o->b + start + 4, o->n - table);
+	return o->n - start;
+}
+uint32_t hg_size(const HgGame *g)
+{
+	Buf b = { 0 };
+	bool on[HG_MODS] = { false };
+	uint32_t n = menu(&b, g, on);
+	free(b.b);
+	return n;
+}
+
 static bool our_folder(Buf *o, const HgGame *g, const bool *on)
 {
-	int n = 0;
-	for (int m = 0; m < HG_MODS; m++) n += g->fits[m];
-	if (!word(o, 0x10000000 | n) || !text(o, FOLDER, "Choose these in the app Moonfix")) return false;
-	for (int m = 0; m < HG_MODS; m++) {
-		if (!g->fits[m]) continue;
-		uint32_t start = o->n;
-		if (!word(o, 0) || !text(o, HG_MOD[m].name, HG_MOD[m].help) || !word(o, g->words[m])) return false;
-		for (int i = 0; i < g->words[m]; i++) if (!word(o, g->code_of[m][i])) return false;
-		wr(o->b + start, ((o->n - start) / 4 - 1) | (on[m] ? 0x01000000 : 0));
-	}
+	if (!word(o, 0x10000001) || !text(o, FOLDER, "Made by the app Moonfix")) return false;
+	uint32_t start = o->n;
+	if (!word(o, 0) || !text(o, "Mod menu", "Leave this on. Choose the mods in Moonfix, or while you play: hold L and R, then press a button.")) return false;
+	uint32_t size = o->n;
+	if (!word(o, 0)) return false;
+	uint32_t n = menu(o, g, on);
+	if (!n) return false;
+	wr(o->b + size, n / 4);
+	wr(o->b + start, ((o->n - start) / 4 - 1) | 0x01000000);
 	return true;
 }
 
@@ -440,11 +517,9 @@ static HgResult save_in(const char *dir, const bool on[HG_MODS])
 			((Entry *)e)->ours = true;
 			others = copy_foreign(&rest, &k, NULL);
 		}
-		int mine = 0;
-		for (int m = 0; m < HG_MODS; m++) mine += G->fits[m];
 		static const uint8_t zero[32];
 		bool ok = others >= 0 && text(&nb[g], old ? (const char *)old : "Pokemon HeartGold", NULL)
-		       && word(&nb[g], (old ? rd(k.list - 36) & 0xF0000000 : 0xF0000000) | (others + mine + 1))
+		       && word(&nb[g], (old ? rd(k.list - 36) & 0xF0000000 : 0xF0000000) | (others + 2))
 		       && add(&nb[g], old ? k.list - 32 : zero, 32)
 		       && our_folder(&nb[g], G, on) && (!rest.n || add(&nb[g], rest.b, rest.n));
 		free(rest.b); free(old);

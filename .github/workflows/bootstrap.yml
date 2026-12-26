@@ -1,0 +1,39 @@
+name: build-bootstrap
+# nds-bootstrap (GPL-3.0, https://github.com/DS-Homebrew/nds-bootstrap) with a "Mods" page in its in-game menu
+on:
+  push:
+    branches: [moonfix]
+    paths: ['dsmenu/bootstrap/**', '.github/workflows/bootstrap.yml']
+permissions:
+  contents: write
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:20241104
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build it unchanged, then with the page
+        shell: bash
+        run: |
+          set -o pipefail
+          command -v gcc || (apt-get update; apt-get install -y gcc libc6-dev)
+          H=$PWD; mkdir -p /tmp/out
+          git clone -q --depth 1 -b v2.9.1 https://github.com/DS-Homebrew/nds-bootstrap /tmp/nb
+          test "$(git -C /tmp/nb rev-parse HEAD)" = 7f37c14e1dc96550c0ef68d45f365c92e3884a09
+          gcc /tmp/nb/lzss.c -o /usr/local/bin/lzss
+          cd /tmp/nb; git config --global --add safe.directory '*'
+          make -C retail nightly 2>&1 | tail -30 | tee /tmp/out/log.txt
+          cp retail/bin/nds-bootstrap-nightly.nds /tmp/out/plain.nds
+          git apply $H/dsmenu/bootstrap/mods-page.patch
+          make -C retail clean > /dev/null 2>&1 || true
+          make -C retail nightly 2>&1 | tail -30 | tee -a /tmp/out/log.txt
+          cp retail/bin/nds-bootstrap-nightly.nds /tmp/out/
+          cp $(find retail/cardenginei/arm9_igm -name '*.elf' -o -path '*arm9_igm*' -name '*.bin') /tmp/out/ || true
+          ls -l /tmp/out | tee -a /tmp/out/log.txt
+      - name: Keep the build on its own branch
+        if: always()
+        shell: bash
+        run: |
+          cd /tmp/out && git init -q && git checkout -q -b moonfix-bootstrap && git add -A -f
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Build of $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" moonfix-bootstrap

@@ -23,20 +23,23 @@ def read(p):
 P = X + 'usrcheat.dat'; orig = db(games); open(P, 'wb').write(orig)
 tool = lambda *m: subprocess.check_output([TOOL, C, *m]).decode().splitlines()[-1]
 twl = lambda r: subprocess.check_output(['setarch', '-R', TWL, P, C + '/roms/%s.nds' % r, '/tmp/x.bin']).decode().splitlines()
+def on():                              # the mods that are ticked in the code TWiLight Menu++ hands over
+    b = open('/tmp/x.bin', 'rb').read(); i = b.index(b'KvCMods1') - 4; assert b[i - 8:i - 4] == b'\0\0\0\xC2'
+    return [b[i + 20 + 32 * k:i + 44 + 32 * k].split(b'\0')[0].decode() for k in range(b[i + 12]) if b[i + 44 + 32 * k]]
 assert tool('shiny', 'money') == 'foreign on 2, save 0'
 one = open(P, 'rb').read(); now = read(P)
 assert all(now[c, k].startswith(b) and not now[c, k][len(b):].strip(b'\0') for c, k, b in games if (c, k) != us) and len(now) == 302
-l = twl('us'); assert l[0] == '> KvC Moonfix' and [x for x in l if '[x]' in x] == ['  [x] Always shiny', '  [x] Money always full', '[x] Own one', '  [x] B'] and l[-1] == '[ ] Last', l
-assert [x for x in twl('de') if '[x]' in x] == ['  [x] Always shiny', '  [x] Money always full']
+l = twl('us'); assert l[0] == '> KvC Moonfix' and [x for x in l if '[x]' in x] == ['  [x] Mod menu', '[x] Own one', '  [x] B'] and on() == ['Always shiny', 'Money always full'] and l[-1] == '[ ] Last', l
+assert [x for x in twl('de') if '[x]' in x] == ['  [x] Mod menu'] and on() == ['Always shiny', 'Money always full']
 assert open(X + 'usrcheat_before_moonfix.dat', 'rb').read() == orig
 assert tool('shiny', 'money') == 'foreign on 2, save 0' and len(open(P, 'rb').read()) == len(one)      # does not grow
-assert tool() == 'foreign on 2, save 0' and sum('[x]' in x for x in twl('us')) == 2 and open(X + 'usrcheat_before_moonfix.dat', 'rb').read() == orig
+assert tool() == 'foreign on 2, save 0' and sum('[x]' in x for x in twl('us')) == 3 and on() == [] and open(X + 'usrcheat_before_moonfix.dat', 'rb').read() == orig
 # icons on the HOME Menu: their own file is filled as well, or alone if there is no TWiLight Menu++
 F = C + '/_nds/ntr-forwarder/'; os.makedirs(F); open(F + 'sdcard.nds', 'w').write('x'); open(P, 'wb').write(orig)
 tool('shiny'); assert not os.path.exists(F + 'usrcheat.dat') and sum('[x]' in x for x in twl('us')) == 3
 open(F + 'usrcheat.dat', 'wb').write(db(games[:20])); assert tool('shiny', 'quick') == 'foreign on 2, save 0'
 own = lambda: subprocess.check_output(['setarch', '-R', TWL, F + 'usrcheat.dat', C + '/roms/us.nds', '/tmp/x.bin']).decode().splitlines()
-assert [x for x in own() if '[x]' in x] == ['  [x] Always shiny', '  [x] Fast level-ups'] and sum('[x]' in x for x in twl('us')) == 4 and len(read(F + 'usrcheat.dat')) == 22
+assert [x for x in own() if '[x]' in x] == ['  [x] Mod menu'] and on() == ['Always shiny', 'Fast level-ups'] and sum('[x]' in x for x in twl('us')) == 3 and len(read(F + 'usrcheat.dat')) == 22
 os.remove(F + 'usrcheat.dat'); os.rename(C + '/_nds/TWiLightMenu', C + '/away'); assert tool('money') == 'foreign on 0, save 0' and sum('[x]' in x for x in own()) == 1 and not os.path.exists(C + '/_nds/TWiLightMenu')
 shutil.rmtree(F); assert tool('money').endswith('save 1'); os.rename(C + '/away', C + '/_nds/TWiLightMenu')
 for bad in (orig[:300], b'garbage' * 99, orig[:0x108] + struct.pack('<I', 9) + orig[0x10C:]):            # damaged: left alone

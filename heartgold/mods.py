@@ -85,7 +85,11 @@ def pattern(m, sec, p, n):
 
 MODS = []; GROUPS = []
 def group(t): GROUPS.append((len(MODS), t))
-def mod(id, name, help, *parts, on=0): MODS.append((id, name, help, [q for p in parts for q in (p if isinstance(p, list) else [p])], on))
+# key: the button that switches it in the game, held together with L and R (the numbers of dsmenu/menu7.h).
+# late: changes that belong together; switched during a battle, they wait for the next one.
+KEYS = ['', 'right', 'left', 'up', 'down', 'A', 'B', 'X', 'Y']
+def mod(id, name, help, *parts, on=0, key='', late=0):
+    MODS.append((id, name, help, [q for p in parts for q in (p if isinstance(p, list) else [p])], on, KEYS.index(key) | late << 7))
 
 b12, b2, b1 = OV[12], OV[2], OV[1]
 rt, pd, wk, dc, pk, bg = (MAIN[x] for x in ('render_text', 'player_data', 'unk_0205C268', 'unk_0206979C', 'pokemon_full', 'bag_full'))
@@ -121,10 +125,10 @@ group('Pokemon and catching')
 s2, at2, z2 = b2.func('ov02_02247910'); s3, at3, _ = b2.func('ov02_02247A18')
 jump = lambda: '.org 0; ldr r3, [sp]; ldr r3, [r3]; b .-%d' % (at3 + 4 - at2)
 mod('shiny', 'Always shiny', 'Every wild Pokemon you meet is shiny, legendary ones too, and stays shiny when caught.',
-    site(b2, 'ov02_02247A18', 'push {r3, r4, r5, r6, r7, lr}; sub sp, #0x20; str r0, [sp, #0xc]', jump()), on=1)
+    site(b2, 'ov02_02247A18', 'push {r3, r4, r5, r6, r7, lr}; sub sp, #0x20; str r0, [sp, #0xc]', jump()), on=1, key='left')
 mod('ivs', 'Perfect IVs', 'New wild and gift Pokemon have the best values (31) in everything.',
     [before(pk, 'CreateBoxMon', 'mov r1, #0x1f; str r0, [sp, #8]', 'mov r0, #0; mvn r0, r0', n) for n in (0, 1)])
-mod('catch', '100% catch rate', 'Every ball catches.', site(b12, 'ov12_02247228', 'cmp r1, #0xff; bcc .+6; mov r5, #4', 'cmp r1, #0xff; nop; mov r5, #4'))
+mod('catch', '100% catch rate', 'Every ball catches.', site(b12, 'ov12_02247228', 'cmp r1, #0xff; bcc .+6; mov r5, #4', 'cmp r1, #0xff; nop; mov r5, #4'), key='right')
 mod('hatch', 'Eggs hatch at once', 'Eggs in your party hatch after a few steps.',
     site(dc, 'sub_0206CD1C', 'add r1, r4, #1; cmp r1, r0; bne .+?', 'add r1, r4, #1; cmp r1, r0; nop'),
     site(dc, 'sub_0206CD1C', 'cmp r0, r6; bcc .+8; sub r0, r0, r6', 'mov r0, #0'), on=1)
@@ -134,18 +138,18 @@ mod('crit', 'Always critical hits', 'Your attacks always hit critically, those o
     site(b12, 'ov12_02257C5C', 'cmp r1, #0; bne .+?', 'lsr r1, r7, #1; bcs .+?'), on=1)
 mod('onehit', 'One-hit knockout', 'Your attacks do 256 times the damage.',
     site(b12, 'ov12_0223DE4C', 'str r0, [r4, r1]; mov r0, #0; ldr r2, [r4, r1]; mvn r0, r0; mul r0, r2; str r0, [r4, r1]',
-         'ldr r2, [r4, #0x64]; lsr r2, r2, #1; bcs .+4; lsl r0, r0, #8; neg r0, r0; str r0, [r4, r1]'))
+         'ldr r2, [r4, #0x64]; lsr r2, r2, #1; bcs .+4; lsl r0, r0, #8; neg r0, r0; str r0, [r4, r1]'), key='A')
 mod('hp', 'Your HP never drops', 'In battle, your Pokemon take no damage.',
     site(b12, 'ov12_0223E160', 'add r7, r2, #0; add r5, r4, r0; mov r0, #0xc0; mul r7, r0', 'add r5, r4, r0; mov r7, #0xc0; mul r7, r2; ldr r6, [r5, r7]'),
     site(b12, 'ov12_0223E160', 'ldr r6, [r5, r7]; ldr r3, [r4, r0]; add r1, r3, r6; cmp r1, #0; bgt .+10; neg r1, r6; sub r0, #0x14; str r1, [r4, r0]; b .+6; sub r0, #0x14; str r3, [r4, r0]',
-         'ldr r3, [r4, r0]; lsr r1, r2, #1; bcs .+8; asr r1, r3, #31; bic r3, r1; str r3, [r4, r0]; add r1, r3, r6; bgt .+4; neg r3, r6; sub r0, #0x14; str r3, [r4, r0]'))
+         'ldr r3, [r4, r0]; lsr r1, r2, #1; bcs .+8; asr r1, r3, #31; bic r3, r1; str r3, [r4, r0]; add r1, r3, r6; bgt .+4; neg r3, r6; sub r0, #0x14; str r3, [r4, r0]'), key='B', late=1)
 mod('pp', 'PP never drop', 'Moves can be used without end. Your opponents\' too.', site(b12, 'ov12_0224B1FC', 'sub r0, r0, r4; b .+4; mov r0, #0', 'nop; nop; nop'))
 def exp(a, b):
     find = 'add r1, r5, #0; add r1, #0x%x; str r0, [r1]; add r0, r5, #0; add r0, #0x%x; ldr r0, [r0]; cmp r0, #0; bne .+?'
     new = 'add r0, #1; mov r1, #%d; lsl r1, r1, #%d; mul r0, r1; add r1, r5, #0; add r1, #0x%%x; str r0, [r1]; b .+?' % (a, b)
     return [site(b12, 'ov12_0223E6A0', find % (x, x), new % x, nth=n) for x, n in ((0x9c, 0), (0xa0, 0), (0x9c, 1))]
 for n, a, b in ((3, 3, 0), (10, 10, 0), (100, 100, 0), (1000, 125, 3)):
-    mod('exp%d' % n, 'EXP x%d' % n, 'Battles give %d times the experience.' % n + (' The number in the message can be cut off.' if n > 99 else ''), exp(a, b))
+    mod('exp%d' % n, 'EXP x%d' % n, 'Battles give %d times the experience.' % n + (' The number in the message can be cut off.' if n > 99 else ''), exp(a, b), key='X' if n == 100 else '')
 
 group('Money and items')
 g, sadr = pd.func('PlayerProfile_GetMoney')[1], pd.func('PlayerProfile_SetMoney')[1]
@@ -154,7 +158,7 @@ _sec, _a, _z = pd.func('PlayerProfile_GetMoney'); pd.sym['money'] = {'st_value':
 mod('money', 'Money always full', 'Kept at 999,999. Stays in your save.',
     site(pd, 'money', 'ldr r0, [r0, #0x14]; bx lr; ldr r2, [pc, #0xc]; cmp r1, r2', 'ldr r1, [pc, #0x10]; str r1, [r0, #0x14]; add r0, r1, #0; bx lr'), on=1)
 mod('items', 'Items never run out', 'Balls, TMs, Rare Candies and all others stay in the bag. Switch it off when a story character should take an item from you.',
-    site(bg, 'Bag_TakeItem', 'ldrh r1, [r0, #2]; sub r1, r1, r5; strh r1, [r0, #2]', 'ldrh r1, [r0, #2]; nop; strh r1, [r0, #2]'))
+    site(bg, 'Bag_TakeItem', 'ldrh r1, [r0, #2]; sub r1, r1, r5; strh r1, [r0, #2]', 'ldrh r1, [r0, #2]; nop; strh r1, [r0, #2]'), key='Y')
 
 group('World and comfort')
 def quick():
@@ -265,20 +269,30 @@ level:  push {lr}
     two = d.index(asm('mov r0, #2; str r0, [sp, #0xd0]; mov r0, #0x50'), at, at + size) - at      # room for +100 and more in the table of values
     parts.append((s, o + two, d[at + two:at + two + 2], asm('mov r0, #3'), 0))
     return parts
-mod('quick', 'Fast level-ups', 'All levels at once, with one animation. Then you choose for each new move: learn it or not. No more questions after "no".', quick(), on=1)
+mod('nowild', 'No wild Pokemon', 'Grass, caves and water are empty: walk without a single battle. Trainers, fishing, headbutting trees and Pokemon you can see stay.',
+    site(b2, 'ov02_02246C8C', 'cmp r0, #3; bhi .+?', 'cmp r0, #3; nop'), key='up')
+mod('quick', 'Fast level-ups', 'All levels at once, with one animation. Then you choose for each new move: learn it or not. No more questions after "no".', quick(), on=1, late=1)
 hold = lambda m, f: site(m, f, 'ldr r1, [r0, #0x48]', 'ldr r1, [r0, #0x44]')
 mod('skip', 'Hold A to skip texts', 'Texts and level-up windows run through while you hold A. Let go to read or to choose.',
     hold(rt, 'sub_02002220'), hold(b12, 'ov12_0223E2F0'),
     site(b12, [f for f in b12.sym if b12.func(f) and b12.func(f)[1] <= 0x02245F4A - 0x022378C0 < b12.func(f)[1] + b12.func(f)[2]][0], 'ldr r1, [r0, #0x48]', 'ldr r1, [r0, #0x44]'), on=1)
-mod('walls', 'Walk through walls', 'While you hold R. Do not save inside a wall.', site(wk, 'sub_0205DA34', 'add r0, r4, #0; pop {r3, r4, r5, r6, r7, pc}', 'mov r0, #0; pop {r3, r4, r5, r6, r7, pc}', key=0xFEFF))
+mod('walls', 'Walk through walls', 'While you hold R. Do not save inside a wall.', site(wk, 'sub_0205DA34', 'add r0, r4, #0; pop {r3, r4, r5, r6, r7, pc}', 'mov r0, #0; pop {r3, r4, r5, r6, r7, pc}', key=0x100), key='down')
 
 NOTES = [
     ('view3d', 'view3dplus', 1, 'Both set the camera: only one can work.'),
+    ('nowild', 'shiny', 0, 'Without wild Pokemon there is nothing shiny to meet: switch one of them off while you play.'),
     ('shiny', 'onehit', 0, 'One-hit knockout can finish a shiny before you catch it.'),
     ('catch', 'onehit', 0, 'One-hit knockout leaves nothing to catch: throw the ball first.'),
     ('crit', 'onehit', 0, 'Critical hits make no difference with one-hit knockouts.'),
 ] + [('exp%d' % a, 'exp%d' % b, 1, 'Both change the experience: only one can work.') for a, b in ((3, 10), (3, 100), (3, 1000), (10, 100), (10, 1000), (100, 1000))]
 ix = {m[0]: i for i, m in enumerate(MODS)}
+def team(id):                          # mods that exclude each other
+    t = {id}
+    for _ in MODS:
+        for a, b, h, _t in NOTES:
+            if h and {a, b} & t: t |= {a, b}
+    return 1 + min(ix[x] for x in t) if len(t) > 1 else 0
+for m in MODS: assert len(m[1]) < 24, m[1]
 span = lambda m: [(SITES[s][1], o, o + len(b)) for s, o, a, b, k, *_ in m[3]]
 for i, a in enumerate(MODS):           # nothing overlaps unless it is listed
     for b in MODS[i + 1:]:
@@ -288,7 +302,7 @@ for i, a in enumerate(MODS):           # nothing overlaps unless it is listed
 o = ['// Made by mods.py. Do not edit.', '#pragma once', '#include <stdint.h>',
      'typedef struct { int8_t module; uint8_t n; const uint8_t *is, *mask; } HgSite;              // module: -1 = main program, else overlay',
      'typedef struct { uint8_t site, n; int16_t at; uint16_t key; uint8_t known, fixes; const uint8_t *was, *now; const int16_t (*fix)[2]; } HgPart;   // known: length of was; fix: calls in now, and the calls in the game whose targets they take',
-     'typedef struct { const char *id, *name, *help; const HgPart *part; uint8_t parts, on; } HgMod;',
+     'typedef struct { const char *id, *name, *help; const HgPart *part; uint8_t parts, on, combo, group; } HgMod;   // combo: as in dsmenu/menu7.h; group: only one of these can be on',
      'typedef struct { uint8_t a, b, hard; const char *why; } HgClash;', 'typedef struct { uint8_t first; const char *name; } HgGroup;']
 hx = lambda b: ','.join('0x%02x' % x for x in b)
 q = lambda s: '"%s"' % s.replace('"', '\\"')
@@ -299,7 +313,7 @@ for i, m in enumerate(MODS):
     for j, p in enumerate(m[3]): o.append(('static const uint8_t hw%d_%d[] = {%s};\n' % (i, j, hx(p[2])) if p[2] else '') + 'static const uint8_t hn%d_%d[] = {%s};' % (i, j, hx(p[3])) + ('\nstatic const int16_t hf%d_%d[][2] = {%s};' % (i, j, ', '.join('{%d,%d}' % x for x in p[5])) if len(p) > 5 else ''))
     o.append('static const HgPart hp%d[] = { %s };' % (i, ', '.join('{ %d, %d, %d, 0x%X, %d, %d, %s, hn%d_%d, %s }' % (p[0], len(p[3]), p[1], p[4], len(p[2] or b''), len(p[5]) if len(p) > 5 else 0, 'hw%d_%d' % (i, j) if p[2] else '0', i, j, 'hf%d_%d' % (i, j) if len(p) > 5 else '0') for j, p in enumerate(m[3]))))
 o.append('#define HG_MODS %d\nstatic const HgMod HG_MOD[HG_MODS] = {' % len(MODS))
-o += ['\t{ %s, %s, %s, hp%d, %d, %d },' % (q(m[0]), q(m[1]), q(m[2]), i, len(m[3]), m[4]) for i, m in enumerate(MODS)]
+o += ['\t{ %s, %s, %s, hp%d, %d, %d, 0x%02X, %d },' % (q(m[0]), q(m[1]), q(m[2]), i, len(m[3]), m[4], m[5], team(m[0])) for i, m in enumerate(MODS)]
 o.append('};\n#define HG_CLASHES %d\nstatic const HgClash HG_CLASH[HG_CLASHES] = {' % len(NOTES))
 o += ['\t{ %d, %d, %d, %s },' % (ix[a], ix[b], h, q(t)) for a, b, h, t in NOTES]
 o.append('};\n#define HG_GROUPS %d\nstatic const HgGroup HG_GROUP[HG_GROUPS] = { %s };' % (len(GROUPS), ', '.join('{ %d, %s }' % (n, q(t)) for n, t in GROUPS)))

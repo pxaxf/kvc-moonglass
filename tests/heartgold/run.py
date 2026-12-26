@@ -22,12 +22,18 @@ class DS:
         for a in STUB: u.mem_write(a, b'\x70\x47')
         u.hook_add(UC_HOOK_CODE, s.hook)
         s.engine = open(ENG, 'rb').read(); s.data = cheats(*ids) if ids else b'\0\0\0\xCF'
+        u.mem_write(0x03800000, s.engine[:0x3E8 + 4]); u.mem_write(0x03800000 + s.cheat_at(), s.data + b'\0' * 16)
         s.key(keys); s.tick()
-    def key(s, k): s.u.mem_write(0x04000130, struct.pack('<H', k))
+    def key(s, k, xy=0x7F): s.u.mem_write(0x04000130, struct.pack('<H', k)); s.u.mem_write(0x04000136, struct.pack('<H', xy))
+    def press(s, *b, n=10):            # hold L, R and the button, let go
+        bit = dict(A=0, B=1, SELECT=2, START=3, right=4, left=5, up=6, down=7, R=8, L=9); k, xy = 0x3FF, 0x7F
+        for x in b: k, xy = (k, xy & ~{'X': 1, 'Y': 2}[x]) if x in 'XY' else (k & ~(1 << bit[x]), xy)
+        s.key(k, xy); [s.tick() for _ in range(n)]; s.key(0x3FF); s.tick()
+    def on(s):                         # what the table in the game's memory says
+        t = 0x03800000 + s.cheat_at() + 8; b = bytes(s.u.mem_read(t, 20 + 32 * 40)); assert b[4:12] == b'KvCMods1'
+        return [b[20 + 32 * i:44 + 32 * i].split(b'\0')[0].decode() for i in range(b[12]) if b[44 + 32 * i]]
     def tick(s):                       # one picture: nds-bootstrap runs the engine on the ARM7
-        u = s.u; u.mem_write(0x03800000, s.engine[:0x3E8 + 4])
-        n = struct.unpack('<I', s.engine[:4])[0]
-        u.mem_write(0x03800000 + s.cheat_at(), s.data + b'\0' * 16)
+        u = s.u
         u.reg_write(UC_ARM_REG_CPSR, 0x1F); u.reg_write(UC_ARM_REG_SP, 0x0380F000); u.reg_write(UC_ARM_REG_LR, END)
         u.emu_start(0x03800004, END, count=200000)
         assert u.reg_read(UC_ARM_REG_PC) == END
@@ -68,7 +74,7 @@ def check(what, got, want):
 def memory(battle, *m):
     d = DS(*m, battle=battle); d.tick(); return {k: bytes(d.u.mem_read(IMG[k][0], len(IMG[k][1]))) for k in ((-1, 12) if battle else (-1, 1, 2))}
 check('no cheats: memory unchanged', all(v == IMG[k][1] for b in (False, True) for k, v in memory(b).items()), True)
-MAINLY = ['ivs', 'hatch', 'money', 'items', 'skip', 'walls']; FIELD = ['view3d', 'shiny']; BATTLE = ['quick', 'catch', 'crit', 'onehit', 'hp', 'pp', 'exp100']
+MAINLY = ['ivs', 'hatch', 'money', 'items', 'skip', 'walls']; FIELD = ['view3d', 'shiny', 'nowild']; BATTLE = ['quick', 'catch', 'crit', 'onehit', 'hp', 'pp', 'exp100']
 al = MAINLY + FIELD + BATTLE
 check('all together: outside, only the mods for outside act', memory(False, *al) == memory(False, *MAINLY, *FIELD), True)
 check('all together: in battle, only the mods for battles act', memory(True, *al) == memory(True, *MAINLY, *BATTLE), True)
@@ -250,4 +256,43 @@ check('camera outside / in houses: away, down, wide, flat, near', (cam(0), cam(4
 check('  3D view', (cam(0, 'view3d'), cam(4, 'view3d')), ([398, 42.7, 13.4, 0, 150], [404, 43.9, 13.4, 0, 150]))
 check('  3D view, strong', (cam(0, 'view3dplus'), cam(4, 'view3dplus')), ([299, 39.7, 17.6, 0, 80], [303, 40.9, 17.6, 0, 80]))
 check('  special cameras untouched', all(cam(i) == cam(i, 'view3d') for i in (1, 3, 5, 8, 10, 11, 13)), True)
+
+# ---- switching while the game runs
+def field(d, step): d.w(W + 0x7E, step, '<H'); d.at('sub_0205C67C', lambda *a: walked.append(1)); walked = []; \
+    d.at('sub_02054918', lambda *a: 0); r = d.call('ov02_02246C8C', W); return r, len(walked)
+check('wild Pokemon: just after a battle, later', (field(DS(), 2), field(DS(), 9)[1]), ((0, 0), 1))
+check('  with mod', (field(DS('nowild'), 2), field(DS('nowild'), 9)), ((0, 0), (0, 0)))
+image = lambda d, *ms: all(bytes(d.u.mem_read(IMG[k][0], len(IMG[k][1]))) == IMG[k][1] for k in ms)
+d = DS('shiny'); d.press('L', 'R', 'up'); check('L+R+up: no wild Pokemon on', (d.on(), field(d, 9)), (['Always shiny', 'No wild Pokemon'], (0, 0)))
+d.press('L', 'R', 'up'); check('  again: off', (d.on(), field(d, 9)[1]), (['Always shiny'], 1))
+d.press('L', 'R', 'left'); check('  last one off: the game is as it was, to the byte', (d.on(), image(d, -1, 1, 2)), ([], True))
+d = DS('shiny'); n = d.on()
+for b in (['L', 'up'], ['R', 'up'], ['L', 'R'], ['L', 'R', 'up', 'A'], ['L', 'R', 'START', 'up'], ['L', 'R', 'START', 'SELECT']): d.press(*b)
+d.press('L', 'R', 'SELECT', n=6); d.press('L', 'R', 'START', 'SELECT', n=60); d.press('L', 'R', 'up', n=7)
+check('other buttons, too short, the reset: nothing', d.on(), n)
+NAMES = dict(up='No wild Pokemon', down='Walk through walls', left='Always shiny', right='100% catch rate', A='One-hit knockout', B='Your HP never drops', X='EXP x100', Y='Items never run out')
+for b, t in NAMES.items():
+    d = DS('ivs'); d.press('L', 'R', b, n=40); check('  L+R+' + b, sorted(d.on()), sorted(['Perfect IVs', t]))
+d = DS('exp10', 'view3d', 'money'); d.press('L', 'R', 'X'); a = d.on(); d.press('L', 'R', 'X'); check('X belongs to the EXP mod that is ticked', (a, d.on()), (['3D view', 'Money always full'], ['3D view', 'EXP x10', 'Money always full']))
+d.press('L', 'R', 'SELECT'); a = d.on(); b = image(d, -1, 1, 2); d.press('L', 'R', 'SELECT'); check('L+R+SELECT: all off, all back', (a, b, d.on()), ([], True, ['3D view', 'EXP x10', 'Money always full']))
+def pick(d, name, v):                  # as the page in the game's menu does it: one byte
+    t = 0x03800000 + d.cheat_at() + 8; b = bytes(d.u.mem_read(t, 20 + 32 * 40)); i = next(i for i in range(b[12]) if b[20 + 32 * i:].startswith(name.encode() + b'\0')); d.u.mem_write(t + 44 + 32 * i, bytes([v]))
+d = DS('none'); one = {}
+for i in range(20):
+    t = 0x03800000 + d.cheat_at() + 8; b = bytes(d.u.mem_read(t, 20 + 32 * 40)); nm = b[20 + 32 * i:44 + 32 * i].split(b'\0')[0].decode()
+    for bt in (False, True):
+        d = DS('none', battle=bt); ms = (-1, 12) if bt else (-1, 1, 2)
+        if nm in ('Fast level-ups', 'Your HP never drops') and bt: continue
+        pick(d, nm, 1); d.key(0x2FF); d.tick(); d.tick(); ch = not image(d, *ms); pick(d, nm, 0); [d.tick() for _ in range(3)]; one[nm] = one.get(nm, False) or ch; assert image(d, *ms), nm
+check('every mod on and off again: the game is as it was', (len(one), [k for k, v in one.items() if not v]), (20, ['Your HP never drops', 'Fast level-ups']))
+d = DS('none', battle=True); pick(d, 'Fast level-ups', 1); d.press('L', 'R', 'B'); a = image(d, -1, 12)
+save = bytes(d.u.mem_read(*[IMG[12][0], len(IMG[12][1])])); d.u.mem_write(*IMG[1]); d.u.mem_write(*IMG[2]); d.tick(); b = image(d, -1, 1, 2); d.u.mem_write(*IMG[12]); d.tick()
+check('level-ups and HP: not in the middle of a battle, but in the next', (a, b, image(d, 12)), (True, True, False))
+pick(d, 'Fast level-ups', 0); pick(d, 'Your HP never drops', 0); d.tick(); a = image(d, 12); d.u.mem_write(*IMG[1]); d.u.mem_write(*IMG[2]); [d.tick() for _ in range(3)]; b = image(d, -1, 1, 2); d.u.mem_write(*IMG[12]); d.tick()
+check('  the same for off', (a, b, image(d, -1, 12)), (False, True, True))
+d = DS('none'); d.key(0x3FF & ~0x340); snd = []
+for i in range(24): d.tick(); snd.append((d.r(0x040004D0, '<I'), 0x10000 - d.r(0x040004D8, '<H')))
+check('a tone that goes up, then silence', ([x for i, x in enumerate(snd) if not i or snd[i - 1] != x]), [(0, 0x10000), (0xE3400040, 2380), (0xE3400040, 1190), (0, 1190)])
+d = DS('none'); [d.w(0x04000400 + 16 * c, 0x80000000, '<I') for c in range(16)]; d.press('L', 'R', 'up'); check('  no free channel: the game keeps its sound', ([d.r(0x04000400 + 16 * c, '<I') for c in range(16)], d.on()), ([0x80000000] * 16, ['No wild Pokemon']))
+cnt = [0]; d = DS(*al); h = d.u.hook_add(UC_HOOK_CODE, lambda *a: cnt.__setitem__(0, cnt[0] + 1)); d.tick(); d.u.hook_del(h); check('time the ARM7 needs per picture: less than 3%', cnt[0] < 560190 * .03 / 4, True); print('     %d instructions' % cnt[0])
 print(ok, 'checks passed')

@@ -1,0 +1,191 @@
+diff --git a/retail/cardenginei/arm9_igm/source/inGameMenu.c b/retail/cardenginei/arm9_igm/source/inGameMenu.c
+index 9645d05..4cb7f78 100644
+--- a/retail/cardenginei/arm9_igm/source/inGameMenu.c
++++ b/retail/cardenginei/arm9_igm/source/inGameMenu.c
+@@ -386,11 +386,144 @@ static void drawCursor(u8 line) {
+ 	BG_MAP_RAM_SUB(15)[line * 0x20 + pos] = igmText.rtl ? '<' : '>';
+ }
+ 
++#ifndef B4DS
++// KvC Moonfix: switches the mods of its "mod menu" cheat code. The table lies in the cheat list, in memory that only the
++// ARM7 can reach; its format is in dsmenu/menu7.h of github.com/pxaxf/kvc-moonglass (branch moonfix).
++#define MOD_MAX 40
++#define MOD_LINES 18
++typedef struct { char name[24]; u8 want, kept, group, combo, now, fade; u16 at; } ModEntry;
++static ModEntry mods[MOD_MAX];
++
++static void modsCommand(u32 command) {
++	sharedAddr[4] = command;
++	while (sharedAddr[4] == command) {
++		while (REG_VCOUNT != 191) mySwiDelay(100);
++		while (REG_VCOUNT == 191) mySwiDelay(100);
++	}
++}
++
++static void modsSwitch(u8 *buffer, u32 entries, int i, u8 want) {
++	const u32 offset = 24; // want
++	buffer[offset] = want;
++	sharedAddr[0] = (vu32)buffer;
++	sharedAddr[1] = entries + i * sizeof(ModEntry);
++	sharedAddr[2] = offset;
++	modsCommand(0x574D4152); // RAMW
++	mods[i].want = want;
++}
++
++static void modsMenu(void) {
++	static const u32 lists[2] = {CHEAT_ENGINE_LOCATION + 0x3E8, CHEAT_ENGINE_LOCATION_ALT + 0x3E8};
++	static const char keys[9][8] = {"", "Right", "Left", "Up", "Down", "A", "B", "X", "Y"};
++
++	clearScreen(false);
++	(*changeMpu)();
++
++	u8 *buffer = ((u8*)sharedAddr) - 0x74C; // the same place as in the RAM viewer
++	tonccpy(arm7RamBak, buffer, 0xC0);
++
++	u32 entries = 0;
++	int count = 0;
++	for (int i = 0; i < 2 && !entries; i++) {
++		sharedAddr[0] = (vu32)buffer;
++		sharedAddr[1] = lists[i];
++		modsCommand(0x524D4152); // RAMR
++		const u32 *w = (u32*)buffer;
++		if (w[0] == 0xC2000000 && w[3] == 0x4D43764B && w[4] == 0x3173646F) { // "KvCMods1"
++			entries = lists[i] + 8 + 20;
++			count = buffer[8 + 12];
++			if (count > MOD_MAX) count = MOD_MAX;
++		}
++	}
++	for (int i = 0; i < count; i += 0xC0 / sizeof(ModEntry)) {
++		sharedAddr[0] = (vu32)buffer;
++		sharedAddr[1] = entries + i * sizeof(ModEntry);
++		modsCommand(0x524D4152); // RAMR
++		for (int j = i; j < count && j < i + (int)(0xC0 / sizeof(ModEntry)); j++) {
++			tonccpy(&mods[j], buffer + (j - i) * sizeof(ModEntry), sizeof(ModEntry));
++			mods[j].name[23] = 0;
++		}
++	}
++
++	int cursor = 0, top = 0;
++	while (1) {
++		clearScreen(false);
++		printCenter(15, 0, (const unsigned char*)"Mods", FONT_LIGHT_BLUE, false);
++		if (count) {
++			if (cursor < top) top = cursor;
++			if (cursor >= top + MOD_LINES) top = cursor - MOD_LINES + 1;
++			for (int i = top; i < count && i < top + MOD_LINES; i++) {
++				print(2, 2 + i - top, (const unsigned char*)mods[i].name, mods[i].want ? FONT_WHITE : FONT_LIGHT_GRAY, false);
++				printRight(0x1F, 2 + i - top, (const unsigned char*)(mods[i].want ? "on" : "off"), mods[i].want ? FONT_LIME : FONT_LIGHT_GRAY, false);
++			}
++			if (top) printChar(1, 1, '^', FONT_LIGHT_BLUE, false);
++			if (top + MOD_LINES < count) printChar(1, 2 + MOD_LINES, 'v', FONT_LIGHT_BLUE, false);
++			printChar(0, 2 + cursor - top, '>', FONT_WHITE, false);
++			const u8 key = mods[cursor].combo & 0x7F;
++			if (mods[cursor].combo & 0x80) {
++				print(1, 21, (const unsigned char*)"Works from the next battle on", FONT_LIGHT_BLUE, false);
++			}
++			if (key && key < 9) {
++				print(1, 22, (const unsigned char*)"In the game: L+R+", FONT_LIGHT_GRAY, false);
++				print(18, 22, (const unsigned char*)keys[key], FONT_LIGHT_GRAY, false);
++			}
++			print(1, 23, (const unsigned char*)"A: on/off  Y: all off  B: back", FONT_LIGHT_GRAY, false);
++		} else {
++			print(1, 3, (const unsigned char*)"No mods from KvC Moonfix here.", FONT_WHITE, false);
++			print(1, 5, (const unsigned char*)"Choose them in Moonfix and", FONT_LIGHT_GRAY, false);
++			print(1, 6, (const unsigned char*)"leave cheats switched on.", FONT_LIGHT_GRAY, false);
++			print(1, 23, (const unsigned char*)"B: back", FONT_LIGHT_GRAY, false);
++		}
++
++		waitKeys(KEY_UP | KEY_DOWN | KEY_A | KEY_Y | KEY_B);
++		const u32 pressed = KEYS;
++		if (pressed & KEY_B) {
++			break;
++		} else if (!count) {
++			continue;
++		} else if (pressed & KEY_UP) {
++			cursor = cursor ? cursor - 1 : count - 1;
++		} else if (pressed & KEY_DOWN) {
++			cursor = cursor < count - 1 ? cursor + 1 : 0;
++		} else if (pressed & KEY_A) {
++			modsSwitch(buffer, entries, cursor, !mods[cursor].want);
++			if (mods[cursor].want && mods[cursor].group) { // only one of these can be on
++				for (int i = 0; i < count; i++) {
++					if (i != cursor && mods[i].group == mods[cursor].group && mods[i].want) modsSwitch(buffer, entries, i, 0);
++				}
++			}
++			while (KEYS & KEY_A) { // no repeat
++				while (REG_VCOUNT != 191) mySwiDelay(100);
++				while (REG_VCOUNT == 191) mySwiDelay(100);
++			}
++		} else if (pressed & KEY_Y) {
++			for (int i = 0; i < count; i++) {
++				if (mods[i].want) modsSwitch(buffer, entries, i, 0);
++			}
++		}
++	}
++	while (KEYS & KEY_B) { // or it closes the main menu too
++		while (REG_VCOUNT != 191) mySwiDelay(100);
++		while (REG_VCOUNT == 191) mySwiDelay(100);
++	}
++
++	tonccpy(buffer, arm7RamBak, 0xC0);
++	(*revertMpu)();
++}
++#endif
++
+ static void drawMainMenu(MenuItem *menuItems, int menuItemCount) {
+ 	clearScreen(false);
+ 
+ 	// Print labels
+ 	for(int i = 0; i < menuItemCount; i++) {
++		if(menuItems[i] == MENU_MODS) {
++			if(igmText.rtl)
++				printRight(0x1D, i, (const unsigned char*)"Mods...", FONT_LIME, false);
++			else
++				print(2, i, (const unsigned char*)"Mods...", FONT_LIME, false);
++			continue;
++		}
+ 		if(igmText.rtl)
+ 			printRight(0x1D, i, igmText.menu[menuItems[i]], FONT_WHITE, false);
+ 		else
+@@ -813,10 +946,14 @@ u32 inGameMenu(s32 *mainScreen, u32 consoleModel, s32 *exceptionRegisters) {
+ 	// Let ARM7 know the menu loaded
+ 	sharedAddr[5] = 0x59444552; // 'REDY'
+ 
+-	MenuItem menuItems[8];
++	MenuItem menuItems[9];
+ 	int menuItemCount = 0;
+ 	if(!exception)
+ 		menuItems[menuItemCount++] = MENU_EXIT;
++	#ifndef B4DS
++	if(!exception)
++		menuItems[menuItemCount++] = MENU_MODS;
++	#endif
+ 	menuItems[menuItemCount++] = MENU_RESET;
+ 	menuItems[menuItemCount++] = MENU_SCREENSHOT;
+ 	if(igmText.manualMaxLine > 0 && !exception)
+@@ -878,6 +1015,11 @@ u32 inGameMenu(s32 *mainScreen, u32 consoleModel, s32 *exceptionRegisters) {
+ 					sharedAddr[4] = 0x54495845; // EXIT
+ 					while (sharedAddr[4] != 0) swiDelay(100);
+ 					break;
++				#ifndef B4DS
++				case MENU_MODS:
++					modsMenu();
++					break;
++				#endif
+ 				case MENU_RESET:
+ 					extern bool exceptionPrinted;
+ 					exceptionPrinted = false;
+diff --git a/retail/cardenginei/arm9_igm/source/inGameMenu.h b/retail/cardenginei/arm9_igm/source/inGameMenu.h
+index 30b8cb9..d149320 100644
+--- a/retail/cardenginei/arm9_igm/source/inGameMenu.h
++++ b/retail/cardenginei/arm9_igm/source/inGameMenu.h
+@@ -11,7 +11,8 @@ typedef enum {
+ 	MENU_RAM_DUMP = 4,
+ 	MENU_OPTIONS = 5,
+ 	MENU_RAM_VIEWER = 6,
+-	MENU_QUIT = 7
++	MENU_QUIT = 7,
++	MENU_MODS = 8	// not in igmText
+ } MenuItem;
+ 
+ typedef enum {

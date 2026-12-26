@@ -12,7 +12,7 @@ typedef struct {
 	uint32_t at[HG_SITES];            // where each pattern lies in the DS's memory, 0 = not there
 	bool     fits[HG_MODS];
 	bool     readable;                // the game's code could be unpacked
-	uint32_t *code_of[HG_MODS];       // Action Replay words
+	uint32_t *code_of[HG_MODS];       // the changes, as the switcher in the game reads them
 	int      words[HG_MODS];
 } HgGame;
 extern HgGame hg_game[HG_GAMES];
@@ -21,6 +21,7 @@ extern int    hg_games;
 bool hg_menu_there(void);                                       // TWiLight Menu++ on the card
 bool hg_icons_there(void);                                      // what icons on the HOME Menu need (nds-bootstrap forwarder pack)
 int  hg_find(void (*step)(void));                               // searches the card, returns the number of games
+uint32_t hg_size(const HgGame *g);                              // bytes of the code with all mods
 bool hg_fits(int mod);                                          // in every game found
 int  hg_foreign(void);                                          // other cheats that are switched on for these games
 
