@@ -50,7 +50,7 @@ typedef struct { Tile tile[UI_TILES]; int sel, tab, page, pages; const char *mes
 typedef struct { const char *name, *info, *message; bool moving, playing; double pos, len; } PlayerView;
 typedef enum { GB_NONE, GB_BACK, GB_PREV, GB_NEXT, GB_PLAY, GB_BAR, GB_SEND, GB_TAB0 = 16, GB_TILE0 = 32 } GalleryButton;
 
-typedef struct { const char *name, *url, *status; double part; } SendView;   // part: 0 .. 1, below 0 = no bar
+typedef struct { const char *name, *status; bool ready; double part; } SendView;   // part: 0 .. 1, below 0 = no bar
 
 void ui_draw_send(Surface s, const SendView *v);
 bool ui_draw_qr(Surface s, const char *text);

@@ -169,6 +169,7 @@ AccessControlInfo:
    - pm:app
    - ptm:sysm
    - soc:U
+   - ssl:C
    - ptm:u
 
 

@@ -429,23 +429,23 @@ void ui_draw_send(Surface s, const SendView *v)
 	title(s, "Send to phone", "B  Back");
 	PANE(((Rect){ 10, 30, 300, 88 }));
 	text_cut(s, &font_mid, 20, 33, 280, v->name, C_TEXT);
-	if (!*v->url) {
+	if (!v->ready) {
 		text(s, &font_small, 20, 57, "The 3DS sends files over Wi-Fi. Set it up in the", C_TEXT);
 		text(s, &font_small, 20, 75, "System Settings, under Internet Settings.", C_TEXT);
 		text(s, &font_small, 20, 93, "Your phone's hotspot (2.4 GHz) works, too.", C_TEXT);
 	} else {
-	text(s, &font_small, 20, 57, "1.  Phone and 3DS must use the same Wi-Fi", C_TEXT);
-	text(s, &font_small, 20, 75, "2.  Scan the code above with the phone's camera", C_TEXT);
+	text(s, &font_small, 20, 57, "1.  Phones must be in the same Wi-Fi as the 3DS", C_TEXT);
+	text(s, &font_small, 20, 75, "2.  Scan the code above with the camera", C_TEXT);
 	text(s, &font_small, 20, 93, "3.  Tap Save on the phone", C_TEXT);
 	}
-	centred(s, &font_small, (Rect){ 0, 122, 320, 18 }, v->url, C_DIM);
+	centred(s, &font_small, (Rect){ 0, 122, 320, 18 }, v->ready ? "Private: only who scans the code can open the file" : "", C_DIM);
 	PANE(((Rect){ 10, 146, 300, 60 }));
 	if (v->part >= 0) {
 		fill(s, 22, 158, 276, 8, RGB(150, 182, 210));
 		fill(s, 22, 158, (int)(276 * (v->part > 1 ? 1 : v->part)), 8, C_DEEP);
 	}
 	centred(s, &font_mid, (Rect){ 10, v->part >= 0 ? 174 : 164, 300, 24 }, v->status, C_TEXT);
-	text(s, &font_small, 14, 219, *v->url ? "Keep this screen open while it is sending" : "", C_TEXT);
+	text(s, &font_small, 14, 219, v->ready ? "Keep this open. Going back ends the link." : "", C_TEXT);
 }
 
 bool ui_draw_qr(Surface s, const char *t)
@@ -454,8 +454,9 @@ bool ui_draw_qr(Surface s, const char *t)
 	uint8_t tmp[qrcodegen_BUFFER_LEN_FOR_VERSION(V)], qr[qrcodegen_BUFFER_LEN_FOR_VERSION(V)];
 	backdrop_or(s);
 	if (!qrcodegen_encodeText(t, tmp, qr, qrcodegen_Ecc_LOW, 1, V, qrcodegen_Mask_AUTO, true)) return false;
-	int n = qrcodegen_getSize(qr), k = 236 / (n + 8), x0 = (s.w - n * k) / 2, y0 = (240 - n * k) / 2;
-	fill(s, x0 - 4 * k, y0 - 4 * k, (n + 8) * k, (n + 8) * k, C_WHITE);
+	int n = qrcodegen_getSize(qr), k = 240 / (n + 6), x0 = (s.w - n * k) / 2, y0 = (240 - n * k) / 2;
+	const int edge = 4 * k < y0 ? 4 * k : y0;
+	fill(s, x0 - 4 * k, y0 - edge, (n + 8) * k, n * k + 2 * edge, C_WHITE);
 	for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
 		if (qrcodegen_getModule(qr, x, y)) fill(s, x0 + x * k, y0 + y * k, k, k, 0);
 	return true;

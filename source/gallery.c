@@ -6,6 +6,7 @@
 #include <3ds.h>
 #include <dirent.h>
 #include <malloc.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -149,14 +150,14 @@ static void top_note(const Item *it, const char *why)
 // Shows the QR code and serves the file until B is pressed. False = leave the app.
 static bool send_file(const Item *it, const char *info)
 {
-	SendView v = { .name = base(it->path), .url = "", .part = -1 };
+	SendView v = { .name = base(it->path), .part = -1 };
 	SendState st = { 0 };
 	ui_draw_wait(screen(GFX_BOTTOM), "Looking for the Wi-Fi");
 	present(GFX_BOTTOM);
 	const char *why = send_open(it->path, it->kind, &it->date, info);
 	if (!why) {
 		send_state(&st);
-		v.url = st.url;
+		v.ready = true;
 		if (!ui_draw_qr(screen(GFX_TOP), st.url)) why = "The QR code could not be made.";
 	}
 	if (why) ui_draw_cover(screen(GFX_TOP), "Send to phone", why);
@@ -164,6 +165,8 @@ static bool send_file(const Item *it, const char *info)
 	aptSetSleepAllowed(false);             // a closed lid would end the Wi-Fi
 	bool on = true, back = false;
 	u64 next_ui = 0;
+	char shown_text[64] = "";
+	double shown_part = -2;
 	while (!back && !paused_by_system && (on = aptMainLoop())) {
 		hidScanInput();
 		u32 down = hidKeysDown();
@@ -171,21 +174,25 @@ static bool send_file(const Item *it, const char *info)
 		if (down & KEY_TOUCH) { hidTouchRead(&tp); back = ui_hit_gallery(tp.px, tp.py) == GB_BACK; }
 		if (down & (KEY_B | KEY_START | KEY_SELECT)) back = true;
 		u64 until = osGetTime() + 12;
-		bool moved = false;
-		while (!why && osGetTime() < until) { if (send_poll()) moved = true; else svcSleepThread(1000000); }
+		while (osGetTime() < until) if (why || !send_poll()) svcSleepThread(1000000);
 		if (osGetTime() >= next_ui) {
-			char t[48];
-			next_ui = osGetTime() + 200;
-			send_state(&st);
-			v.part = st.sent && st.size ? (double)st.sent / st.size : -1;
-			if (why) v.status = "Not connected";
-			else if (st.done) v.status = "Sent. Now save it on the phone.";
-			else if (st.sent) { snprintf(t, sizeof t, "Sending: %d %%", (int)(100 * v.part)); v.status = t; }
-			else v.status = st.seen ? "The phone is connected" : "Waiting for the phone";
-			ui_draw_send(screen(GFX_BOTTOM), &v);
-			present(GFX_BOTTOM);
+			char t[64];
+			next_ui = osGetTime() + 500;   // drawing takes time away from sending
+			if (!why) send_state(&st);
+			v.part = st.phones ? st.part : -1;
+			int open = st.phones - st.finished;
+			if (why) snprintf(t, sizeof t, "Not connected");
+			else if (!st.phones) snprintf(t, sizeof t, "Waiting for a phone");
+			else if (!open) snprintf(t, sizeof t, st.phones == 1 ? "Sent. Others can still scan the code." : "Sent to %d phones", st.phones);
+			else if (st.phones == 1) snprintf(t, sizeof t, "Sending: %d %%,  %lu KB/s", (int)(100 * st.part), st.rate / 1024);
+			else snprintf(t, sizeof t, "%d phones, %d finished,  %lu KB/s", st.phones, st.finished, st.rate / 1024);
+			v.status = t;
+			if (strcmp(t, shown_text) || fabs(v.part - shown_part) > .004) {
+				strcpy(shown_text, t); shown_part = v.part;
+				ui_draw_send(screen(GFX_BOTTOM), &v);
+				present(GFX_BOTTOM);
+			}
 		}
-		if (!moved) gspWaitForVBlank();
 	}
 	send_close();
 	aptSetSleepAllowed(true);

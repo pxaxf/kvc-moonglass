@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KvC Moonglass</title>
+<meta name="referrer" content="no-referrer"><title>KvC Moonglass</title>
 <style>
 :root{--ink:#17324f;--deep:#2b72b0;--dim:#4d6f8f}
 *{box-sizing:border-box}
@@ -31,46 +31,131 @@ a.more{display:block;margin-top:14px;text-align:center;color:#1f5f98}
 'use strict';
 const WASM='@WASM@', $=i=>document.getElementById(i), wait=ms=>new Promise(r=>setTimeout(r,ms));
 const show=(i,on)=>{$(i).hidden=!on};
-function progress(p,t){$('fill').style.width=(100*p).toFixed(1)+'%';$('say').textContent=t}
+const code=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));
+const PLAIN=32768, WIRE=PLAIN+16, PIECES=8;                 // as in seal.h; pieces for each request
+class Stop extends Error{}                                  // trying again would not help
 
-// Reads the file from the 3DS and goes on where it stopped if the Wi-Fi drops out.
-async function load(size){
-  const all=new Uint8Array(size);let at=0,fails=0;
-  while(at<size){
+// ------------------------------------------------------------- the converter
+function boot(out){                                         // used here and in the workers
+  let m;
+  const none=()=>8;
+  return WebAssembly.instantiate(code,{env:{out(at,p,n){out(at,new Uint8Array(m.memory.buffer,p,n).slice())}},
+    wasi_snapshot_preview1:{fd_close:none,fd_seek:none,fd_write:none}}).then(r=>m=r.instance.exports);
+}
+function worker(){
+  let parts=[],ready;
+  onmessage=async e=>{
+    if(e.data.code){code=e.data.code;ready=boot((at,d)=>parts.push(d));return}
+    const {id,w,h,data,sizes}=e.data;
     try{
-      const r=await fetch('f',{cache:'no-store',headers:at?{Range:'bytes='+at+'-'}:{}});
-      if(!r.ok)throw 0;
-      if(at&&r.status!==206)at=0;
-      const rd=r.body.getReader();
-      for(;;){const {done,value}=await rd.read();if(done)break;all.set(value.subarray(0,size-at),at);at+=value.length;fails=0;
-        progress(at/size,'Getting it from the 3DS: '+Math.floor(100*at/size)+' %')}
-      if(at<size)throw 0;
-    }catch(e){if(++fails>5)throw new Error('The connection to the 3DS was lost.');await wait(700)}
-  }
-  return all;
+      const m=await ready;let at=0;parts=[];
+      if(m.begin(w,h))throw 0;
+      for(const n of sizes){const p=m.room(n+1);new Uint8Array(m.memory.buffer).set(data.subarray(at,at+n),p);at+=n;if(m.picture(p,n))throw 0}
+      postMessage({id,parts},parts.map(p=>p.buffer));
+    }catch(x){postMessage({id,parts:null})}
+  };
+}
+function team(){
+  const url=URL.createObjectURL(new Blob(['let code;'+boot+'('+worker+')()'],{type:'text/javascript'}));
+  const n=Math.min(6,Math.max(2,(navigator.hardwareConcurrency||2)-1)),jobs=new Map(),queue=[],free=[];let id=0;
+  const go=()=>{while(free.length&&queue.length){const j=queue.shift();free.pop().postMessage(j,[j.data.buffer])}};
+  const all=Array.from({length:n},()=>{
+    const w=new Worker(url);w.postMessage({code});free.push(w);
+    w.onmessage=e=>{const j=jobs.get(e.data.id);jobs.delete(e.data.id);free.push(w);e.data.parts?j.ok(e.data.parts):j.no(new Error('The video could not be converted.'));go()};
+    w.onerror=()=>{for(const j of jobs.values())j.no(new Error('The video could not be converted.'))};
+    return w;
+  });
+  return {
+    run:j=>new Promise((ok,no)=>{j.id=++id;jobs.set(j.id,{ok,no});queue.push(j);go()}),
+    end(){all.forEach(w=>w.terminate());URL.revokeObjectURL(url)}
+  };
+}
+
+// --------------------------------------------------------- the private transfer
+// The key stands behind the # in the address. It comes from the QR code alone;
+// browsers never send it. Every piece is checked and decrypted here.
+let main,secret;
+function readKey(){
+  const t=location.hash.slice(1);
+  if(!/^[\w-]{43}$/.test(t))throw new Stop('This link is not complete. Scan the code on the 3DS again.');
+  secret=Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+}
+function open(data,kind,number){                            // data with its tag; null if it is not genuine
+  const n=data.length-16,p=main.room(32+data.length),b=new Uint8Array(main.memory.buffer);
+  if(n<0)return null;
+  b.set(secret,p);b.set(data,p+32);
+  return main.open_piece(p,n,kind,number)?b.slice(p+32,p+32+n):null;
+}
+async function get(what,range,step){                        // gives up if nothing comes for 15 seconds
+  const stop=new AbortController();let t;
+  const alive=()=>{clearTimeout(t);t=setTimeout(()=>stop.abort(),15000)};
+  alive();
+  try{
+    const r=await fetch(what,{cache:'no-store',signal:stop.signal,headers:range?{Range:'bytes='+range[0]+'-'+range[1]}:{}});
+    if(r.status===404||r.status===416)throw new Stop('This link has ended. Scan the new code on the 3DS.');
+    if(!r.ok||(range&&r.status!==206))throw new Error('');
+    const parts=[],rd=r.body.getReader();let len=0;
+    for(;;){const {done,value}=await rd.read();if(done)break;alive();parts.push(value);len+=value.length;if(step)step(value.length)}
+    const all=new Uint8Array(len);let at=0;for(const p of parts){all.set(p,at);at+=p.length}
+    return all;
+  }finally{clearTimeout(t)}
+}
+// Three connections at once: the 3DS cannot have much on its way for a single one.
+function download(size){
+  const count=Math.ceil(size/PLAIN),groups=Math.ceil(count/PIECES),d={data:new Uint8Array(size),upto:0,got:0,failed:null},done=[];
+  let next=0,wake=[];
+  const tell=()=>{const w=wake;wake=[];w.forEach(f=>f())};
+  const one=async()=>{
+    while(next<groups&&!d.failed){
+      const g=next++,first=g*PIECES,last=Math.min(count,first+PIECES)-1,end=Math.min(size+count*16,(last+1)*WIRE)-1;
+      for(let fails=0;;){
+        let took=0;
+        try{
+          const c=await get('f',[first*WIRE,end],n=>{took+=n;d.got+=n});
+          if(c.length!==end-first*WIRE+1)throw new Error('');
+          for(let k=first;k<=last;k++){
+            const p=open(c.subarray((k-first)*WIRE,(k-first+1)*WIRE),2,k);
+            if(!p)throw new Error('');
+            d.data.set(p,k*PLAIN);
+          }
+          break;
+        }catch(e){
+          d.got-=took;
+          if(e instanceof Stop||++fails>6){d.failed=e instanceof Stop?e:new Error('The connection to the 3DS was lost.');tell();return}
+          await wait(300*fails);
+        }
+      }
+      done[g]=true;
+      while(done[d.upto/PIECES/PLAIN])d.upto+=PIECES*PLAIN;
+      tell();
+    }
+  };
+  // resolves when the first n bytes are there
+  d.reach=async n=>{n=Math.min(n,size);while(d.upto<n){if(d.failed)throw d.failed;await new Promise(r=>wake.push(r))}if(d.failed)throw d.failed};
+  for(let i=0;i<3;i++)one();
+  return d;
 }
 
 // ---------------------------------------------------------------- reading AVI
-function readAvi(b){
-  const d=new DataView(b.buffer,b.byteOffset,b.length),tag=o=>String.fromCharCode(b[o],b[o+1],b[o+2],b[o+3]),u32=o=>d.getUint32(o,true),u16=o=>d.getUint16(o,true);
-  const a={pics:[],snd:[]};let at=12,n=-1,type='',vs=-1,as=-1,movi=0,end=0;
-  while(at+12<=b.length){
+const reader=b=>{const d=new DataView(b.buffer,b.byteOffset,b.length);return {tag:o=>String.fromCharCode(b[o],b[o+1],b[o+2],b[o+3]),u32:o=>d.getUint32(o,true),u16:o=>d.getUint16(o,true),i32:o=>d.getInt32(o,true)}};
+async function readHead(dl){
+  const b=dl.data,{tag,u32,u16,i32}=reader(b),a={pics:[],snd:[]};let at=12,n=-1,type='',vs=-1,as=-1;
+  const bad=()=>new Error('This video cannot be converted.');
+  await dl.reach(12);
+  if(tag(0)!=='RIFF'||tag(8)!=='AVI ')throw bad();
+  for(;;){
+    if(at+12>b.length)throw bad();
+    await dl.reach(at+64);
     const t=tag(at),s=u32(at+4),o=at+8;
-    if(t==='LIST'){const k=tag(o);if(k==='movi'){movi=o;end=o+s;break}if(k==='strl'){n++;type=''}if(k==='hdrl'||k==='strl'){at+=12;continue}}
+    if(t==='LIST'){const k=tag(o);if(k==='movi'){a.from=o+4;a.movi=o;a.end=Math.min(b.length,o+s);break}if(k==='strl'){n++;type=''}if(k==='hdrl'||k==='strl'){at+=12;continue}}
     if(t==='strh'){type=tag(o);if(type==='vids'&&vs<0)a.fps=u32(o+24)/u32(o+20)}
-    if(t==='strf'&&type==='vids'&&vs<0){vs=n;a.w=u32(o+4);a.h=Math.abs(d.getInt32(o+8,true))}
+    if(t==='strf'&&type==='vids'&&vs<0){vs=n;a.w=u32(o+4);a.h=Math.abs(i32(o+8))}
     if(t==='strf'&&type==='auds'&&as<0){as=n;a.fmt=u16(o);a.ch=u16(o+2);a.rate=u32(o+4);a.align=u16(o+12);a.bits=u16(o+14)}
     at=o+s+(s&1);
   }
-  at=end+(end&1);
-  if(!movi||vs<0||!(a.fps>0)||at+8>b.length||tag(at)!=='idx1')throw new Error('This video cannot be converted.');
-  const ie=Math.min(b.length,at+8+u32(at+4)),first=at+8,base=u32(first+8)>=movi?0:movi;
-  for(let e=first;e+16<=ie;e+=16){
-    const s=parseInt(tag(e).slice(0,2),10),k=tag(e)[2],o=base+u32(e+8)+8,z=u32(e+12);
-    if(o+z>b.length)continue;
-    if(s===vs&&k==='d')a.pics.push([o,z]);else if(s===as&&k==='w')a.snd.push([o,z]);
-  }
-  if(!a.pics.length)throw new Error('This video cannot be converted.');
+  if(vs<0||!(a.fps>0&&a.fps<=120))throw bad();
+  a.vs=vs;a.as=as;a.w&=~15;a.h&=~15;
+  if(a.w<16||a.h<16||a.w>1920||a.h>1088)throw bad();
   return a;
 }
 const STEP=[7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767],MOVE=[-1,-1,-1,-1,2,4,6,8];
@@ -106,45 +191,67 @@ function resample(x,from,to){                  // windowed sinc
 }
 
 // ---------------------------------------------------------------- writing MP4
-async function convert(b,taken){
-  const a=readAvi(b);let snd=readSound(b,a),rate=0;
-  const w=a.w&~15,h=a.h&~15;
-  if(w<16||h<16||w>1920||h>1088)throw new Error('This video cannot be converted.');
-  if(snd){rate=RATES.reduce((p,q)=>Math.abs(q-a.rate)<Math.abs(p-a.rate)?q:p);snd=snd.map(x=>resample(x,a.rate,rate))}
-  const parts=[];let len=0,m;
-  const {instance}=await WebAssembly.instantiate(Uint8Array.from(atob(WASM),c=>c.charCodeAt(0)),{env:{out(at,p,n){
-    const c=new Uint8Array(m.memory.buffer,p,n).slice();
-    if(at>len){parts.push([len,new Uint8Array(at-len)]);len=at}      // a gap, filled in later
-    if(at===len){parts.push([at,c]);len+=n;return}
-    for(let i=0;i<n;i++){                      // corrects something written before
-      let lo=0,hi=parts.length;while(hi-lo>1){const k=(lo+hi)>>1;if(parts[k][0]<=at+i)lo=k;else hi=k}
-      parts[lo][1][at+i-parts[lo][0]]=c[i];
-    }
-  }},wasi_snapshot_preview1:{fd_close:()=>8,fd_seek:()=>8,fd_write:()=>8}});
-  m=instance.exports;if(m._initialize)m._initialize();
-  if(m.start(w,h,a.fps,rate,snd?a.ch:0))throw new Error('This video cannot be converted.');
-  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
-  const cx=cv.getContext('2d',{alpha:false,willReadFrequently:true});
-  const open=([o,z])=>z?createImageBitmap(new Blob([b.subarray(o,o+z)],{type:'image/jpeg'})).catch(()=>null):null;
-  const total=a.pics.length,secs=total/a.fps,ahead=[];let from=-(2048-1600),next=0,good=0;
-  const feed=until=>{
-    const end=Math.ceil(until*rate)+2048;
-    while(from<end){
-      const o=new Int16Array(m.memory.buffer,m.samples(),1024*a.ch);
-      for(let i=0;i<1024;i++)for(let c=0;c<a.ch;c++){const k=from+i;o[i*a.ch+c]=k>=0&&k<snd[c].length?Math.max(-32768,Math.min(32767,Math.round(snd[c][k]))):0}
-      if(m.sound())throw new Error('The sound could not be converted.');
-      from+=1024;
-    }
-  };
-  for(let i=0;i<total;i++){
-    while(next<total&&next<i+6)ahead.push(open(a.pics[next++]));
-    const im=await ahead.shift();
-    if(im){cx.drawImage(im,0,0);im.close();good++;new Uint8Array(m.memory.buffer,m.pixels(),w*h*4).set(cx.getImageData(0,0,w,h).data)}
-    if(m.picture())throw new Error('The video could not be converted.');
-    if(snd)feed((i+1)/a.fps);
-    if(i%5===0){progress(i/total,'Making an MP4 for your phone: '+Math.floor(100*i/total)+' %');if(i%60===0)await wait(0)}
+let parts,length;
+function write(at,c){                          // what the MP4 writer hands over
+  if(at>length){parts.push([length,new Uint8Array(at-length)]);length=at}      // a gap, filled in later
+  if(at===length){parts.push([at,c]);length+=c.length;return}
+  for(let i=0;i<c.length;i++){                 // corrects something written before
+    let lo=0,hi=parts.length;while(hi-lo>1){const k=(lo+hi)>>1;if(parts[k][0]<=at+i)lo=k;else hi=k}
+    parts[lo][1][at+i-parts[lo][0]]=c[i];
   }
-  if(!good||m.finish())throw new Error('This video cannot be converted.');
+}
+// Pictures are converted while the rest of the file is still on its way.
+async function convert(dl,taken,step){
+  const a=await readHead(dl),b=dl.data,{tag,u32}=reader(b),per=Math.max(1,Math.round(a.fps*2)),t=team(),jobs=[];
+  let done=0,failed=null,group=[],last=null,at=a.from;
+  const flush=()=>{
+    if(!group.length)return;
+    const n=group.length,data=new Uint8Array(group.reduce((s,p)=>s+p[1],0));let o=0;
+    for(const p of group){data.set(b.subarray(p[0],p[0]+p[1]),o);o+=p[1]}
+    const j=t.run({w:a.w,h:a.h,data,sizes:group.map(p=>p[1])}).then(r=>{done+=n;step(done,a.pics.length);return r});
+    j.catch(e=>{failed=failed||e});
+    jobs.push(j);group=[];
+  };
+  try{
+    while(at+8<=a.end){
+      await dl.reach(at+8);
+      if(failed)throw failed;
+      const k=tag(at),z=u32(at+4),o=at+8;
+      if(k==='LIST'){at+=12;continue}
+      if(!/^([0-9]{2}(d[bc]|wb|tx|pc)|JUNK|ix[0-9]{2})$/.test(k)||o+z>b.length)throw new Error('This video cannot be converted.');
+      const s=parseInt(k,10);
+      if(s===a.vs&&k[2]==='d'){
+        await dl.reach(o+z);
+        // an empty picture means: the same again
+        const p=z?[o,z]:group.length||!last?[o,0]:last;
+        if(z)last=p;
+        a.pics.push(p);group.push(p);
+        if(group.length===per)flush();
+      }else if(s===a.as&&k[2]==='w')a.snd.push([o,z]);
+      at=o+z+(z&1);
+    }
+    flush();
+    if(!a.pics.length)throw new Error('This video cannot be converted.');
+    await dl.reach(b.length);
+    let snd=readSound(b,a),rate=0;
+    if(snd){rate=RATES.reduce((p,q)=>Math.abs(q-a.rate)<Math.abs(p-a.rate)?q:p);snd=snd.map(x=>resample(x,a.rate,rate))}
+    parts=[];length=0;
+    const m=main,fail=()=>new Error('This video cannot be converted.');
+    if(m.start(a.w,a.h,a.fps,rate,snd?a.ch:0))throw fail();
+    let from=-(2048-1600),count=0;
+    for(const j of jobs){
+      for(const n of await j){const p=m.room(n.length);new Uint8Array(m.memory.buffer).set(n,p);if(m.video(p,n.length))throw fail();count++}
+      if(!snd)continue;
+      const end=Math.ceil(count/a.fps*rate)+2048;
+      while(from<end){
+        const o=new Int16Array(m.memory.buffer,m.samples(),1024*a.ch);
+        for(let i=0;i<1024;i++)for(let c=0;c<a.ch;c++){const k=from+i;o[i*a.ch+c]=k>=0&&k<snd[c].length?Math.max(-32768,Math.min(32767,Math.round(snd[c][k]))):0}
+        if(m.sound())throw fail();
+        from+=1024;
+      }
+    }
+    if(m.finish())throw fail();
+  }finally{t.end()}
   // when it was recorded, so that the phone sorts it correctly
   if(taken){
     const sec=Math.floor(taken.getTime()/1000)+2082844800;
@@ -152,34 +259,55 @@ async function convert(b,taken){
       for(let i=0;i+16<c.length;i++)if(c[i]===name.charCodeAt(0)&&c[i+1]===name.charCodeAt(1)&&c[i+2]===name.charCodeAt(2)&&c[i+3]===name.charCodeAt(3)&&c[i+4]===0){const v=new DataView(c.buffer);v.setUint32(i+8,sec);v.setUint32(i+12,sec)}
     }
   }
-  return new Blob(parts.map(p=>p[1]),{type:'video/mp4'});
+  const f=new Blob(parts.map(p=>p[1]),{type:'video/mp4'});
+  parts=null;
+  return f;
 }
 
 // ----------------------------------------------------------------- the page
 let info;
 function offer(blob,name,label){const a=$('save');a.href=URL.createObjectURL(blob);a.download=name;a.textContent=label;show('save',true);show('work',false);return a.href}
+const mb=n=>(n/1048576).toFixed(n<10485760?1:0);
 async function run(){
   show('again',false);show('work',true);
+  let tick=0;
   try{
-    info=info||await (await fetch('i',{cache:'no-store'})).json();
+    readKey();
+    main=await boot((at,d)=>write(at,d));
+    for(let i=0;!info;i++){
+      try{const p=open(await get('i'),1,0);if(!p)throw new Stop('This link is not right. Scan the code on the 3DS again.');info=JSON.parse(new TextDecoder().decode(p))}
+      catch(e){if(e instanceof Stop||i>4)throw e instanceof Stop?e:new Error('The 3DS does not answer.');await wait(500)}
+    }
     $('name').textContent=info.name;$('date').textContent=info.when;document.title=info.name;
     const dot=info.name.lastIndexOf('.'),stem=info.name.slice(0,dot),nice=info.d?'Moonglass '+info.d:stem;
     const taken=info.d?new Date(+info.d.slice(0,4),info.d.slice(5,7)-1,+info.d.slice(8,10),+info.d.slice(11,13),+info.d.slice(14,16),+info.d.slice(17,19)):null;
-    const b=await load(info.size);
+    const dl=download(info.size),t0=Date.now();let made=0,known=1;
+    tick=setInterval(()=>{
+      const got=Math.min(dl.got,info.size),p=got/info.size,s=(Date.now()-t0)/1000,left=p>.02&&s>2?Math.ceil(s/p-s):0;
+      $('fill').style.width=(100*p).toFixed(1)+'%';
+      $('say').textContent=p<1?mb(got)+' of '+mb(info.size)+' MB'+(left>1?', about '+(left>90?Math.round(left/60)+' min':left+' s')+' left':''):info.kind===0?'Finishing the MP4: '+Math.floor(100*made/known)+' %':'One moment';
+    },250);
     if(info.kind===0){
       let mp4=null,why='';
-      try{mp4=await convert(b,taken)}catch(e){why=e.message}
-      const raw=new Blob([b],{type:'video/x-msvideo'});
+      try{mp4=await convert(dl,taken,(n,of)=>{made=n;known=of})}catch(e){if(dl.failed)throw dl.failed;why=e.message;await dl.reach(info.size)}
+      const raw=new Blob([dl.data],{type:'video/x-msvideo'});
       if(mp4){
         const v=document.createElement('video');v.controls=true;v.playsInline=true;v.src=offer(mp4,nice+'.mp4','Save the video');$('view').replaceChildren(v);
         const o=$('orig');o.href=URL.createObjectURL(raw);o.download=info.name;o.textContent='Save the original AVI instead';show('orig',true);
       }else{offer(raw,info.name,'Save the original AVI');$('date').textContent=why+' The original file can still be saved.'}
-    }else if(info.kind===1){
-      const im=new Image();im.className='show';im.alt=info.name;im.src=offer(new Blob([b],{type:'image/jpeg'}),nice+'.jpg','Save the picture');$('view').replaceChildren(im);
     }else{
-      const au=document.createElement('audio');au.controls=true;au.src=offer(new Blob([b],{type:/mp3$/i.test(info.name)?'audio/mpeg':'audio/wav'}),info.name,'Save the sound');$('view').replaceChildren(au);
+      await dl.reach(info.size);
+      if(info.kind===1){
+        const im=new Image();im.className='show';im.alt=info.name;im.src=offer(new Blob([dl.data],{type:'image/jpeg'}),nice+'.jpg','Save the picture');$('view').replaceChildren(im);
+      }else{
+        const au=document.createElement('audio');au.controls=true;au.src=offer(new Blob([dl.data],{type:/mp3$/i.test(info.name)?'audio/mpeg':'audio/wav'}),info.name,'Save the sound');$('view').replaceChildren(au);
+      }
     }
-  }catch(e){progress(0,(e.message||'')+' Check that the 3DS still shows the QR code.');show('again',true)}
+  }catch(e){
+    $('fill').style.width='0';if(!info)$('name').textContent='No connection';
+    $('say').textContent=e instanceof Stop?e.message:(e.message||'Something went wrong.')+' Check that the 3DS still shows the code and that this phone is in the same Wi-Fi.';
+    show('again',!(e instanceof Stop));
+  }finally{clearInterval(tick)}
 }
 $('again').onclick=run;
 run();

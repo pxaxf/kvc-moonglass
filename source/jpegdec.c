@@ -266,8 +266,39 @@ static void reset(void)
 	for (int i = 0; i < 3; i++) d.c[i].dc = 0;
 }
 
-bool jpeg_draw(const uint8_t *src, size_t n, int half, Canvas c, int px, int py)
+typedef struct { uint8_t *p[3]; int w, h; } Planes;
+
+static void put_planes(const Planes *o, int px, int py, int w, int h, uint8_t pl[3][256], bool grey)
 {
+	static uint8_t luma[256], chroma[256];
+	if (!luma[255]) for (int i = 0; i < 256; i++) {
+		luma[i] = (uint8_t)(16 + (i * 219 + 127) / 255);
+		chroma[i] = (uint8_t)(128 + ((i - 128) * 224 + (i < 128 ? -127 : 127)) / 255);
+	}
+	if (px + w > o->w) w = o->w - px;
+	if (py + h > o->h) h = o->h - py;
+	for (int y = 0; y < h; y++) {
+		uint8_t *t = o->p[0] + (py + y) * o->w + px;
+		for (int x = 0; x < w; x++) t[x] = luma[pl[0][y * 16 + x]];
+	}
+	for (int c = 1; c < 3; c++) {
+		const int sx = d.c[c].h < d.c[0].h, sy = d.c[c].v < d.c[0].v;
+		for (int y = 0; y < h; y += 2) {
+			uint8_t *t = o->p[c] + (py + y) / 2 * (o->w / 2) + px / 2;
+			const uint8_t *a = pl[c] + (y >> sy) * 16, *b = pl[c] + ((y + 1) >> sy) * 16;
+			for (int x = 0; x < w; x += 2, t++) {
+				if (grey) { *t = 128; continue; }
+				if (sx && sy) { *t = chroma[a[x / 2]]; continue; }
+				*t = chroma[(a[x >> sx] + a[(x + 1) >> sx] + b[x >> sx] + b[(x + 1) >> sx] + 2) >> 2];
+			}
+		}
+	}
+}
+
+// Draws to c, or if that is NULL, writes to out.
+static bool decode(const uint8_t *src, size_t n, int half, const Canvas *cv, const Planes *out, int px, int py)
+{
+	const Canvas c = cv ? *cv : (Canvas){ NULL, out->w, out->h };
 	static uint8_t pl[3][256];
 	int32_t b[64];
 	if (half < 0) half = 0;
@@ -304,8 +335,17 @@ bool jpeg_draw(const uint8_t *src, size_t n, int half, Canvas c, int px, int py)
 					}
 			if (!seen) continue;
 			int w = ow - mx * mw, hh = oh - my * mh;
-			put(c, x, y, w < mw ? w : mw, hh < mh ? hh : mh, pl, d.ncomp == 1);
+			if (out) put_planes(out, x, y, w < mw ? w : mw, hh < mh ? hh : mh, pl, d.ncomp == 1);
+			else put(c, x, y, w < mw ? w : mw, hh < mh ? hh : mh, pl, d.ncomp == 1);
 		}
 	}
 	return true;
+}
+
+bool jpeg_draw(const uint8_t *src, size_t n, int half, Canvas c, int x, int y) { return decode(src, n, half, &c, NULL, x, y); }
+
+bool jpeg_planes(const uint8_t *src, size_t n, uint8_t *y, uint8_t *u, uint8_t *v, int w, int h)
+{
+	const Planes o = { { y, u, v }, w, h };
+	return decode(src, n, 0, NULL, &o, 0, 0);
 }

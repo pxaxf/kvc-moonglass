@@ -10,6 +10,7 @@
 #include "../source/jpeg.h"
 #include "../source/level.h"
 #include "../source/media.h"
+#include "../source/seal.h"
 
 static uint8_t clampb(double v) { return v < 0 ? 0 : v > 255 ? 255 : (uint8_t)v; }
 
@@ -128,6 +129,18 @@ int main(int argc, char **argv)
 			if (avi_add_date(clip, &day) != !pass) { puts("FAIL: adding a date"); return 1; }
 		}
 		if (memcmp(px[0], px[1], sizeof px[0])) { puts("FAIL: the picture changed"); return 1; }
+	}
+	// encryption: RFC 8439 cipher against the reference library, and changed data is refused
+	{
+		static const uint8_t want[21] = { 128, 3, 36, 68, 55, 97, 230, 105, 8, 88, 126, 191, 191, 119, 85, 157, 25, 110, 16, 58, 56 };
+		uint8_t key[SEAL_KEY], b[21] = "Moong";
+		for (int i = 0; i < SEAL_KEY; i++) key[i] = (uint8_t)(i * 7 + 1);
+		seal(key, SEAL_FILE, 3, b, 5);
+		if (memcmp(b, want, sizeof b)) { puts("FAIL: encryption"); return 1; }
+		b[2] ^= 1;
+		if (unseal(key, SEAL_FILE, 3, b, 5)) { puts("FAIL: changed data accepted"); return 1; }
+		b[2] ^= 1;
+		if (unseal(key, SEAL_FILE, 4, b, 5) || !unseal(key, SEAL_FILE, 3, b, 5) || memcmp(b, "Moong", 5)) { puts("FAIL: decryption"); return 1; }
 	}
 	// camera folder naming
 	{

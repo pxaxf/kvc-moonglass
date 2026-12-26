@@ -13,7 +13,7 @@ TOPDIR ?= $(CURDIR)
 include $(DEVKITARM)/3ds_rules
 
 VERSION_MAJOR	:=	2
-VERSION_MINOR	:=	5
+VERSION_MINOR	:=	6
 VERSION_MICRO	:=	0
 
 TARGET		:=	moonglass
@@ -195,6 +195,7 @@ else
 
 # the encoder is the only hot loop worth -O3
 jpeg.o jpegdec.o: CFLAGS += -O3 -fwrapv
+seal.o: CFLAGS += -O3
 qrcodegen.o: CFLAGS += -Wno-type-limits
 send.o: CFLAGS += -D_GNU_SOURCE
 media.o: CFLAGS += -Wno-unused-function
