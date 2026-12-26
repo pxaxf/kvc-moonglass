@@ -14,7 +14,7 @@ include $(DEVKITARM)/3ds_rules
 
 VERSION_MAJOR	:=	1
 VERSION_MINOR	:=	8
-VERSION_MICRO	:=	0
+VERSION_MICRO	:=	1
 
 TARGET		:=	moonfix
 BUILD		:=	build
