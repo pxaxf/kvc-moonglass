@@ -17,8 +17,8 @@ Needs a 3DS with custom firmware. In FBI choose **Remote Install**, then **Scan 
 | B | brake | dodge (red flash) |
 | R | hold + steer: drift | ninja run |
 | L | nitro | Blade Mode |
-| Y | slash bikers and vans | slash, combo |
-| X | | heavy slash |
+| X | slash bikers and vans | slash, combo, cut in Blade Mode |
+| Y | | heavy slash |
 | Touch screen | like posts for energy | draw cuts in Blade Mode |
 | START | pause | pause |
 
