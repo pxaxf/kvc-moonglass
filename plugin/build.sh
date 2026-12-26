@@ -14,4 +14,6 @@ arm-none-eabi-g++ -T 3gx.ld $A -Os -Wl,--gc-sections,--strip-discarded,--strip-d
 one KvCMoonMods ""
 
 one test-direct "-DTEST_DIRECT"
+one test-menu "-DTEST_MENU"
+one test-old "-DTEST_MENU -DTEST_OLD"
 sha256sum out/*.3gx

@@ -12,6 +12,12 @@
 #include "mods.h"
 #include "levels.h"
 
+#ifdef TEST_MENU                                      // a thread like the game's: made without the framework, loads modules all the time
+extern "C" void OnLoadCro(void);
+static u8 g_stack[0x4000] __attribute__((aligned(8)));
+static void Game(void *) { for (;;) { OnLoadCro(); svcSleepThread(3000000LL); } }
+#endif
+
 namespace CTRPluginFramework
 {
 	using Code = std::vector<u32>;
@@ -350,11 +356,18 @@ namespace CTRPluginFramework
 	// The framework calls this for every mod that is ticked, but not only from its own thread: whenever the game loads a
 	// module (a battle, a building, a menu), the game's own main thread calls it too, in the middle of the loading. There no
 	// thread may be created (the framework crashes, as it did up to 2.3) and no window opened. So nothing happens here.
+#ifdef TEST_OLD                                       // the test that shows the crash of 2.3
+	static void Frame(MenuEntry *e) { for (int m = 0; m < MODS; m++) if (g_entry[m] == e) Step(m, e->IsActivated()); }
+#else
 	static void Frame(MenuEntry *) {}
+#endif
 
 	// Everything the mods do, once per picture. The framework calls this only from its own thread, and holds no lock meanwhile.
 	static void Every(void)
 	{
+#ifdef TEST_OLD
+		return;
+#endif
 		if (g_away) return;                          // the game is closing or at HOME: leave its memory alone
 		for (int m = 0; m < MODS; m++)
 		{
@@ -401,7 +414,9 @@ namespace CTRPluginFramework
 	{
 		PluginMenu *menu = new PluginMenu("KvC Moon Mods", 2, 4, 0,
 			"Mods for Pokemon Ultra Moon 1.2. Choose in Moonfix which ones start switched on; switch any of them here.");
+#ifndef TEST_MENU                                     // the emulator test has no picture the framework could wait for
 		menu->SynchronizeWithFrame(true);
+#endif
 		Process::SetProcessEventCallback(OnEvent);
 		// The addresses fit version 1.2 (2080) only. On another version nothing starts by itself.
 		const bool fits = Process::GetTitleID() == 0x00040000001B5100ULL && Process::GetVersion() == 2080;
@@ -440,6 +455,9 @@ namespace CTRPluginFramework
 		}
 #endif
 		OSD::Notify(fits ? Utils::Format("KvC Moon Mods: %d on. SELECT: menu", count) : std::string("KvC Moon Mods: not version 1.2, mods are off"));
+#ifdef TEST_MENU
+		Handle h; Log(Utils::Format("game thread %08X", (u32)svcCreateThread(&h, Game, 0, (u32 *)(g_stack + sizeof g_stack), 0x30, -2)));
+#endif
 		menu->Run();
 		delete menu;
 		return 0;
