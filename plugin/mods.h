@@ -152,7 +152,7 @@ static const ModInfo MOD[MODS] = {
 	{ "exp10", "EXP x10", "Battles give 10 times the experience.", m15p, 2, 0, 0, 0x0, 0x0 },
 	{ "exp100", "EXP x100", "Battles give 100 times the experience.", m16p, 2, 0, 0, 0x0, 0x0 },
 	{ "exp1000", "EXP x1000", "Up to 1000 times. Capped, so that the game's numbers do not overflow: strong opponents give about as much as with x100.", m17p, 2, 0, 0, 0x0, 0x0 },
-	{ "quick", "Fast level-ups", "With an EXP mod: battles show normal EXP. Three seconds later your Pokemon get the rest, all levels at once, and you choose their new moves.", 0, 0, 1, 5, 0x0, 0x0 },
+	{ "quick", "Fast level-ups", "With an EXP mod: battles show normal EXP. Three seconds later your Pokemon get the rest, all levels at once, and you choose their new moves: the top screen shows what each one does.", 0, 0, 1, 5, 0x0, 0x0 },
 	{ "megaflag", "Mega Evolution unlocked", "As after the story. Stays in your save.", 0, 0, 0, 3, 0x0, 0x0 },
 	{ "megas", "Several Mega Evolutions", "More than one per battle.", m20p, 1, 0, 0, 0x0, 0x0 },
 	{ "megakeep", "Mega Evolution stays", "Is not undone after the battle.", m21p, 2, 0, 0, 0x0, 0x0 },

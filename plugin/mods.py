@@ -52,7 +52,7 @@ for n in (3, 10, 100):
 # The cap keeps the value in the range that x100 reaches: the game goes on calculating with it. usat leaves the flags alone.
 mod('exp1000', 'EXP x1000', "Up to 1000 times. Capped, so that the game's numbers do not overflow: strong opponents give about as much as with x100.",
     P(0x5BBD40, H('E1D002B2 E92D4002 E3A01FFA E0000190 E6F00010 E8BD8002')), P(0x4ACD38, H('EB043C00')))
-mod('quick', 'Fast level-ups', 'With an EXP mod: battles show normal EXP. Three seconds later your Pokemon get the rest, all levels at once, and you choose their new moves.', on=1, special=5)
+mod('quick', 'Fast level-ups', 'With an EXP mod: battles show normal EXP. Three seconds later your Pokemon get the rest, all levels at once, and you choose their new moves: the top screen shows what each one does.', on=1, special=5)
 mod('megaflag', 'Mega Evolution unlocked', 'As after the story. Stays in your save.', special=3)
 mod('megas', 'Several Mega Evolutions', 'More than one per battle.', B(0x80A6150, H('E3A00000'), H('E12FFF32')), ar='Can use mega evolution multiple times in a fight v1.2')
 mod('megakeep', 'Mega Evolution stays', 'Is not undone after the battle.',

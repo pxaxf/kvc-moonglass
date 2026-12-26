@@ -70,6 +70,7 @@ the changed functions in an ARM emulator. What the functions do was learned from
 Ultra Moon: with an EXP mod, battles give their normal experience. Three seconds after the battle the plugin gives the rest, all levels in
 one step, and lists the moves of the levels passed (`plugin/levels.h`, tested by `tests/levels_test.cpp`). It writes only if everything it
 reads about a Pokemon fits together. A Pokemon that evolves by level-up stops one point before the next level, because the game lets it
-evolve only after a level-up in battle. Species data: [PokeAPI](https://github.com/PokeAPI/pokeapi) (BSD 3-clause).
+evolve only after a level-up in battle. The list of new moves shows type, power, accuracy, PP
+and effect of the marked move on the top screen (`plugin/moves.py` makes `moves.h`, values of Ultra Sun and Ultra Moon). Species and move data: [PokeAPI](https://github.com/PokeAPI/pokeapi) (BSD 3-clause).
 
 HeartGold: the game's own level-up routine raises all levels first and then offers the moves of each.
