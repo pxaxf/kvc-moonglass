@@ -241,7 +241,7 @@ namespace CTRPluginFramework
 		const MoveRow &r = Row(move);
 		std::string s = MoveName(move) + ": " + MOVETYPE[r.type] + ", " + kind[r.kind] + "\n";
 		if (r.kind) s += r.power ? Utils::Format("Power %d, ", r.power) : std::string("Power varies, ");
-		s += r.accuracy ? Utils::Format("accuracy %d%%, ", r.accuracy) : std::string(r.kind ? "always hits, " : "");
+		s += r.accuracy ? Utils::Format(r.kind ? "accuracy %d%%, " : "Accuracy %d%%, ", r.accuracy) : std::string(r.kind ? "always hits, " : "");
 		return s + Utils::Format("%d uses (PP)\n", pp ? pp : r.pp) + MOVETEXT[r.text];
 	}
 	static std::string Short(int move, int pp)                          // for a line in the list, if it fits
@@ -250,12 +250,12 @@ namespace CTRPluginFramework
 		return Wide(l) <= ROW ? l : s;
 	}
 	static std::vector<std::string> g_top;                             // for every line of the list: what the top screen says
-	[[maybe_unused]] static void Marked(Keyboard &k, KeyboardEvent &e)
+	static void Marked(Keyboard &k, KeyboardEvent &e)
 	{
 		if (e.type == KeyboardEvent::SelectionChanged && (size_t)e.selectedIndex < g_top.size()) k.GetMessage() = g_top[e.selectedIndex];
 	}
 	// top: one text for every line of the list. at: the line that is marked at the start.
-	static int Ask(const std::vector<std::string> &choice, const std::vector<std::string> &top, [[maybe_unused]] int at)
+	static int Ask(const std::vector<std::string> &choice, const std::vector<std::string> &top, int at)
 	{
 		// "Hold A to skip texts" would press B here and close the list. And who still holds A shall not choose with it.
 		g_off = true;
@@ -264,7 +264,17 @@ namespace CTRPluginFramework
 		g_top.clear();
 		for (const std::string &t : top) g_top.push_back(Fit(t));
 #ifdef TEST_DIRECT                                    // the emulator test cannot show the list: always the first line
-		for (size_t i = 0; i < choice.size(); i++) Log("[" + choice[i] + "]\n" + g_top[i]);
+		Keyboard k(g_top[at], choice);
+		k.OnKeyboardEvent(Marked);
+		k.ChangeSelectedEntry(at);
+		size_t right = k.GetMessage() == g_top[at];
+		for (size_t i = 0; i < choice.size(); i++)
+		{
+			k.ChangeSelectedEntry(i);                                // what the buttons do too
+			right += k.GetMessage() == g_top[i];
+			Log("[" + choice[i] + "]\n" + g_top[i]);
+		}
+		Log(Utils::Format("the text follows the list: %d of %d", (int)right, (int)choice.size() + 1));
 		return 0;
 #else
 		Keyboard k(g_top[at], choice);
