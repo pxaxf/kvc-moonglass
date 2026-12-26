@@ -1,0 +1,2159 @@
+make: Entering directory '/w/nb/retail'
+make[1]: Entering directory '/w/nb/retail/arm7'
+make[2]: Entering directory '/w/nb/retail/arm7/build'
+fifocheck.c
+hex.c
+main.c
+my_sdmmc.c
+my_system.c
+linking nds-bootstrap.elf
+make[2]: Leaving directory '/w/nb/retail/arm7/build'
+make[1]: Leaving directory '/w/nb/retail/arm7'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm7'
+make[2]: Entering directory '/w/nb/retail/cardengine/arm7/build'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm7/include -I/w/nb/retail/cardengine/arm7/../../common/include -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm7/build /w/nb/retail/cardengine/arm7/build/../cardengine.ld.in cardengine.ld
+cardengine.c
+clock.c
+inGameMenu.c
+spi.c
+hex.c
+nds_header.c
+tonccpy.c
+biosCalls.s
+card_engine_header.s
+util.s
+linking cardengine_arm7.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm7/build/cardengine_arm7.elf has a LOAD segment with RWX permissions
+linking cardengine_arm7.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm7/../../nitrofiles/cardengine_arm7.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm7.bin
+rm /w/nb/retail/cardengine/arm7/../../nitrofiles/cardengine_arm7.elf
+make[2]: Leaving directory '/w/nb/retail/cardengine/arm7/build'
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm7'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm7_ace3dsp'
+make[2]: Entering directory '/w/nb/retail/cardengine/arm7_ace3dsp/build'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm7_ace3dsp/../arm7/include -I/w/nb/retail/cardengine/arm7_ace3dsp/../../common/include -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm7_ace3dsp/build /w/nb/retail/cardengine/arm7_ace3dsp/build/../cardengine.ld.in cardengine.ld
+cardengine.c
+clock.c
+inGameMenu.c
+spi.c
+hex.c
+nds_header.c
+tonccpy.c
+biosCalls.s
+card_engine_header.s
+util.s
+linking cardengine_arm7_ace3dsp.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm7_ace3dsp/build/cardengine_arm7_ace3dsp.elf has a LOAD segment with RWX permissions
+linking cardengine_arm7_ace3dsp.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm7_ace3dsp/../../nitrofiles/cardengine_arm7_ace3dsp.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm7_ace3dsp.bin
+rm /w/nb/retail/cardengine/arm7_ace3dsp/../../nitrofiles/cardengine_arm7_ace3dsp.elf
+make[2]: Leaving directory '/w/nb/retail/cardengine/arm7_ace3dsp/build'
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm7_ace3dsp'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm7_music'
+make[2]: Entering directory '/w/nb/retail/cardengine/arm7_music/build'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm7_music/../arm7/include -I/w/nb/retail/cardengine/arm7_music/../../common/include -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm7_music/build /w/nb/retail/cardengine/arm7_music/build/../cardengine.ld.in cardengine.ld
+cardengine.c
+clock.c
+inGameMenu.c
+spi.c
+hex.c
+nds_header.c
+tonccpy.c
+biosCalls.s
+card_engine_header.s
+util.s
+linking cardengine_arm7_music.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm7_music/build/cardengine_arm7_music.elf has a LOAD segment with RWX permissions
+linking cardengine_arm7_music.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm7_music/../../nitrofiles/cardengine_arm7_music.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm7_music.bin
+rm /w/nb/retail/cardengine/arm7_music/../../nitrofiles/cardengine_arm7_music.elf
+make[2]: Leaving directory '/w/nb/retail/cardengine/arm7_music/build'
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm7_music'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm9_igm'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm9_igm/../../cardenginei/arm9_igm/include -I/w/nb/retail/cardengine/arm9_igm/../../common/include -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm9_igm/build /w/nb/retail/cardengine/arm9_igm/build/../cardengine.ld.in cardengine.ld
+exception.c
+inGameMenu.c
+hex.c
+nds_header.c
+tonccpy.c
+biosCalls.s
+card_engine_header.s
+cpsr.s
+dcache.s
+linking cardengine_arm9_igm.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_igm/build/cardengine_arm9_igm.elf has a LOAD segment with RWX permissions
+linking cardengine_arm9_igm.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_igm/../../nitrofiles_dec/cardengine_arm9_igm.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm9_igm.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardengine/arm9_igm/../../nitrofiles/cardengine_arm9_igm.lz77'
+
+Done
+rm /w/nb/retail/cardengine/arm9_igm/../../nitrofiles_dec/cardengine_arm9_igm.elf
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm9_igm'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm9_igm_extmem'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm9_igm_extmem/../../cardenginei/arm9_igm/include -I/w/nb/retail/cardengine/arm9_igm_extmem/../../common/include -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm9_igm_extmem/build /w/nb/retail/cardengine/arm9_igm_extmem/build/../cardengine.ld.in cardengine.ld
+exception.c
+inGameMenu.c
+hex.c
+nds_header.c
+tonccpy.c
+biosCalls.s
+card_engine_header.s
+cpsr.s
+dcache.s
+linking cardengine_arm9_igm_extmem.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_igm_extmem/build/cardengine_arm9_igm_extmem.elf has a LOAD segment with RWX permissions
+linking cardengine_arm9_igm_extmem.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_igm_extmem/../../nitrofiles_dec/cardengine_arm9_igm_extmem.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm9_igm_extmem.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardengine/arm9_igm_extmem/../../nitrofiles/cardengine_arm9_igm_extmem.lz77'
+
+Done
+rm /w/nb/retail/cardengine/arm9_igm_extmem/../../nitrofiles_dec/cardengine_arm9_igm_extmem.elf
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm9_igm_extmem'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm9'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm9/include -I/w/nb/retail/cardengine/arm9/../../common/include -I/w/nb/retail/cardengine/arm9/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm9/build /w/nb/retail/cardengine/arm9/build/../cardengine.ld.in cardengine.ld
+cardDma.c
+cardengine.c
+dldi_patcher.c
+exception.c
+io_g6_common.c
+io_m3_common.c
+io_sc_common.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardengine/arm9/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardengine/arm9/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardengine/arm9/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardengine/arm9/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+exceptionHandler.s
+mpuConfig.s
+my_dldi.s
+linking cardengine_arm9.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9/build/cardengine_arm9.elf has a LOAD segment with RWX permissions
+linking cardengine_arm9.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9/../../nitrofiles_dec/cardengine_arm9.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm9.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardengine/arm9/../../nitrofiles/cardengine_arm9.lz77'
+
+Done
+rm /w/nb/retail/cardengine/arm9/../../nitrofiles_dec/cardengine_arm9.elf
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm9'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm9_32'
+make[2]: '/w/nb/retail/cardengine/arm9_32/../../nitrofiles/cardengine_arm9_32.lz77' is up to date.
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm9_32'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm9_start'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm9_start/../arm9/include -I/w/nb/retail/cardengine/arm9_start/../../common/include -I/w/nb/retail/cardengine/arm9_start/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm9_start/build /w/nb/retail/cardengine/arm9_start/build/../cardengine.ld.in cardengine.ld
+cardDma.c
+cardengine.c
+dldi_patcher.c
+exception.c
+io_g6_common.c
+io_m3_common.c
+io_sc_common.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardengine/arm9_start/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardengine/arm9_start/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardengine/arm9_start/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardengine/arm9_start/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+exceptionHandler.s
+mpuConfig.s
+my_dldi.s
+linking cardengine_arm9_start.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_start/build/cardengine_arm9_start.elf has a LOAD segment with RWX permissions
+linking cardengine_arm9_start.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_start/../../nitrofiles_dec/cardengine_arm9_start.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm9_start.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardengine/arm9_start/../../nitrofiles/cardengine_arm9_start.lz77'
+
+Done
+rm /w/nb/retail/cardengine/arm9_start/../../nitrofiles_dec/cardengine_arm9_start.elf
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm9_start'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm9_start_foto'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm9_start_foto/../arm9/include -I/w/nb/retail/cardengine/arm9_start_foto/../../common/include -I/w/nb/retail/cardengine/arm9_start_foto/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm9_start_foto/build /w/nb/retail/cardengine/arm9_start_foto/build/../cardengine.ld.in cardengine.ld
+cardDma.c
+cardengine.c
+dldi_patcher.c
+exception.c
+io_g6_common.c
+io_m3_common.c
+io_sc_common.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardengine/arm9_start_foto/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardengine/arm9_start_foto/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardengine/arm9_start_foto/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardengine/arm9_start_foto/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+exceptionHandler.s
+mpuConfig.s
+my_dldi.s
+linking cardengine_arm9_start_foto.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_start_foto/build/cardengine_arm9_start_foto.elf has a LOAD segment with RWX permissions
+linking cardengine_arm9_start_foto.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_start_foto/../../nitrofiles_dec/cardengine_arm9_start_foto.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm9_start_foto.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardengine/arm9_start_foto/../../nitrofiles/cardengine_arm9_start_foto.lz77'
+
+Done
+rm /w/nb/retail/cardengine/arm9_start_foto/../../nitrofiles_dec/cardengine_arm9_start_foto.elf
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm9_start_foto'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm9_alt'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm9_alt/../arm9/include -I/w/nb/retail/cardengine/arm9_alt/../../common/include -I/w/nb/retail/cardengine/arm9_alt/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm9_alt/build /w/nb/retail/cardengine/arm9_alt/build/../cardengine.ld.in cardengine.ld
+cardDma.c
+cardengine.c
+dldi_patcher.c
+exception.c
+io_g6_common.c
+io_m3_common.c
+io_sc_common.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardengine/arm9_alt/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardengine/arm9_alt/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardengine/arm9_alt/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardengine/arm9_alt/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+exceptionHandler.s
+mpuConfig.s
+my_dldi.s
+linking cardengine_arm9_alt.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_alt/build/cardengine_arm9_alt.elf has a LOAD segment with RWX permissions
+linking cardengine_arm9_alt.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_alt/../../nitrofiles_dec/cardengine_arm9_alt.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm9_alt.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardengine/arm9_alt/../../nitrofiles/cardengine_arm9_alt.lz77'
+
+Done
+rm /w/nb/retail/cardengine/arm9_alt/../../nitrofiles_dec/cardengine_arm9_alt.elf
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm9_alt'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm9_alt_gsdd'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm9_alt_gsdd/../arm9/include -I/w/nb/retail/cardengine/arm9_alt_gsdd/../../common/include -I/w/nb/retail/cardengine/arm9_alt_gsdd/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm9_alt_gsdd/build /w/nb/retail/cardengine/arm9_alt_gsdd/build/../cardengine.ld.in cardengine.ld
+cardDma.c
+cardengine.c
+dldi_patcher.c
+exception.c
+io_g6_common.c
+io_m3_common.c
+io_sc_common.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardengine/arm9_alt_gsdd/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardengine/arm9_alt_gsdd/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardengine/arm9_alt_gsdd/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardengine/arm9_alt_gsdd/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+exceptionHandler.s
+mpuConfig.s
+my_dldi.s
+linking cardengine_arm9_alt_gsdd.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_alt_gsdd/build/cardengine_arm9_alt_gsdd.elf has a LOAD segment with RWX permissions
+linking cardengine_arm9_alt_gsdd.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_alt_gsdd/../../nitrofiles_dec/cardengine_arm9_alt_gsdd.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm9_alt_gsdd.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardengine/arm9_alt_gsdd/../../nitrofiles/cardengine_arm9_alt_gsdd.lz77'
+
+Done
+rm /w/nb/retail/cardengine/arm9_alt_gsdd/../../nitrofiles_dec/cardengine_arm9_alt_gsdd.elf
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm9_alt_gsdd'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm9_alt2'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm9_alt2/../arm9/include -I/w/nb/retail/cardengine/arm9_alt2/../../common/include -I/w/nb/retail/cardengine/arm9_alt2/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm9_alt2/build /w/nb/retail/cardengine/arm9_alt2/build/../cardengine.ld.in cardengine.ld
+cardDma.c
+cardengine.c
+dldi_patcher.c
+exception.c
+io_g6_common.c
+io_m3_common.c
+io_sc_common.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardengine/arm9_alt2/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardengine/arm9_alt2/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardengine/arm9_alt2/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardengine/arm9_alt2/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+exceptionHandler.s
+mpuConfig.s
+my_dldi.s
+linking cardengine_arm9_alt2.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_alt2/build/cardengine_arm9_alt2.elf has a LOAD segment with RWX permissions
+linking cardengine_arm9_alt2.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_alt2/../../nitrofiles_dec/cardengine_arm9_alt2.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm9_alt2.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardengine/arm9_alt2/../../nitrofiles/cardengine_arm9_alt2.lz77'
+
+Done
+rm /w/nb/retail/cardengine/arm9_alt2/../../nitrofiles_dec/cardengine_arm9_alt2.elf
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm9_alt2'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm9_alt3'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm9_alt3/../arm9/include -I/w/nb/retail/cardengine/arm9_alt3/../../common/include -I/w/nb/retail/cardengine/arm9_alt3/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm9_alt3/build /w/nb/retail/cardengine/arm9_alt3/build/../cardengine.ld.in cardengine.ld
+cardDma.c
+cardengine.c
+dldi_patcher.c
+exception.c
+io_g6_common.c
+io_m3_common.c
+io_sc_common.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardengine/arm9_alt3/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardengine/arm9_alt3/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardengine/arm9_alt3/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardengine/arm9_alt3/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+exceptionHandler.s
+mpuConfig.s
+my_dldi.s
+linking cardengine_arm9_alt3.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_alt3/build/cardengine_arm9_alt3.elf has a LOAD segment with RWX permissions
+linking cardengine_arm9_alt3.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_alt3/../../nitrofiles_dec/cardengine_arm9_alt3.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm9_alt3.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardengine/arm9_alt3/../../nitrofiles/cardengine_arm9_alt3.lz77'
+
+Done
+rm /w/nb/retail/cardengine/arm9_alt3/../../nitrofiles_dec/cardengine_arm9_alt3.elf
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm9_alt3'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm9_extmem'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm9_extmem/../arm9/include -I/w/nb/retail/cardengine/arm9_extmem/../../common/include -I/w/nb/retail/cardengine/arm9_extmem/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm9_extmem/build /w/nb/retail/cardengine/arm9_extmem/build/../cardengine.ld.in cardengine.ld
+cardDma.c
+cardengine.c
+dldi_patcher.c
+exception.c
+io_g6_common.c
+io_m3_common.c
+io_sc_common.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardengine/arm9_extmem/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardengine/arm9_extmem/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardengine/arm9_extmem/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardengine/arm9_extmem/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+exceptionHandler.s
+mpuConfig.s
+my_dldi.s
+linking cardengine_arm9_extmem.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_extmem/build/cardengine_arm9_extmem.elf has a LOAD segment with RWX permissions
+linking cardengine_arm9_extmem.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_extmem/../../nitrofiles_dec/cardengine_arm9_extmem.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm9_extmem.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardengine/arm9_extmem/../../nitrofiles/cardengine_arm9_extmem.lz77'
+
+Done
+rm /w/nb/retail/cardengine/arm9_extmem/../../nitrofiles_dec/cardengine_arm9_extmem.elf
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm9_extmem'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm9_extmem_gsdd'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm9_extmem_gsdd/../arm9/include -I/w/nb/retail/cardengine/arm9_extmem_gsdd/../../common/include -I/w/nb/retail/cardengine/arm9_extmem_gsdd/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm9_extmem_gsdd/build /w/nb/retail/cardengine/arm9_extmem_gsdd/build/../cardengine.ld.in cardengine.ld
+cardDma.c
+cardengine.c
+dldi_patcher.c
+exception.c
+io_g6_common.c
+io_m3_common.c
+io_sc_common.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardengine/arm9_extmem_gsdd/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardengine/arm9_extmem_gsdd/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardengine/arm9_extmem_gsdd/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardengine/arm9_extmem_gsdd/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+exceptionHandler.s
+mpuConfig.s
+my_dldi.s
+linking cardengine_arm9_extmem_gsdd.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_extmem_gsdd/build/cardengine_arm9_extmem_gsdd.elf has a LOAD segment with RWX permissions
+linking cardengine_arm9_extmem_gsdd.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_extmem_gsdd/../../nitrofiles_dec/cardengine_arm9_extmem_gsdd.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm9_extmem_gsdd.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardengine/arm9_extmem_gsdd/../../nitrofiles/cardengine_arm9_extmem_gsdd.lz77'
+
+Done
+rm /w/nb/retail/cardengine/arm9_extmem_gsdd/../../nitrofiles_dec/cardengine_arm9_extmem_gsdd.elf
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm9_extmem_gsdd'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm9_extmem_start'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm9_extmem_start/../arm9/include -I/w/nb/retail/cardengine/arm9_extmem_start/../../common/include -I/w/nb/retail/cardengine/arm9_extmem_start/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm9_extmem_start/build /w/nb/retail/cardengine/arm9_extmem_start/build/../cardengine.ld.in cardengine.ld
+cardDma.c
+cardengine.c
+dldi_patcher.c
+exception.c
+io_g6_common.c
+io_m3_common.c
+io_sc_common.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardengine/arm9_extmem_start/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardengine/arm9_extmem_start/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardengine/arm9_extmem_start/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardengine/arm9_extmem_start/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+exceptionHandler.s
+mpuConfig.s
+my_dldi.s
+linking cardengine_arm9_extmem_start.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_extmem_start/build/cardengine_arm9_extmem_start.elf has a LOAD segment with RWX permissions
+linking cardengine_arm9_extmem_start.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_extmem_start/../../nitrofiles_dec/cardengine_arm9_extmem_start.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm9_extmem_start.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardengine/arm9_extmem_start/../../nitrofiles/cardengine_arm9_extmem_start.lz77'
+
+Done
+rm /w/nb/retail/cardengine/arm9_extmem_start/../../nitrofiles_dec/cardengine_arm9_extmem_start.elf
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm9_extmem_start'
+make[1]: Entering directory '/w/nb/retail/cardengine/arm9_extmem_foto'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardengine/arm9_extmem_foto/../arm9/include -I/w/nb/retail/cardengine/arm9_extmem_foto/../../common/include -I/w/nb/retail/cardengine/arm9_extmem_foto/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardengine/arm9_extmem_foto/build /w/nb/retail/cardengine/arm9_extmem_foto/build/../cardengine.ld.in cardengine.ld
+cardDma.c
+cardengine.c
+dldi_patcher.c
+exception.c
+io_g6_common.c
+io_m3_common.c
+io_sc_common.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardengine/arm9_extmem_foto/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardengine/arm9_extmem_foto/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardengine/arm9_extmem_foto/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardengine/arm9_extmem_foto/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+exceptionHandler.s
+mpuConfig.s
+my_dldi.s
+linking cardengine_arm9_extmem_foto.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_extmem_foto/build/cardengine_arm9_extmem_foto.elf has a LOAD segment with RWX permissions
+linking cardengine_arm9_extmem_foto.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardengine/arm9_extmem_foto/../../nitrofiles_dec/cardengine_arm9_extmem_foto.elf has a LOAD segment with RWX permissions
+built ... cardengine_arm9_extmem_foto.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardengine/arm9_extmem_foto/../../nitrofiles/cardengine_arm9_extmem_foto.lz77'
+
+Done
+rm /w/nb/retail/cardengine/arm9_extmem_foto/../../nitrofiles_dec/cardengine_arm9_extmem_foto.elf
+make[1]: Leaving directory '/w/nb/retail/cardengine/arm9_extmem_foto'
+make[1]: Entering directory '/w/nb/retail/bootloader'
+make[2]: Entering directory '/w/nb/retail/bootloader/build'
+cheat_patch.c
+decompress.c
+dldi_patcher.c
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:145:16: warning: array subscript -83 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  145 |         if (pDH[DO_driverSize] > pAH[DO_allocatedSpace]) {
+      |             ~~~^~~~~~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -83 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloader/source/arm7/dldi_patcher.c:156:16:
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:66:30: warning: array subscript -8 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -32 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:168:12: warning: array subscript -81 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  168 |         pDH[DO_allocatedSpace] = pAH[DO_allocatedSpace];
+      |         ~~~^~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -81 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:137:17: warning: array subscript -24 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  137 |         data_t *pDH = (data_t*)(((u32*)(&__myio_dldi)) - 24);
+      |                 ^~~
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -96 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:192:16: warning: array subscript -82 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  192 |         if (pDH[DO_fixSections] & FIX_ALL) {
+      |             ~~~^~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -82 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloader/source/arm7/dldi_patcher.c:194:76:
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:66:30: warning: array subscript -7 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -28 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloader/source/arm7/dldi_patcher.c:203:20:
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:66:30: warning: array subscript -6 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -24 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloader/source/arm7/dldi_patcher.c:203:76:
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:66:30: warning: array subscript -5 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -20 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloader/source/arm7/dldi_patcher.c:212:20:
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:66:30: warning: array subscript -4 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -16 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloader/source/arm7/dldi_patcher.c:212:75:
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:66:30: warning: array subscript -3 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -12 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+dsi2ds_patches.c
+/w/nb/retail/bootloader/source/arm7/dsi2ds_patches.c: In function 'patchDSiModeToDSMode':
+/w/nb/retail/bootloader/source/arm7/dsi2ds_patches.c:105:20: warning: unused variable 'dsiSaveGetPosition' [-Wunused-variable]
+  105 |         const u32* dsiSaveGetPosition = ce9->patches->dsiSaveGetPosition;
+      |                    ^~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dsi2ds_patches.c:95:20: warning: unused variable 'dsiSaveCheckExists' [-Wunused-variable]
+   95 |         const u32* dsiSaveCheckExists = ce9->patches->dsiSaveCheckExists;
+      |                    ^~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dsi2ds_patches.c:83:19: warning: unused variable 'heapEndMaxForRetail_512KBFreeForDebugAlt' [-Wunused-variable]
+   83 |         const u32 heapEndMaxForRetail_512KBFreeForDebugAlt = extendedMemory ? 0x02700000 : heapEndMaxForRetail;
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dsi2ds_patches.c:80:19: warning: unused variable 'heapEndMaxForRetailMus' [-Wunused-variable]
+   80 |         const u32 heapEndMaxForRetailMus = maxHeapOpen ? heapEndMaxForRetail-0x4000 : heapEnd;
+      |                   ^~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader/source/arm7/dsi2ds_patches.c:79:19: warning: unused variable 'heapEndMaxForRetail32' [-Wunused-variable]
+   79 |         const u32 heapEndMaxForRetail32 = maxHeapOpen ? 0x023FF000 : heapEnd;
+      |                   ^~~~~~~~~~~~~~~~~~~~~
+find_arm7.c
+find_arm9.c
+find_common.c
+hook_arm7.c
+hook_arm9.c
+io_g6_common.c
+io_m3_common.c
+io_sc_common.c
+ips.c
+loading_screen.c
+main.arm7.c
+patch_arm7.c
+patch_arm9.c
+patch_common.c
+card.c
+codec.c
+firmware.c
+i2c.c
+spi.c
+save_patch_universal.c
+save_patch_v1.c
+save_patch_v2.c
+save_patch_v5.c
+errorScreen.arm9.c
+main.arm9.c
+debug_file.c
+my_fat.c
+/w/nb/retail/bootloader/../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/bootloader/../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader/../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/bootloader/../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+asm_apfix.s
+booter.arm7.s
+copyBackCe9.s
+load_crt0.s
+mep_patches.s
+my_dldi.s
+biosCalls.s
+clear_cache.arm9.s
+crt0.arm9.s
+linking load0.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/bootloader/load0.elf has a LOAD segment with RWX permissions
+linking load0.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/bootloader/../nitrofiles_dec/load0.elf has a LOAD segment with RWX permissions
+built ... load0.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/bootloader/../nitrofiles/load0.lz77'
+
+Done
+rm /w/nb/retail/bootloader/../nitrofiles_dec/load0.elf
+make[2]: Leaving directory '/w/nb/retail/bootloader/build'
+make[1]: Leaving directory '/w/nb/retail/bootloader'
+make[1]: Entering directory '/w/nb/retail/bootloader2'
+make[2]: Entering directory '/w/nb/retail/bootloader2/build'
+cheat_patch.c
+decompress.c
+dldi_patcher.c
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:145:16: warning: array subscript -83 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  145 |         if (pDH[DO_driverSize] > pAH[DO_allocatedSpace]) {
+      |             ~~~^~~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -83 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:156:16:
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:66:30: warning: array subscript -8 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -32 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:168:12: warning: array subscript -81 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  168 |         pDH[DO_allocatedSpace] = pAH[DO_allocatedSpace];
+      |         ~~~^~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -81 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:137:17: warning: array subscript -24 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  137 |         data_t *pDH = (data_t*)(((u32*)(&__myio_dldi)) - 24);
+      |                 ^~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -96 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:192:16: warning: array subscript -82 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  192 |         if (pDH[DO_fixSections] & FIX_ALL) {
+      |             ~~~^~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -82 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:194:76:
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:66:30: warning: array subscript -7 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -28 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:203:20:
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:66:30: warning: array subscript -6 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -24 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:203:76:
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:66:30: warning: array subscript -5 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -20 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:212:20:
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:66:30: warning: array subscript -4 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -16 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:212:75:
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:66:30: warning: array subscript -3 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dldi_patcher.c:98:18: note: at offset -12 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+dsi2ds_patches.c
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dsi2ds_patches.c: In function 'patchDSiModeToDSMode':
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dsi2ds_patches.c:94:20: warning: unused variable 'ndmaCopy' [-Wunused-variable]
+   94 |         const u32* ndmaCopy = ce9->patches->ndmaCopy;
+      |                    ^~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dsi2ds_patches.c:88:19: warning: unused variable 'wirelessReturnCodeThumb' [-Wunused-variable]
+   88 |         const u16 wirelessReturnCodeThumb = wirelessCodeInVram ? 0x2000 : 0x2001; // movs r0, #wirelessCodeInVram ? 0 : 1
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dsi2ds_patches.c:84:19: warning: unused variable 'heapEndMaxForRetail2_512KBFreeForDebugAlt' [-Wunused-variable]
+   84 |         const u32 heapEndMaxForRetail2_512KBFreeForDebugAlt = extendedMemory ? 0x02700000 : heapEndMaxForRetail2;
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dsi2ds_patches.c:83:19: warning: unused variable 'heapEndMaxForRetail_512KBFreeForDebugAlt' [-Wunused-variable]
+   83 |         const u32 heapEndMaxForRetail_512KBFreeForDebugAlt = extendedMemory ? 0x02700000 : heapEndMaxForRetail;
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dsi2ds_patches.c:75:19: warning: unused variable 'heapEnd8MBHack' [-Wunused-variable]
+   75 |         const u32 heapEnd8MBHack = extendedMemory ? heapEnd : heapEndRetail+0x400000; // extendedMemory ? #0x27B0000 : #0x27E0000 (mirrors to 0x23E0000 on retail DS units)
+      |                   ^~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dsi2ds_patches.c:50:21: warning: unused variable 'dsiRequiredMsg' [-Wunused-variable]
+   50 |         const char* dsiRequiredMsg = "A Nintendo DSi is required to use this feature.";
+      |                     ^~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dsi2ds_patches.c:49:21: warning: unused variable 'dataPrv' [-Wunused-variable]
+   49 |         const char* dataPrv = "dataPrv:";
+      |                     ^~~~~~~
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dsi2ds_patches.c: At top level:
+/w/nb/retail/bootloader2/../bootloader/source/arm7/dsi2ds_patches.c:31:13: warning: 'patchMsg16' defined but not used [-Wunused-function]
+   31 | static void patchMsg16(u32 addr, const char* msg) {
+      |             ^~~~~~~~~~
+find_arm7.c
+find_arm9.c
+find_common.c
+hook_arm7.c
+hook_arm9.c
+io_g6_common.c
+io_m3_common.c
+io_sc_common.c
+ips.c
+loading_screen.c
+main.arm7.c
+patch_arm7.c
+patch_arm9.c
+patch_common.c
+card.c
+codec.c
+firmware.c
+i2c.c
+spi.c
+save_patch_universal.c
+save_patch_v1.c
+save_patch_v2.c
+save_patch_v5.c
+errorScreen.arm9.c
+main.arm9.c
+debug_file.c
+my_fat.c
+/w/nb/retail/bootloader2/../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/bootloader2/../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloader2/../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/bootloader2/../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+asm_apfix.s
+booter.arm7.s
+copyBackCe9.s
+load_crt0.s
+mep_patches.s
+my_dldi.s
+biosCalls.s
+clear_cache.arm9.s
+crt0.arm9.s
+linking load2.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/bootloader2/load2.elf has a LOAD segment with RWX permissions
+linking load2.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/bootloader2/../nitrofiles_dec/load2.elf has a LOAD segment with RWX permissions
+built ... load2.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/bootloader2/../nitrofiles/load2.lz77'
+
+Done
+rm /w/nb/retail/bootloader2/../nitrofiles_dec/load2.elf
+make[2]: Leaving directory '/w/nb/retail/bootloader2/build'
+make[1]: Leaving directory '/w/nb/retail/bootloader2'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm7'
+make[2]: Entering directory '/w/nb/retail/cardenginei/arm7/build'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm7/include -I/w/nb/retail/cardenginei/arm7/include/patcher -I/w/nb/retail/cardenginei/arm7/../../common/include -I/w/nb/retail/cardenginei/arm7/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm7/build /w/nb/retail/cardenginei/arm7/build/../cardengine.ld.in cardengine.ld
+cardengine.c
+clock.c
+inGameMenu.c
+decompress.c
+find_arm7.c
+find_arm9.c
+find_common.c
+hook_arm7.c
+hook_arm9.c
+patch_arm7.c
+patch_arm9.c
+save_patch_universal.c
+save_patch_v1.c
+save_patch_v2.c
+save_patch_v5.c
+i2c.c
+spi.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardenginei/arm7/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardenginei/arm7/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardenginei/arm7/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+my_dldi.s
+util.s
+biosCalls.s
+linking cardenginei_arm7.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm7/build/cardenginei_arm7.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm7.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm7/../../nitrofiles_dec/cardenginei_arm7.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm7.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm7/../../nitrofiles/cardenginei_arm7.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm7/../../nitrofiles_dec/cardenginei_arm7.elf
+make[2]: Leaving directory '/w/nb/retail/cardenginei/arm7/build'
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm7'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm7_alt'
+make[2]: Entering directory '/w/nb/retail/cardenginei/arm7_alt/build'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm7_alt/../arm7/include -I/w/nb/retail/cardenginei/arm7_alt/../arm7/include/patcher -I/w/nb/retail/cardenginei/arm7_alt/../../common/include -I/w/nb/retail/cardenginei/arm7_alt/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm7_alt/build /w/nb/retail/cardenginei/arm7_alt/build/../cardengine.ld.in cardengine.ld
+cardengine.c
+clock.c
+inGameMenu.c
+decompress.c
+find_arm7.c
+find_arm9.c
+find_common.c
+hook_arm7.c
+hook_arm9.c
+patch_arm7.c
+patch_arm9.c
+save_patch_universal.c
+save_patch_v1.c
+save_patch_v2.c
+save_patch_v5.c
+i2c.c
+spi.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardenginei/arm7_alt/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardenginei/arm7_alt/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_alt/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardenginei/arm7_alt/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+my_dldi.s
+util.s
+biosCalls.s
+linking cardenginei_arm7_alt.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm7_alt/build/cardenginei_arm7_alt.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm7_alt.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm7_alt/../../nitrofiles_dec/cardenginei_arm7_alt.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm7_alt.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm7_alt/../../nitrofiles/cardenginei_arm7_alt.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm7_alt/../../nitrofiles_dec/cardenginei_arm7_alt.elf
+make[2]: Leaving directory '/w/nb/retail/cardenginei/arm7_alt/build'
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm7_alt'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm7_twlsdk'
+make[2]: Entering directory '/w/nb/retail/cardenginei/arm7_twlsdk/build'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm7_twlsdk/include_ext -I/w/nb/retail/cardenginei/arm7_twlsdk/../arm7/include -I/w/nb/retail/cardenginei/arm7_twlsdk/../../common/include -I/w/nb/retail/cardenginei/arm7_twlsdk/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm7_twlsdk/build /w/nb/retail/cardenginei/arm7_twlsdk/build/../cardengine.ld.in cardengine.ld
+dldi_patcher.c
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:129:16: warning: array subscript -83 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  129 |         if (pDH[DO_driverSize] > pAH[DO_allocatedSpace]) {
+      |             ~~~^~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -83 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:140:16:
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -8 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -32 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:148:12: warning: array subscript -81 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  148 |         pDH[DO_allocatedSpace] = pAH[DO_allocatedSpace];
+      |         ~~~^~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -81 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:121:17: warning: array subscript -24 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  121 |         data_t *pDH = (data_t*)(((u32*)(&__myio_dldi)) - 24);
+      |                 ^~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -96 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:172:16: warning: array subscript -82 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  172 |         if (pDH[DO_fixSections] & FIX_ALL) {
+      |             ~~~^~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -82 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:174:76:
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -7 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -28 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:183:20:
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -6 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -24 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:183:76:
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -5 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -20 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:192:20:
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -4 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -16 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:192:75:
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -3 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -12 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:201:17:
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -2 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -8 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:201:64:
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -1 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -4 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+cardengine.c
+clock.c
+inGameMenu.c
+i2c.c
+spi.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardenginei/arm7_twlsdk/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardenginei/arm7_twlsdk/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardenginei/arm7_twlsdk/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+my_dldi.s
+util.s
+biosCalls.s
+linking cardenginei_arm7_twlsdk.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm7_twlsdk/build/cardenginei_arm7_twlsdk.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm7_twlsdk.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm7_twlsdk/../../nitrofiles_dec/cardenginei_arm7_twlsdk.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm7_twlsdk.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm7_twlsdk/../../nitrofiles/cardenginei_arm7_twlsdk.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm7_twlsdk/../../nitrofiles_dec/cardenginei_arm7_twlsdk.elf
+make[2]: Leaving directory '/w/nb/retail/cardenginei/arm7_twlsdk/build'
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm7_twlsdk'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm7_twlsdk3'
+make[2]: Entering directory '/w/nb/retail/cardenginei/arm7_twlsdk3/build'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/include_ext -I/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7/include -I/w/nb/retail/cardenginei/arm7_twlsdk3/../../common/include -I/w/nb/retail/cardenginei/arm7_twlsdk3/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm7_twlsdk3/build /w/nb/retail/cardenginei/arm7_twlsdk3/build/../cardengine.ld.in cardengine.ld
+dldi_patcher.c
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:129:16: warning: array subscript -83 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  129 |         if (pDH[DO_driverSize] > pAH[DO_allocatedSpace]) {
+      |             ~~~^~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -83 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:140:16:
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -8 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -32 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:148:12: warning: array subscript -81 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  148 |         pDH[DO_allocatedSpace] = pAH[DO_allocatedSpace];
+      |         ~~~^~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -81 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:121:17: warning: array subscript -24 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  121 |         data_t *pDH = (data_t*)(((u32*)(&__myio_dldi)) - 24);
+      |                 ^~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -96 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:172:16: warning: array subscript -82 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  172 |         if (pDH[DO_fixSections] & FIX_ALL) {
+      |             ~~~^~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -82 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:174:76:
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -7 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -28 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:183:20:
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -6 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -24 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:183:76:
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -5 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -20 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:192:20:
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -4 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -16 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:192:75:
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -3 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -12 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:201:17:
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -2 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -8 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:201:64:
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:66:30: warning: array subscript -1 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/cardenginei/arm7_twlsdk3/../arm7_twlsdk/source_ext/dldi_patcher.c:98:18: note: at offset -4 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+cardengine.c
+clock.c
+inGameMenu.c
+i2c.c
+spi.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardenginei/arm7_twlsdk3/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardenginei/arm7_twlsdk3/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_twlsdk3/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardenginei/arm7_twlsdk3/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+my_dldi.s
+util.s
+biosCalls.s
+linking cardenginei_arm7_twlsdk3.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm7_twlsdk3/build/cardenginei_arm7_twlsdk3.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm7_twlsdk3.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm7_twlsdk3/../../nitrofiles_dec/cardenginei_arm7_twlsdk3.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm7_twlsdk3.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm7_twlsdk3/../../nitrofiles/cardenginei_arm7_twlsdk3.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm7_twlsdk3/../../nitrofiles_dec/cardenginei_arm7_twlsdk3.elf
+make[2]: Leaving directory '/w/nb/retail/cardenginei/arm7_twlsdk3/build'
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm7_twlsdk3'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm7_dsiware'
+make[2]: Entering directory '/w/nb/retail/cardenginei/arm7_dsiware/build'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm7_dsiware/include -I/w/nb/retail/cardenginei/arm7_dsiware/../../common/include -I/w/nb/retail/cardenginei/arm7_dsiware/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm7_dsiware/build /w/nb/retail/cardenginei/arm7_dsiware/build/../cardengine.ld.in cardengine.ld
+cardengine.c
+inGameMenu.c
+clock.c
+i2c.c
+spi.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardenginei/arm7_dsiware/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardenginei/arm7_dsiware/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_dsiware/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardenginei/arm7_dsiware/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+my_dldi.s
+util.s
+biosCalls.s
+linking cardenginei_arm7_dsiware.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm7_dsiware/build/cardenginei_arm7_dsiware.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm7_dsiware.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm7_dsiware/../../nitrofiles_dec/cardenginei_arm7_dsiware.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm7_dsiware.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm7_dsiware/../../nitrofiles/cardenginei_arm7_dsiware.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm7_dsiware/../../nitrofiles_dec/cardenginei_arm7_dsiware.elf
+make[2]: Leaving directory '/w/nb/retail/cardenginei/arm7_dsiware/build'
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm7_dsiware'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm7_dsiware3'
+make[2]: Entering directory '/w/nb/retail/cardenginei/arm7_dsiware3/build'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm7_dsiware3/../arm7_dsiware/include -I/w/nb/retail/cardenginei/arm7_dsiware3/../../common/include -I/w/nb/retail/cardenginei/arm7_dsiware3/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm7_dsiware3/build /w/nb/retail/cardenginei/arm7_dsiware3/build/../cardengine.ld.in cardengine.ld
+cardengine.c
+inGameMenu.c
+clock.c
+i2c.c
+spi.c
+debug_file.c
+my_fat.c
+/w/nb/retail/cardenginei/arm7_dsiware3/../../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/cardenginei/arm7_dsiware3/../../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/cardenginei/arm7_dsiware3/../../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/cardenginei/arm7_dsiware3/../../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+card_engine_header.s
+my_dldi.s
+util.s
+biosCalls.s
+linking cardenginei_arm7_dsiware3.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm7_dsiware3/build/cardenginei_arm7_dsiware3.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm7_dsiware3.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm7_dsiware3/../../nitrofiles_dec/cardenginei_arm7_dsiware3.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm7_dsiware3.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm7_dsiware3/../../nitrofiles/cardenginei_arm7_dsiware3.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm7_dsiware3/../../nitrofiles_dec/cardenginei_arm7_dsiware3.elf
+make[2]: Leaving directory '/w/nb/retail/cardenginei/arm7_dsiware3/build'
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm7_dsiware3'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm7_cheat'
+make[2]: Entering directory '/w/nb/retail/cardenginei/arm7_cheat/build'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm7_cheat/include -I/w/nb/retail/cardenginei/arm7_cheat/../../common/include -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm7_cheat/build /w/nb/retail/cardenginei/arm7_cheat/build/../cardengine.ld.in cardengine.ld
+cheat_engine.s
+linking cardenginei_arm7_cheat.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm7_cheat/build/cardenginei_arm7_cheat.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm7_cheat.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm7_cheat/../../nitrofiles/cardenginei_arm7_cheat.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm7_cheat.bin
+rm /w/nb/retail/cardenginei/arm7_cheat/../../nitrofiles/cardenginei_arm7_cheat.elf
+make[2]: Leaving directory '/w/nb/retail/cardenginei/arm7_cheat/build'
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm7_cheat'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm9_colorlut'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm9_colorlut/include -I/w/nb/retail/cardenginei/arm9_colorlut/../../common/include -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm9_colorlut/build /w/nb/retail/cardenginei/arm9_colorlut/build/../cardengine.ld.in cardengine.ld
+cardengine.c
+card_engine_header.s
+linking cardenginei_arm9_colorlut.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_colorlut/build/cardenginei_arm9_colorlut.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm9_colorlut.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_colorlut/../../nitrofiles/cardenginei_arm9_colorlut.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm9_colorlut.bin
+rm /w/nb/retail/cardenginei/arm9_colorlut/../../nitrofiles/cardenginei_arm9_colorlut.elf
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm9_colorlut'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm9_igm'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm9_igm/include -I/w/nb/retail/cardenginei/arm9_igm/../../common/include -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm9_igm/build /w/nb/retail/cardenginei/arm9_igm/build/../cardengine.ld.in cardengine.ld
+exception.c
+inGameMenu.c
+hex.c
+nds_header.c
+tonccpy.c
+biosCalls.s
+card_engine_header.s
+cpsr.s
+dcache.s
+linking cardenginei_arm9_igm.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_igm/build/cardenginei_arm9_igm.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm9_igm.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_igm/../../nitrofiles_dec/cardenginei_arm9_igm.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm9_igm.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm9_igm/../../nitrofiles/cardenginei_arm9_igm.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm9_igm/../../nitrofiles_dec/cardenginei_arm9_igm.elf
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm9_igm'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm9'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm9/include -I/w/nb/retail/cardenginei/arm9/include_ext -I/w/nb/retail/cardenginei/arm9/../../common/include -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm9/build /w/nb/retail/cardenginei/arm9/build/../cardengine.ld.in cardengine.ld
+cardDma.thumb.c
+cardengine.c
+/w/nb/retail/cardenginei/arm9/source/cardengine.c: In function 'nandWrite':
+/w/nb/retail/cardenginei/arm9/source/cardengine.c:1059:19: warning: unused variable 'savedLen' [-Wunused-variable]
+ 1059 |         const u32 savedLen = len;
+      |                   ^~~~~~~~
+exception.c
+misc.c
+mpuConfig.arm.c
+hex.c
+nds_header.c
+tonccpy.c
+biosCalls.s
+card_engine_header.s
+dcache.s
+exceptionHandler.s
+linking cardenginei_arm9.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9/build/cardenginei_arm9.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm9.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9/../../nitrofiles_dec/cardenginei_arm9.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm9.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm9/../../nitrofiles/cardenginei_arm9.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm9/../../nitrofiles_dec/cardenginei_arm9.elf
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm9'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm9_gsdd'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm9_gsdd/../arm9/include -I/w/nb/retail/cardenginei/arm9_gsdd/../arm9/include_ext -I/w/nb/retail/cardenginei/arm9_gsdd/../../common/include -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm9_gsdd/build /w/nb/retail/cardenginei/arm9_gsdd/build/../cardengine.ld.in cardengine.ld
+cardDma.thumb.c
+cardengine.c
+/w/nb/retail/cardenginei/arm9_gsdd/../arm9/source/cardengine.c: In function 'nandWrite':
+/w/nb/retail/cardenginei/arm9_gsdd/../arm9/source/cardengine.c:1059:19: warning: unused variable 'savedLen' [-Wunused-variable]
+ 1059 |         const u32 savedLen = len;
+      |                   ^~~~~~~~
+exception.c
+misc.c
+mpuConfig.arm.c
+hex.c
+nds_header.c
+tonccpy.c
+biosCalls.s
+card_engine_header.s
+dcache.s
+exceptionHandler.s
+linking cardenginei_arm9_gsdd.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_gsdd/build/cardenginei_arm9_gsdd.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm9_gsdd.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_gsdd/../../nitrofiles_dec/cardenginei_arm9_gsdd.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm9_gsdd.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm9_gsdd/../../nitrofiles/cardenginei_arm9_gsdd.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm9_gsdd/../../nitrofiles_dec/cardenginei_arm9_gsdd.elf
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm9_gsdd'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm9_dldi'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm9_dldi/../arm9/include -I/w/nb/retail/cardenginei/arm9_dldi/../../common/include -I/w/nb/retail/cardenginei/arm9_dldi/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm9_dldi/build /w/nb/retail/cardenginei/arm9_dldi/build/../cardengine.ld.in cardengine.ld
+my_fat.thumb.c
+cardDma.thumb.c
+cardengine.c
+exception.c
+misc.c
+mpuConfig.arm.c
+hex.c
+nds_header.c
+tonccpy.c
+my_dldi.s
+biosCalls.s
+card_engine_header.s
+dcache.s
+exceptionHandler.s
+linking cardenginei_arm9_dldi.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_dldi/build/cardenginei_arm9_dldi.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm9_dldi.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_dldi/../../nitrofiles_dec/cardenginei_arm9_dldi.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm9_dldi.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm9_dldi/../../nitrofiles/cardenginei_arm9_dldi.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm9_dldi/../../nitrofiles_dec/cardenginei_arm9_dldi.elf
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm9_dldi'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm9_gsdd_dldi'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm9_gsdd_dldi/../arm9/include -I/w/nb/retail/cardenginei/arm9_gsdd_dldi/../../common/include -I/w/nb/retail/cardenginei/arm9_gsdd_dldi/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm9_gsdd_dldi/build /w/nb/retail/cardenginei/arm9_gsdd_dldi/build/../cardengine.ld.in cardengine.ld
+my_fat.thumb.c
+cardDma.thumb.c
+cardengine.c
+exception.c
+misc.c
+mpuConfig.arm.c
+hex.c
+nds_header.c
+tonccpy.c
+my_dldi.s
+biosCalls.s
+card_engine_header.s
+dcache.s
+exceptionHandler.s
+linking cardenginei_arm9_gsdd_dldi.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_gsdd_dldi/build/cardenginei_arm9_gsdd_dldi.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm9_gsdd_dldi.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_gsdd_dldi/../../nitrofiles_dec/cardenginei_arm9_gsdd_dldi.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm9_gsdd_dldi.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm9_gsdd_dldi/../../nitrofiles/cardenginei_arm9_gsdd_dldi.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm9_gsdd_dldi/../../nitrofiles_dec/cardenginei_arm9_gsdd_dldi.elf
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm9_gsdd_dldi'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm9_twlsdk'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm9_twlsdk/../arm9/include -I/w/nb/retail/cardenginei/arm9_twlsdk/../arm9/include_ext -I/w/nb/retail/cardenginei/arm9_twlsdk/../../common/include -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm9_twlsdk/build /w/nb/retail/cardenginei/arm9_twlsdk/build/../cardengine.ld.in cardengine.ld
+cardDma.thumb.c
+cardengine.c
+/w/nb/retail/cardenginei/arm9_twlsdk/../arm9/source/cardengine.c: In function 'nandWrite':
+/w/nb/retail/cardenginei/arm9_twlsdk/../arm9/source/cardengine.c:1059:19: warning: unused variable 'savedLen' [-Wunused-variable]
+ 1059 |         const u32 savedLen = len;
+      |                   ^~~~~~~~
+exception.c
+misc.c
+mpuConfig.arm.c
+hex.c
+nds_header.c
+tonccpy.c
+biosCalls.s
+card_engine_header.s
+dcache.s
+exceptionHandler.s
+linking cardenginei_arm9_twlsdk.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_twlsdk/build/cardenginei_arm9_twlsdk.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm9_twlsdk.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_twlsdk/../../nitrofiles_dec/cardenginei_arm9_twlsdk.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm9_twlsdk.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm9_twlsdk/../../nitrofiles/cardenginei_arm9_twlsdk.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm9_twlsdk/../../nitrofiles_dec/cardenginei_arm9_twlsdk.elf
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm9_twlsdk'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm9_twlsdk3'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm9_twlsdk3/../arm9/include -I/w/nb/retail/cardenginei/arm9_twlsdk3/../arm9/include_ext -I/w/nb/retail/cardenginei/arm9_twlsdk3/../../common/include -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm9_twlsdk3/build /w/nb/retail/cardenginei/arm9_twlsdk3/build/../cardengine.ld.in cardengine.ld
+cardDma.thumb.c
+cardengine.c
+/w/nb/retail/cardenginei/arm9_twlsdk3/../arm9/source/cardengine.c: In function 'nandWrite':
+/w/nb/retail/cardenginei/arm9_twlsdk3/../arm9/source/cardengine.c:1059:19: warning: unused variable 'savedLen' [-Wunused-variable]
+ 1059 |         const u32 savedLen = len;
+      |                   ^~~~~~~~
+exception.c
+misc.c
+mpuConfig.arm.c
+hex.c
+nds_header.c
+tonccpy.c
+biosCalls.s
+card_engine_header.s
+dcache.s
+exceptionHandler.s
+linking cardenginei_arm9_twlsdk3.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_twlsdk3/build/cardenginei_arm9_twlsdk3.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm9_twlsdk3.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_twlsdk3/../../nitrofiles_dec/cardenginei_arm9_twlsdk3.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm9_twlsdk3.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm9_twlsdk3/../../nitrofiles/cardenginei_arm9_twlsdk3.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm9_twlsdk3/../../nitrofiles_dec/cardenginei_arm9_twlsdk3.elf
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm9_twlsdk3'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm9_twlsdk_dldi'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm9_twlsdk_dldi/../arm9/include -I/w/nb/retail/cardenginei/arm9_twlsdk_dldi/../../common/include -I/w/nb/retail/cardenginei/arm9_twlsdk_dldi/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm9_twlsdk_dldi/build /w/nb/retail/cardenginei/arm9_twlsdk_dldi/build/../cardengine.ld.in cardengine.ld
+my_fat.thumb.c
+cardDma.thumb.c
+cardengine.c
+exception.c
+misc.c
+mpuConfig.arm.c
+hex.c
+nds_header.c
+tonccpy.c
+my_dldi.s
+biosCalls.s
+card_engine_header.s
+dcache.s
+exceptionHandler.s
+linking cardenginei_arm9_twlsdk_dldi.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_twlsdk_dldi/build/cardenginei_arm9_twlsdk_dldi.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm9_twlsdk_dldi.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_twlsdk_dldi/../../nitrofiles_dec/cardenginei_arm9_twlsdk_dldi.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm9_twlsdk_dldi.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm9_twlsdk_dldi/../../nitrofiles/cardenginei_arm9_twlsdk_dldi.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm9_twlsdk_dldi/../../nitrofiles_dec/cardenginei_arm9_twlsdk_dldi.elf
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm9_twlsdk_dldi'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm9_twlsdk3_dldi'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm9_twlsdk3_dldi/../arm9/include -I/w/nb/retail/cardenginei/arm9_twlsdk3_dldi/../../common/include -I/w/nb/retail/cardenginei/arm9_twlsdk3_dldi/../../common/include_fat -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm9_twlsdk3_dldi/build /w/nb/retail/cardenginei/arm9_twlsdk3_dldi/build/../cardengine.ld.in cardengine.ld
+my_fat.thumb.c
+cardDma.thumb.c
+cardengine.c
+exception.c
+misc.c
+mpuConfig.arm.c
+hex.c
+nds_header.c
+tonccpy.c
+my_dldi.s
+biosCalls.s
+card_engine_header.s
+dcache.s
+exceptionHandler.s
+linking cardenginei_arm9_twlsdk3_dldi.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_twlsdk3_dldi/build/cardenginei_arm9_twlsdk3_dldi.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm9_twlsdk3_dldi.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_twlsdk3_dldi/../../nitrofiles_dec/cardenginei_arm9_twlsdk3_dldi.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm9_twlsdk3_dldi.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm9_twlsdk3_dldi/../../nitrofiles/cardenginei_arm9_twlsdk3_dldi.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm9_twlsdk3_dldi/../../nitrofiles_dec/cardenginei_arm9_twlsdk3_dldi.elf
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm9_twlsdk3_dldi'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm9_dsiware'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm9_dsiware/include -I/w/nb/retail/cardenginei/arm9_dsiware/include_ext -I/w/nb/retail/cardenginei/arm9_dsiware/../../common/include -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm9_dsiware/build /w/nb/retail/cardenginei/arm9_dsiware/build/../cardengine.ld.in cardengine.ld
+cardengine.c
+exception.c
+hex.c
+nds_header.c
+tonccpy.c
+biosCalls.s
+card_engine_header.s
+exceptionHandler.s
+mpuConfig.s
+linking cardenginei_arm9_dsiware.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_dsiware/build/cardenginei_arm9_dsiware.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm9_dsiware.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_dsiware/../../nitrofiles_dec/cardenginei_arm9_dsiware.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm9_dsiware.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm9_dsiware/../../nitrofiles/cardenginei_arm9_dsiware.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm9_dsiware/../../nitrofiles_dec/cardenginei_arm9_dsiware.elf
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm9_dsiware'
+make[1]: Entering directory '/w/nb/retail/cardenginei/arm9_dsiware3'
+arm-none-eabi-cpp -P -I/w/nb/retail/cardenginei/arm9_dsiware3/../arm9_dsiware/include -I/w/nb/retail/cardenginei/arm9_dsiware3/../arm9_dsiware/include_ext -I/w/nb/retail/cardenginei/arm9_dsiware3/../../common/include -I/opt/devkitpro/libnds/include -I/w/nb/retail/cardenginei/arm9_dsiware3/build /w/nb/retail/cardenginei/arm9_dsiware3/build/../cardengine.ld.in cardengine.ld
+cardengine.c
+exception.c
+hex.c
+nds_header.c
+tonccpy.c
+biosCalls.s
+card_engine_header.s
+exceptionHandler.s
+mpuConfig.s
+linking cardenginei_arm9_dsiware3.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_dsiware3/build/cardenginei_arm9_dsiware3.elf has a LOAD segment with RWX permissions
+linking cardenginei_arm9_dsiware3.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/cardenginei/arm9_dsiware3/../../nitrofiles_dec/cardenginei_arm9_dsiware3.elf has a LOAD segment with RWX permissions
+built ... cardenginei_arm9_dsiware3.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/cardenginei/arm9_dsiware3/../../nitrofiles/cardenginei_arm9_dsiware3.lz77'
+
+Done
+rm /w/nb/retail/cardenginei/arm9_dsiware3/../../nitrofiles_dec/cardenginei_arm9_dsiware3.elf
+make[1]: Leaving directory '/w/nb/retail/cardenginei/arm9_dsiware3'
+make[1]: Entering directory '/w/nb/retail/bootloaderi'
+make[2]: Entering directory '/w/nb/retail/bootloaderi/build'
+decompress.c
+dldi_patcher.c
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:129:16: warning: array subscript -83 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  129 |         if (pDH[DO_driverSize] > pAH[DO_allocatedSpace]) {
+      |             ~~~^~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -83 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:145:16:
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:66:30: warning: array subscript -8 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -32 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:153:12: warning: array subscript -81 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  153 |         pDH[DO_allocatedSpace] = pAH[DO_allocatedSpace];
+      |         ~~~^~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -81 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:121:17: warning: array subscript -24 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  121 |         data_t *pDH = (data_t*)(((u32*)(&__myio_dldi)) - 24);
+      |                 ^~~
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -96 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:177:16: warning: array subscript -82 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  177 |         if (pDH[DO_fixSections] & FIX_ALL) {
+      |             ~~~^~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -82 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:179:76:
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:66:30: warning: array subscript -7 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -28 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:188:20:
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:66:30: warning: array subscript -6 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -24 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:188:76:
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:66:30: warning: array subscript -5 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -20 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:197:20:
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:66:30: warning: array subscript -4 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -16 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:197:75:
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:66:30: warning: array subscript -3 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -12 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+find_arm7.c
+find_arm9.c
+find_common.c
+hook_arm7.c
+hook_arm9.c
+ips.c
+loading_screen.c
+main.arm7.c
+patch_arm7.c
+patch_arm9.c
+patch_common.c
+/w/nb/retail/bootloaderi/source/arm7/patch_common.c: In function 'dsiWarePatch':
+/w/nb/retail/bootloaderi/source/arm7/patch_common.c:74:20: warning: unused variable 'dsiSaveGetPosition' [-Wunused-variable]
+   74 |         const u32* dsiSaveGetPosition = ce9->patches->dsiSaveGetPosition;
+      |                    ^~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/patch_common.c:64:20: warning: unused variable 'dsiSaveCheckExists' [-Wunused-variable]
+   64 |         const u32* dsiSaveCheckExists = ce9->patches->dsiSaveCheckExists;
+      |                    ^~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/patch_common.c: In function 'patchBinary':
+/w/nb/retail/bootloaderi/source/arm7/patch_common.c:15864:20: warning: unused variable 'dsiSaveOpenR' [-Wunused-variable]
+15864 |         const u32* dsiSaveOpenR = ce9->patches->dsiSaveOpenR;
+      |                    ^~~~~~~~~~~~
+/w/nb/retail/bootloaderi/source/arm7/patch_common.c:15861:20: warning: unused variable 'dsiSaveGetInfo' [-Wunused-variable]
+15861 |         const u32* dsiSaveGetInfo = ce9->patches->dsiSaveGetInfo;
+      |                    ^~~~~~~~~~~~~~
+card.c
+codec.c
+firmware.c
+i2c.c
+spi.c
+save_patch_universal.c
+save_patch_v1.c
+save_patch_v2.c
+save_patch_v5.c
+errorScreen.arm9.c
+main.arm9.c
+debug_file.c
+my_fat.c
+/w/nb/retail/bootloaderi/../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/bootloaderi/../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi/../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/bootloaderi/../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+booter.arm7.s
+gbaAddrToDsi.s
+load_crt0.s
+my_dldi.s
+biosCalls.s
+clear_cache.arm9.s
+crt0.arm9.s
+linking loadi0.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/bootloaderi/loadi0.elf has a LOAD segment with RWX permissions
+linking loadi0.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/bootloaderi/../nitrofiles_dec/loadi0.elf has a LOAD segment with RWX permissions
+built ... loadi0.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/bootloaderi/../nitrofiles/loadi0.lz77'
+
+Done
+rm /w/nb/retail/bootloaderi/../nitrofiles_dec/loadi0.elf
+make[2]: Leaving directory '/w/nb/retail/bootloaderi/build'
+make[1]: Leaving directory '/w/nb/retail/bootloaderi'
+make[1]: Entering directory '/w/nb/retail/bootloaderi2'
+make[2]: Entering directory '/w/nb/retail/bootloaderi2/build'
+decompress.c
+dldi_patcher.c
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:129:16: warning: array subscript -83 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  129 |         if (pDH[DO_driverSize] > pAH[DO_allocatedSpace]) {
+      |             ~~~^~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -83 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:145:16:
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:66:30: warning: array subscript -8 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -32 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:153:12: warning: array subscript -81 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  153 |         pDH[DO_allocatedSpace] = pAH[DO_allocatedSpace];
+      |         ~~~^~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -81 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:121:17: warning: array subscript -24 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  121 |         data_t *pDH = (data_t*)(((u32*)(&__myio_dldi)) - 24);
+      |                 ^~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -96 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:177:16: warning: array subscript -82 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+  177 |         if (pDH[DO_fixSections] & FIX_ALL) {
+      |             ~~~^~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -82 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:179:76:
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:66:30: warning: array subscript -7 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -28 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:188:20:
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:66:30: warning: array subscript -6 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -24 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:188:76:
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:66:30: warning: array subscript -5 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -20 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:197:20:
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:66:30: warning: array subscript -4 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -16 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+In function 'readAddr',
+    inlined from 'dldiPatchBinary' at /w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:197:75:
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:66:30: warning: array subscript -3 is outside array bounds of 'const u32[1]' {aka 'const long unsigned int[1]'} [-Warray-bounds=]
+   66 |         return ((addr_t*)mem)[offset/sizeof(addr_t)];
+      |                ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c: In function 'dldiPatchBinary':
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/dldi_patcher.c:98:18: note: at offset -12 into object '__myio_dldi' of size 4
+   98 | extern const u32 __myio_dldi;
+      |                  ^~~~~~~~~~~
+find_arm7.c
+find_arm9.c
+find_common.c
+hook_arm7.c
+hook_arm9.c
+ips.c
+loading_screen.c
+main.arm7.c
+patch_arm7.c
+patch_arm9.c
+patch_common.c
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/patch_common.c: In function 'dsiWarePatch':
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/patch_common.c:81:20: warning: unused variable 'korFontFound' [-Wunused-variable]
+   81 |         const bool korFontFound = ((sharedFontRegion == 2 && !gameOnFlashcard && !i2cBricked) || korSharedFont);
+      |                    ^~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/patch_common.c:58:21: warning: unused variable 'dataPrv' [-Wunused-variable]
+   58 |         const char* dataPrv = "dataPrv:";
+      |                     ^~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/patch_common.c:57:21: warning: unused variable 'dataPub' [-Wunused-variable]
+   57 |         const char* dataPub = "dataPub:";
+      |                     ^~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/patch_common.c: In function 'patchBinary':
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/patch_common.c:15871:20: warning: unused variable 'twlFontFound' [-Wunused-variable]
+15871 |         const bool twlFontFound = ((sharedFontRegion == 0 && !gameOnFlashcard) || twlSharedFont);
+      |                    ^~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/patch_common.c:15867:20: warning: unused variable 'dsiSaveSeek' [-Wunused-variable]
+15867 |         const u32* dsiSaveSeek = ce9->patches->dsiSaveSeek;
+      |                    ^~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/patch_common.c:15866:20: warning: unused variable 'dsiSaveGetLength' [-Wunused-variable]
+15866 |         const u32* dsiSaveGetLength = ce9->patches->dsiSaveGetLength;
+      |                    ^~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/patch_common.c:15861:20: warning: unused variable 'dsiSaveGetInfo' [-Wunused-variable]
+15861 |         const u32* dsiSaveGetInfo = ce9->patches->dsiSaveGetInfo;
+      |                    ^~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/patch_common.c:15860:20: warning: unused variable 'dsiSaveDelete' [-Wunused-variable]
+15860 |         const u32* dsiSaveDelete = ce9->patches->dsiSaveDelete;
+      |                    ^~~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../bootloaderi/source/arm7/patch_common.c:15858:20: warning: unused variable 'dsiSaveGetResultCode' [-Wunused-variable]
+15858 |         const u32* dsiSaveGetResultCode = ce9->patches->dsiSaveGetResultCode;
+      |                    ^~~~~~~~~~~~~~~~~~~~
+card.c
+codec.c
+firmware.c
+i2c.c
+spi.c
+save_patch_universal.c
+save_patch_v1.c
+save_patch_v2.c
+save_patch_v5.c
+errorScreen.arm9.c
+main.arm9.c
+debug_file.c
+my_fat.c
+/w/nb/retail/bootloaderi2/../common/source/my_fat.c: In function 'buildFatTableCache':
+/w/nb/retail/bootloaderi2/../common/source/my_fat.c:1784:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1784 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+/w/nb/retail/bootloaderi2/../common/source/my_fat.c: In function 'buildFatTableCacheCompressed':
+/w/nb/retail/bootloaderi2/../common/source/my_fat.c:1838:20: warning: unused variable 'lastClusterCacheUsedBak' [-Wunused-variable]
+ 1838 |         const u32* lastClusterCacheUsedBak = lastClusterCacheUsed;
+      |                    ^~~~~~~~~~~~~~~~~~~~~~~
+my_sd.c
+my_sdmmc.c
+hex.c
+nds_header.c
+tonccpy.c
+booter.arm7.s
+gbaAddrToDsi.s
+load_crt0.s
+my_dldi.s
+biosCalls.s
+clear_cache.arm9.s
+crt0.arm9.s
+linking loadi2.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/bootloaderi2/loadi2.elf has a LOAD segment with RWX permissions
+linking loadi2.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/bootloaderi2/../nitrofiles_dec/loadi2.elf has a LOAD segment with RWX permissions
+built ... loadi2.bin
+
+LZSS - (c) CUE 2011
+LZSS coding for Nintendo GBA/DS
+
+- encoding '/w/nb/retail/bootloaderi2/../nitrofiles/loadi2.lz77'
+
+Done
+rm /w/nb/retail/bootloaderi2/../nitrofiles_dec/loadi2.elf
+make[2]: Leaving directory '/w/nb/retail/bootloaderi2/build'
+make[1]: Leaving directory '/w/nb/retail/bootloaderi2'
+make[1]: Entering directory '/w/nb/retail/preLoadSettings'
+python3 pack.py files-mep -o ../nitrofiles/preLoadSettingsMEP.pck
+python3 pack.py files-dsi -o ../nitrofiles/preLoadSettingsDSi.pck
+python3 pack.py files-3ds -o ../nitrofiles/preLoadSettings3DS.pck
+make[1]: Leaving directory '/w/nb/retail/preLoadSettings'
+make[1]: Entering directory '/w/nb/retail/apfix'
+python3 pack.py files files/cht -o ../nitrofiles/apfix.pck
+make[1]: Leaving directory '/w/nb/retail/apfix'
+make[1]: Entering directory '/w/nb/retail/apfixPostCardRead'
+linking apfixPostCardRead.elf
+built ... apfixPostCardRead.pck
+rm /w/nb/retail/apfixPostCardRead/../nitrofiles/apfixPostCardRead.elf
+make[1]: Leaving directory '/w/nb/retail/apfixPostCardRead'
+make[1]: Entering directory '/w/nb/retail/mobiclipOffsets'
+python3 pack.py files -o ../nitrofiles/mobiclipOffsets.pck
+make[1]: Leaving directory '/w/nb/retail/mobiclipOffsets'
+make[1]: Entering directory '/w/nb/retail/dsi2dsSavePatches'
+python3 pack.py files -o ../nitrofiles/dsi2dsSavePatches.pck
+make[1]: Leaving directory '/w/nb/retail/dsi2dsSavePatches'
+make[1]: Entering directory '/w/nb/retail/arm9'
+conf_sd.cpp
+main.cpp
+pck_load.cpp
+text.cpp
+exptools.cpp
+fetch.cpp
+flush.cpp
+refresh.cpp
+set.cpp
+lzss.c
+lzx.c
+/w/nb/retail/arm9/source/lzx.c: In function 'LZX_DecodeFromFile':
+/w/nb/retail/arm9/source/lzx.c:135:25: warning: operation on 'raw' may be undefined [-Wsequence-point]
+  135 |       while (len--) *raw++ = *(raw - pos);
+      |                      ~~~^~
+/w/nb/retail/arm9/source/lzx.c:79:9: warning: 'flags' may be used uninitialized [-Wmaybe-uninitialized]
+   79 |     if (!(flags & mask)) {
+      |         ^~~~~~~~~~~~~~~
+/w/nb/retail/arm9/source/lzx.c:58:18: note: 'flags' was declared here
+   58 |   unsigned char  flags, mask;
+      |                  ^~~~~
+my_sd.c
+nds_loader_arm9.c
+nitrofs.c
+u128_math.c
+io_g6_common.c
+io_m3_common.c
+io_sc_common.c
+aes.c
+dsi.c
+f_xy.c
+crypto.c
+nandio.c
+sector0.c
+utils.c
+bignum.c
+mbedtls_aes.c
+rsa.c
+hex.c
+nds_header.c
+tonccpy.c
+my_dldi.s
+linking nds-bootstrap.elf
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: /opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/lib/libstdc++.a(guard.o): in function `__cxa_guard_acquire':
+(.text.__cxa_guard_acquire+0xc): warning: This implementation of __sync_synchronize is a stub with no effect.  Relink with
+  -specs=sync-{none,dmb,cp15dmb}.specs
+to specify exactly which barrier format to use and avoid this warning
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: /opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/lib/libstdc++.a(guard.o): note: the message above does not take linker garbage collection into account
+/opt/devkitpro/devkitARM/bin/../lib/gcc/arm-none-eabi/14.2.0/../../../../arm-none-eabi/bin/ld: warning: /w/nb/retail/arm9/nds-bootstrap.elf has a LOAD segment with RWX permissions
+make[1]: Leaving directory '/w/nb/retail/arm9'
+ndstool	-c /w/nb/retail/bin/nds-bootstrap.nds -7 arm7/nds-bootstrap.elf -9 arm9/nds-bootstrap.elf -d nitrofiles \
+		-b /w/nb/retail/assets/icon.bmp "nds-bootstrap;ahezard & Rocket Robz" \
+		-g KBSE 01 "NDSBOOTSTRAP" -z 80040000 -u 00030004 -a 00000138 -p 00000001
+Nintendo DS rom tool 2.3.1 - Jan  8 2024
+by Rafael Vuijk, Dave Murphy, Alexei Karpenko
+make: Leaving directory '/w/nb/retail'
+total 4412
+-rwxr-xr-x 1 runner root   17456 Dec 26 10:49 cardenginei_arm9_igm.bin
+-rwxr-xr-x 1 runner root   76512 Dec 26 10:49 cardenginei_arm9_igm.elf
+-rwxr-xr-x 1 runner root   11009 Dec 26 10:49 cardenginei_arm9_igm.lz77
+-rw-r--r-- 1 runner root   20346 Dec 26 10:49 cardenginei_arm9_igm.map
+-rw-r--r-- 1 runner root  127421 Dec 26 10:49 log.txt
+-rw-r--r-- 1 runner root 2074624 Dec 26 10:49 nds-bootstrap-nightly.nds
+-rw-r--r-- 1 runner root 2072576 Dec 26 10:48 plain.nds
+-rw-r--r-- 1 runner root  130002 Dec 26 10:48 plain.txt
