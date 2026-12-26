@@ -8,7 +8,10 @@
 #include <sys/stat.h>
 
 #define P 300
-#define EXTRAS "/_nds/TWiLightMenu/extras"
+// TWiLight Menu++ and the icons on the HOME Menu (nds-bootstrap forwarders) read the same kind of file.
+// An icon looks in its own folder first, and in TWiLight Menu++'s if there is none.
+#define EXTRAS  "/_nds/TWiLightMenu/extras"
+#define FORWARD "/_nds/ntr-forwarder"
 #define FOLDER "KvC Moonfix"
 HgGame hg_game[HG_GAMES];
 int    hg_games;
@@ -16,11 +19,15 @@ int    hg_games;
 static uint32_t rd(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 static void     wr(uint8_t *p, uint32_t v) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; }
 
-bool hg_menu_there(void)
+static bool exists(const char *a, const char *b) { char p[P]; struct stat s; snprintf(p, P, "%s%s%s", fix_root, a, b); return !stat(p, &s); }
+bool hg_menu_there(void) { return exists("/_nds/TWiLightMenu", ""); }
+bool hg_icons_there(void) { return exists(FORWARD, "/sdcard.nds"); }
+static int folders(const char *out[2])               // where the cheat file belongs
 {
-	char p[P]; struct stat s;
-	snprintf(p, P, "%s/_nds/TWiLightMenu", fix_root);
-	return !stat(p, &s) && S_ISDIR(s.st_mode);
+	int n = 0;
+	if (hg_menu_there()) out[n++] = EXTRAS;
+	if (exists(FORWARD, "/usrcheat.dat") || (!n && hg_icons_there())) out[n++] = FORWARD;
+	return n;
 }
 
 // ---------------------------------------------------------------- reading the game
@@ -365,10 +372,10 @@ static const Entry *entry_of(const HgGame *g)
 	return NULL;
 }
 
-int hg_foreign(void)
+static int foreign_in(const char *dir)
 {
 	char p[P];
-	snprintf(p, P, "%s" EXTRAS "/usrcheat.dat", fix_root);
+	snprintf(p, P, "%s%s/usrcheat.dat", fix_root, dir);
 	FILE *f = fopen(p, "rb");
 	if (!f) return 0;
 	fseek(f, 0, SEEK_END); uint32_t size = ftell(f); rewind(f);
@@ -385,17 +392,22 @@ int hg_foreign(void)
 	return on;
 }
 
-HgResult hg_save(const bool on[HG_MODS])
+int hg_foreign(void)
 {
-	if (!hg_games) return HG_NO_GAME;
+	const char *d[2];
+	int n = folders(d), most = 0;
+	for (int i = 0; i < n; i++) { int k = foreign_in(d[i]); if (k > most) most = k; }
+	return most;
+}
+
+static HgResult save_in(const char *dir, const bool on[HG_MODS])
+{
 	static uint8_t buf[65536];
 	char p[P], t[P], keep[P];
-	snprintf(p, P, "%s/_nds", fix_root); mkdir(p, 0777);
-	snprintf(p, P, "%s/_nds/TWiLightMenu", fix_root); mkdir(p, 0777);
-	snprintf(p, P, "%s" EXTRAS, fix_root); mkdir(p, 0777);
-	snprintf(p, P, "%s" EXTRAS "/usrcheat.dat", fix_root);
-	snprintf(t, P, "%s" EXTRAS "/usrcheat.kvc", fix_root);
-	snprintf(keep, P, "%s" EXTRAS "/usrcheat_before_moonfix.dat", fix_root);
+	snprintf(p, P, "%s%s", fix_root, dir); mkdir(p, 0777);
+	snprintf(p, P, "%s%s/usrcheat.dat", fix_root, dir);
+	snprintf(t, P, "%s%s/usrcheat.kvc", fix_root, dir);
+	snprintf(keep, P, "%s%s/usrcheat_before_moonfix.dat", fix_root, dir);
 	FILE *f = fopen(p, "rb"), *o = NULL;
 	uint32_t size = 0;
 	HgResult r = HG_OK;
@@ -484,5 +496,15 @@ out:
 	if (o) fclose(o);
 	if (f) fclose(f);
 	for (int g = 0; g < HG_GAMES; g++) free(nb[g].b);
+	return r;
+}
+
+HgResult hg_save(const bool on[HG_MODS])
+{
+	const char *d[2];
+	int n = folders(d);
+	if (!hg_games || !n) return HG_NO_GAME;
+	HgResult r = HG_OK;
+	for (int i = 0; i < n && r == HG_OK; i++) r = save_in(d[i], on);
 	return r;
 }

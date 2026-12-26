@@ -13,7 +13,7 @@ TOPDIR ?= $(CURDIR)
 include $(DEVKITARM)/3ds_rules
 
 VERSION_MAJOR	:=	1
-VERSION_MINOR	:=	6
+VERSION_MINOR	:=	7
 VERSION_MICRO	:=	0
 
 TARGET		:=	moonfix

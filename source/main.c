@@ -511,10 +511,11 @@ static void back(bool plugins)
 
 // ------------------------------------------------------- HeartGold
 static const struct { const char *name, *about; } HG_INFO[] = {
+	{ "Icon on the HOME Menu", "" },          // text: hg_explain
 	{ "Real 3D with the slider", "Exists for HeartGold (DS-Stereo3D by esc-world on github.com), but only for the New 3DS and the Korean game. The screen of older 3DS models is controlled differently. Here, use 3D view above." },
 	{ "Sacred Gold", "A changed game: harder, with all 493 Pokemon to catch. By Drayano. You patch your own game with it on a computer. Moonfix checks which of the mods above fit it." },
 };
-#define HG_INFOS 2
+#define HG_INFOS 3
 static Item hitem[HG_GROUPS + HG_MODS + 1 + HG_INFOS];
 static int  hitems, hat, htop;
 static bool hwant[HG_MODS];
@@ -539,7 +540,7 @@ static void hg_load(void)
 		hitem[hitems++] = (Item){ K_HEAD, 0, 0, head[g] };
 		for (int m = HG_GROUP[g].first; m < (g + 1 < HG_GROUPS ? HG_GROUP[g + 1].first : HG_MODS); m++) hitem[hitems++] = (Item){ hg_fits(m) ? K_TICK : K_INFO, 'm', m, HG_MOD[m].name };
 	}
-	hitem[hitems++] = (Item){ K_HEAD, 0, 0, "FROM OTHER AUTHORS" };
+	hitem[hitems++] = (Item){ K_HEAD, 0, 0, "START AND MORE" };
 	for (int i = 0; i < HG_INFOS; i++) hitem[hitems++] = (Item){ K_INFO, 'h', i, HG_INFO[i].name };
 	hat = 1; htop = 0;
 	for (int m = 0; m < HG_MODS; m++) hwant[m] = HG_MOD[m].on;
@@ -571,6 +572,9 @@ static void hg_explain(const char *note)
 				if (o < 0 || (!pass && !hwant[o])) continue;
 				snprintf(red, sizeof red, "%s %s: %s", pass ? "Would interfere with" : hwant[t->i] ? "Warning, with" : "Would interfere with", HG_MOD[o].name, HG_CLASH[c].why);
 			}
+	if (t->what == 'h' && !t->i)
+		about = hg_icons_there() ? "Your 3DS can do it. Homebrew Launcher: open NDS Forwarder Generator, go to your HeartGold file and press A, then Yes. The icon starts the game with the mods ticked here."
+		                         : "Open Universal-Updater, install NDSForwarder and the nds-bootstrap forwarder pack. Then in the Homebrew Launcher open NDS Forwarder Generator, go to your HeartGold file, press A, then Yes. The mods work there too.";
 	int r = *red ? ui_wrap(red, l, 3) : 0;
 	memcpy(keep, l, sizeof keep);
 	int n = ui_wrap(about, l, 6 - r);
@@ -624,11 +628,12 @@ static void hg_install(void)
 	snprintf(a, sizeof a, "%d mods are on. Leave with B, then START.", n);
 	snprintf(b, sizeof b, "Other cheats are also on for this game: %d. If it", others);
 	if (r == HG_OK) {
-		say("HeartGold is ready", a, "Start the game in TWiLight Menu++, not from an", "icon on the HOME Menu. Save in the game first.",
-		    others ? b : "Crash or white screen? Come back here, switch", others ? "crashes, switch those off in TWiLight Menu++." : "everything off and save.", NULL);
+		say("HeartGold is ready", a, hg_icons_there() ? "Start it with its icon on the HOME Menu or in" : "Start it in TWiLight Menu++. For an icon on the",
+		    hg_icons_there() ? "TWiLight Menu++. No icon yet? End of this list." : "HOME Menu, see the end of this list.",
+		    others ? b : "Crash or white screen? Come back here, switch", others ? "crashes, switch those off in the DS menu." : "everything off and save.", NULL);
 		u.red = others ? 0 : 0;
 	} else if (r == HG_DAMAGED)
-		say("The cheat file is damaged", "usrcheat.dat could not be read. It was not changed.", "It is in /_nds/TWiLightMenu/extras on the SD card.", "Rename or delete it, then save here again.", NULL, NULL, NULL);
+		say("The cheat file is damaged", "usrcheat.dat could not be read. It was not changed.", "It is in /_nds/TWiLightMenu/extras or /_nds/ntr-forwarder.", "Rename or delete it, then save here again.", NULL, NULL, NULL);
 	else say("Could not be saved", "The SD card is full or could not be written.", "Your old cheat file was kept.", NULL, NULL, NULL, NULL);
 }
 
@@ -662,7 +667,7 @@ static void hg_page(void)
 		logf_("  %s %s crc %08lx readable %d", hg_game[g].path, hg_game[g].code, (unsigned long)hg_game[g].crc, hg_game[g].readable);
 		for (int m = 0; m < HG_MODS; m++) if (!hg_game[g].fits[m]) logf_("    does not fit: %s", HG_MOD[m].id);
 	}
-	if (!menu) { hg_wait("TWiLight Menu++ was not found", "The HeartGold mods work with TWiLight Menu++, the", "usual program for DS games on the 3DS.", "Install it with Universal-Updater, start HeartGold", "in it once, then come back."); hg_leave(); return; }
+	if (!menu && !hg_icons_there()) { hg_wait("TWiLight Menu++ was not found", "The HeartGold mods work with TWiLight Menu++ and", "with icons for DS games on the HOME Menu.", "Install it with Universal-Updater, start HeartGold", "in it once, then come back."); hg_leave(); return; }
 	if (!hg_games) { hg_wait("HeartGold was not found", "No HeartGold .nds file is on the SD card.", "Zipped games must be unpacked first. A cartridge", "in the slot cannot be changed.", NULL); hg_leave(); return; }
 	int fit = 0;
 	for (int m = 0; m < HG_MODS; m++) fit += hg_fits(m);
@@ -722,7 +727,7 @@ static int games_page(int at_)                   // -1 = leave
 	while (aptMainLoop()) {
 		if (redraw) {
 			if (!g.chosen) say("Pokemon Ultra Moon", "Choose mods and plugins, or repair the game if it", "crashes.", NULL, "Works with the installed game or the cartridge,", "version 1.2.", NULL);
-			else           say("Pokemon HeartGold", "Always shiny, critical hits, EXP x1000, instant", "eggs, money, text skipping and a 3D view.", NULL, "For the DS game in TWiLight Menu++.", NULL, NULL);
+			else           say("Pokemon HeartGold", "Always shiny, critical hits, EXP x1000, instant", "eggs, fast level-ups, money and a 3D view.", NULL, "From the HOME Menu or in TWiLight Menu++.", NULL, NULL);
 			for (int i = 0; i < 2; i++) {
 				ui_draw_top((Surface){ (u16 *)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL), 400 }, &u);
 				ui_draw_games((Surface){ (u16 *)gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL), 320 }, &g);

@@ -63,7 +63,7 @@ o.append('static const uint32_t DEXEXP[6][101] = {' + ','.join('{' + ','.join(ma
 o.append('static const uint8_t MOVEPP[%d] = {%s};' % (top + 1, ','.join(str(pp.get(i, 1) if i else 0) for i in range(top + 1))))
 q = lambda s: '"%s"' % (s or '').replace('\\', '').replace('"', '')
 o.append('static const char *const MOVENAME[5][%d] = {     // English, French, German, Italian, Spanish' % (top + 1))
-for l in '95687': o.append('{' + ','.join(q(names[l].get(i) or names['9'].get(i)) if i in used else '0' for i in range(top + 1)) + '},')
+for l in '95687': o.append('{' + ','.join(q(names[l].get(i) or names['9'].get(i)) if i in names['9'] else '0' for i in range(top + 1)) + '},')
 o.append('};')
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dex.h'), 'w', encoding='utf-8').write('\n'.join(o) + '\n')
 print(len(rows), 'rows,', len(moves), 'moves to learn,', len(used), 'different; changed since:', {k: v[1] for k, v in ch.items()})

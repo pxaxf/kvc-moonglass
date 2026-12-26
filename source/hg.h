@@ -19,6 +19,7 @@ extern HgGame hg_game[HG_GAMES];
 extern int    hg_games;
 
 bool hg_menu_there(void);                                       // TWiLight Menu++ on the card
+bool hg_icons_there(void);                                      // what icons on the HOME Menu need (nds-bootstrap forwarder pack)
 int  hg_find(void (*step)(void));                               // searches the card, returns the number of games
 bool hg_fits(int mod);                                          // in every game found
 int  hg_foreign(void);                                          // other cheats that are switched on for these games

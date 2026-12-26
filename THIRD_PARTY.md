@@ -15,3 +15,5 @@
 
 Build tools, not part of the app: [makerom](https://github.com/3DSGuy/Project_CTR),
 [3ds-bannertool](https://github.com/carstene1ns/3ds-bannertool).
+
+- **PokeAPI** data in `plugin/dex.h`: Copyright (c) 2013-2023 Paul Hallett and PokeAPI contributors, BSD 3-clause, see `LICENSES/PokeAPI.txt`.

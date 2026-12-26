@@ -31,6 +31,14 @@ assert [x for x in twl('de') if '[x]' in x] == ['  [x] Always shiny', '  [x] Mon
 assert open(X + 'usrcheat_before_moonfix.dat', 'rb').read() == orig
 assert tool('shiny', 'money') == 'foreign on 2, save 0' and len(open(P, 'rb').read()) == len(one)      # does not grow
 assert tool() == 'foreign on 2, save 0' and sum('[x]' in x for x in twl('us')) == 2 and open(X + 'usrcheat_before_moonfix.dat', 'rb').read() == orig
+# icons on the HOME Menu: their own file is filled as well, or alone if there is no TWiLight Menu++
+F = C + '/_nds/ntr-forwarder/'; os.makedirs(F); open(F + 'sdcard.nds', 'w').write('x'); open(P, 'wb').write(orig)
+tool('shiny'); assert not os.path.exists(F + 'usrcheat.dat') and sum('[x]' in x for x in twl('us')) == 3
+open(F + 'usrcheat.dat', 'wb').write(db(games[:20])); assert tool('shiny', 'quick') == 'foreign on 2, save 0'
+own = lambda: subprocess.check_output(['setarch', '-R', TWL, F + 'usrcheat.dat', C + '/roms/us.nds', '/tmp/x.bin']).decode().splitlines()
+assert [x for x in own() if '[x]' in x] == ['  [x] Always shiny', '  [x] Fast level-ups'] and sum('[x]' in x for x in twl('us')) == 4 and len(read(F + 'usrcheat.dat')) == 22
+os.remove(F + 'usrcheat.dat'); os.rename(C + '/_nds/TWiLightMenu', C + '/away'); assert tool('money') == 'foreign on 0, save 0' and sum('[x]' in x for x in own()) == 1 and not os.path.exists(C + '/_nds/TWiLightMenu')
+shutil.rmtree(F); assert tool('money').endswith('save 1'); os.rename(C + '/away', C + '/_nds/TWiLightMenu')
 for bad in (orig[:300], b'garbage' * 99, orig[:0x108] + struct.pack('<I', 9) + orig[0x10C:]):            # damaged: left alone
     open(P, 'wb').write(bad); assert tool('shiny').endswith('save 3') and open(P, 'rb').read() == bad
 print('database: others survive, no growth, damaged files are left alone')

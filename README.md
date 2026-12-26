@@ -12,7 +12,7 @@ In FBI: **Remote Install**, **Scan QR Code**. Open Moonfix and press **A**.
 **L** opens the list of mods and plugins. **A** ticks a line, **START** saves, installs and switches the Plugin
 Loader on. Luma3DS loads one plugin per game, so choose one of:
 
-- **KvC Moon Mods** (`plugin/`, GPL-3.0): 42 mods, ticked in the list and on as soon as the game starts
+- **KvC Moon Mods** (`plugin/`, GPL-3.0): 43 mods, ticked in the list and on as soon as the game starts
   (`/3ds/moonfix/mods.txt`). **SELECT** in the game opens a menu to switch them.
 - [Alolan CTRPluginFramework](https://github.com/biometrix76/AlolanCTRPluginFramework) by biometrix76 (GPL-3.0)
 - [Multi-Pokemon Framework](https://github.com/semaj14/Multi-PokemonFramework) by semaj14 (GPL-3.0)
@@ -47,7 +47,16 @@ Everything here is MIT licensed, except for the parts in [THIRD_PARTY.md](THIRD_
 Moonfix finds HeartGold (`.nds`) on the SD card, unpacks its code in memory, looks for the places the chosen mods change and writes
 fitting Action Replay codes to `/_nds/TWiLightMenu/extras/usrcheat.dat`, in a folder "KvC Moonfix". Codes for other games, and other codes
 for HeartGold, stay. The first time, the old file is kept as `usrcheat_before_moonfix.dat`. The game file itself is never changed.
-Because the places are searched for, no addresses per language are needed; a mod whose place is not found stays off.
+The same file is read by icons on the HOME Menu (nds-bootstrap forwarders). Because the places are searched for, no addresses per language are needed; a mod whose place is not found stays off.
 
 `heartgold/mods.py` makes `heartgold/mods.h`. `tests/heartgold` runs every mod through the cheat engine of nds-bootstrap and then
 the changed functions in an ARM emulator. What the functions do was learned from [pret/pokeheartgold](https://github.com/pret/pokeheartgold).
+
+## Fast level-ups
+
+Ultra Moon: with an EXP mod, battles give their normal experience. Three seconds after the battle the plugin gives the rest, all levels in
+one step, and lists the moves of the levels passed (`plugin/levels.h`, tested by `tests/levels_test.cpp`). It writes only if everything it
+reads about a Pokemon fits together. A Pokemon that evolves by level-up stops one point before the next level, because the game lets it
+evolve only after a level-up in battle. Species data: [PokeAPI](https://github.com/PokeAPI/pokeapi) (BSD 3-clause).
+
+HeartGold: the game's own level-up routine raises all levels first and then offers the moves of each.
