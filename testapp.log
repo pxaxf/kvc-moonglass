@@ -1,0 +1,19 @@
++ set -e
+++ dirname plugin/testapp/build.sh
++ cd plugin/testapp
++ G=/opt/devkitpro/devkitARM/bin/arm-none-eabi-gcc
++ A='-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft'
++ /opt/devkitpro/devkitARM/bin/arm-none-eabi-gcc -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft -O2 -D__3DS__ -I/opt/devkitpro/libctru/include source/main.c -specs=3dsx.specs -L/opt/devkitpro/libctru/lib -lctru -lm -o t.elf
+++ LC_ALL=C
+++ grep -obUaP '\x0E\x40\xA0\xE1' t.elf
+++ head -1
+++ cut -d: -f1
++ O=4128
++ printf '\x00\x40\x8E\xE2'
++ dd of=t.elf bs=1 seek=4128 conv=notrunc status=none
++ sed -e 's/^RomFs:/#RomFs:/; s/^  RootPath .*//; s/ReleaseKernelMinor .*/ReleaseKernelMinor : "46"/; s/SystemMode  .*/SystemMode : 80MB/' ../../meta/moonfix.rsf
++ bannertool makebanner -i ../../meta/banner.png -a ../../meta/banner.wav -o t.bnr
+[INFO] Created banner "t.bnr".
++ bannertool makesmdh -s 'Moon Test' -l 'Moon Test' -p KvC -i ../../meta/icon.png -r regionfree -f visible -o t.icn
+[INFO] Created SMDH "t.icn".
++ makerom -f cia -o moontest.cia -target t -exefslogo -rsf t.rsf -elf t.elf -icon t.icn -banner t.bnr '-DAPP_TITLE=Moon Test' -DAPP_PRODUCT_CODE=CTR-P-KVCT -DAPP_UNIQUE_ID=0x1B51 -ver 2080
