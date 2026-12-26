@@ -1,5 +1,6 @@
 #include "gallery.h"
 #include "media.h"
+#include "send.h"
 #include "snd.h"
 #include "ui.h"
 #include <3ds.h>
@@ -145,6 +146,52 @@ static void top_note(const Item *it, const char *why)
 	present(GFX_TOP);
 }
 
+// Shows the QR code and serves the file until B is pressed. False = leave the app.
+static bool send_file(const Item *it, const char *info)
+{
+	SendView v = { .name = base(it->path), .url = "", .part = -1 };
+	SendState st = { 0 };
+	ui_draw_wait(screen(GFX_BOTTOM), "Looking for the Wi-Fi");
+	present(GFX_BOTTOM);
+	const char *why = send_open(it->path, it->kind, &it->date, info);
+	if (!why) {
+		send_state(&st);
+		v.url = st.url;
+		if (!ui_draw_qr(screen(GFX_TOP), st.url)) why = "The QR code could not be made.";
+	}
+	if (why) ui_draw_cover(screen(GFX_TOP), "Send to phone", why);
+	present(GFX_TOP);
+	aptSetSleepAllowed(false);             // a closed lid would end the Wi-Fi
+	bool on = true, back = false;
+	u64 next_ui = 0;
+	while (!back && !paused_by_system && (on = aptMainLoop())) {
+		hidScanInput();
+		u32 down = hidKeysDown();
+		touchPosition tp;
+		if (down & KEY_TOUCH) { hidTouchRead(&tp); back = ui_hit_gallery(tp.px, tp.py) == GB_BACK; }
+		if (down & (KEY_B | KEY_START | KEY_SELECT)) back = true;
+		u64 until = osGetTime() + 12;
+		bool moved = false;
+		while (!why && osGetTime() < until) { if (send_poll()) moved = true; else svcSleepThread(1000000); }
+		if (osGetTime() >= next_ui) {
+			char t[48];
+			next_ui = osGetTime() + 200;
+			send_state(&st);
+			v.part = st.sent && st.size ? (double)st.sent / st.size : -1;
+			if (why) v.status = "Not connected";
+			else if (st.done) v.status = "Sent. Now save it on the phone.";
+			else if (st.sent) { snprintf(t, sizeof t, "Sending: %d %%", (int)(100 * v.part)); v.status = t; }
+			else v.status = st.seen ? "The phone is connected" : "Waiting for the phone";
+			ui_draw_send(screen(GFX_BOTTOM), &v);
+			present(GFX_BOTTOM);
+		}
+		if (!moved) gspWaitForVBlank();
+	}
+	send_close();
+	aptSetSleepAllowed(true);
+	return on;
+}
+
 // Returns -1 / +1 for the previous / next file, 0 to go back, -2 to leave the app.
 static int view(Item *it)
 {
@@ -178,11 +225,20 @@ static int view(Item *it)
 		if (down & KEY_TOUCH) { hidTouchRead(&tp); b = ui_hit_player(tp.px, tp.py); }
 		if (down & (KEY_B | KEY_START | KEY_SELECT)) b = GB_BACK;
 		if (down & KEY_A) b = GB_PLAY;
+		if (down & KEY_X) b = GB_SEND;
 		if (down & KEY_L) b = GB_PREV;
 		if (down & KEY_R) b = GB_NEXT;
 		if (b == GB_BACK) { go = 0; break; }
 		if (b == GB_PREV) { go = -1; break; }
 		if (b == GB_NEXT) { go = 1; break; }
+		if (b == GB_SEND) {
+			if (pl.playing) halt();
+			if (!send_file(it, info)) break;
+			if (!pl.m || it->kind == M_AUDIO || *why) top_note(it, why);
+			else if (media_draw(pl.m, pl.frame > 0 ? pl.frame : 0, canvas(), DARK, NULL)) present(GFX_TOP);
+			next_ui = 0;
+			continue;
+		}
 		if (moving) {
 			double to = -1;
 			if (b == GB_PLAY) { if (pl.playing) halt(); else play(pl.from >= pl.len - .05 ? 0 : pl.from); next_ui = 0; }

@@ -48,8 +48,12 @@ void   ui_text_top(Surface s, int x, int y, const char *t);
 typedef struct { bool there; int kind; const char *label; const uint16_t *thumb; } Tile;   // kind: 0 video, 1 picture, 2 sound
 typedef struct { Tile tile[UI_TILES]; int sel, tab, page, pages; const char *message; } GalleryView;
 typedef struct { const char *name, *info, *message; bool moving, playing; double pos, len; } PlayerView;
-typedef enum { GB_NONE, GB_BACK, GB_PREV, GB_NEXT, GB_PLAY, GB_BAR, GB_TAB0 = 16, GB_TILE0 = 32 } GalleryButton;
+typedef enum { GB_NONE, GB_BACK, GB_PREV, GB_NEXT, GB_PLAY, GB_BAR, GB_SEND, GB_TAB0 = 16, GB_TILE0 = 32 } GalleryButton;
 
+typedef struct { const char *name, *url, *status; double part; } SendView;   // part: 0 .. 1, below 0 = no bar
+
+void ui_draw_send(Surface s, const SendView *v);
+bool ui_draw_qr(Surface s, const char *text);
 void ui_draw_wait(Surface s, const char *t);
 void ui_draw_gallery(Surface s, const GalleryView *v);
 void ui_draw_player(Surface s, const PlayerView *v);

@@ -4,7 +4,7 @@
 #include <3ds.h>
 #include <stdio.h>
 
-#define MG_VERSION      "2.4.0"
+#define MG_VERSION      "2.5.0"
 #define MG_APP_TID      0x000400000F4B5600ull
 #define MG_MODULE_TID   0x0004013000F4B502ull
 #define MG_MODULE_FILE  "/luma/sysmodules/0004013000F4B502.cxi"

@@ -10,3 +10,4 @@ romfs/
 tests/host_test
 tests/*.avi
 tests/frame0.*
+web/build/

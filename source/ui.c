@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "qrcodegen.h"
 #include "font_data.h"
 #include "level.h"
 #include <math.h>
@@ -299,8 +300,9 @@ Button ui_hit(int x, int y, bool outside)
 }
 
 // ------------------------------------------------------------------- gallery
-static const Rect R_BAR  = { 20, 100, 280, 14 };
-static const Rect R_PREV = { 10, 154, 92, 50 }, R_PLAY = { 110, 154, 100, 50 }, R_NEXT = { 218, 154, 92, 50 };
+static const Rect R_BAR  = { 20, 88, 280, 14 };
+static const Rect R_PREV = { 10, 140, 92, 36 }, R_PLAY = { 110, 140, 100, 36 }, R_NEXT = { 218, 140, 92, 36 };
+static const Rect R_SEND = { 10, 183, 300, 30 };
 static const Rect R_LEFT = { 10, 215, 90, 25 }, R_RIGHT = { 220, 215, 90, 25 };
 static Rect tab_at(int i)  { return (Rect){ 10 + i * 76, 28, 72, 24 }; }
 static Rect tile_at(int i) { return (Rect){ 10 + i % 3 * 102, 57 + i / 3 * 79, 96, 75 }; }
@@ -374,14 +376,15 @@ void ui_draw_player(Surface s, const PlayerView *v)
 		disc(s, R_BAR.x + w, R_BAR.y + 6.5f, 8, C_WHITE);
 		disc(s, R_BAR.x + w, R_BAR.y + 6.5f, 5, C_DEEP);
 		snprintf(t, sizeof t, "%d:%02d", (int)v->pos / 60, (int)v->pos % 60);
-		text(s, &font_small, R_BAR.x, 120, t, C_TEXT);
+		text(s, &font_small, R_BAR.x, 107, t, C_TEXT);
 		snprintf(t, sizeof t, "%d:%02d", (int)(v->len + .5) / 60, (int)(v->len + .5) % 60);
-		right(s, &font_small, R_BAR.x + R_BAR.w, 120, t, C_TEXT);
+		right(s, &font_small, R_BAR.x + R_BAR.w, 107, t, C_TEXT);
 		glass(s, R_PLAY, 14, C_WHITE, 24, 15);
 		centred(s, &font_mid, R_PLAY, v->playing ? "A  Pause" : "A  Play", C_TEXT);
 	}
 	PANE(R_PREV); centred(s, &font_mid, R_PREV, "L  Newer", C_TEXT);
 	PANE(R_NEXT); centred(s, &font_mid, R_NEXT, "R  Older", C_TEXT);
+	PANE(R_SEND); centred(s, &font_mid, R_SEND, "X  Send to phone", C_TEXT);
 	text(s, &font_small, 14, 219, v->message ? v->message : v->moving ? "D-pad left / right: 5 seconds back / on" : "", v->message ? C_WINE : C_TEXT);
 }
 
@@ -416,7 +419,46 @@ double ui_bar_at(int x) { double p = (double)(x - R_BAR.x) / R_BAR.w; return p <
 GalleryButton ui_hit_player(int x, int y)
 {
 	const Rect bar = { R_BAR.x - 14, R_BAR.y - 12, R_BAR.w + 28, R_BAR.h + 24 };
-	return in(R_HEAD, x, y) ? GB_BACK : in(bar, x, y) ? GB_BAR : in(R_PREV, x, y) ? GB_PREV : in(R_PLAY, x, y) ? GB_PLAY : in(R_NEXT, x, y) ? GB_NEXT : GB_NONE;
+	return in(R_HEAD, x, y) ? GB_BACK : in(bar, x, y) ? GB_BAR : in(R_PREV, x, y) ? GB_PREV : in(R_PLAY, x, y) ? GB_PLAY : in(R_NEXT, x, y) ? GB_NEXT :
+	       in(R_SEND, x, y) ? GB_SEND : GB_NONE;
+}
+
+void ui_draw_send(Surface s, const SendView *v)
+{
+	backdrop_or(s);
+	title(s, "Send to phone", "B  Back");
+	PANE(((Rect){ 10, 30, 300, 88 }));
+	text_cut(s, &font_mid, 20, 33, 280, v->name, C_TEXT);
+	if (!*v->url) {
+		text(s, &font_small, 20, 57, "The 3DS sends files over Wi-Fi. Set it up in the", C_TEXT);
+		text(s, &font_small, 20, 75, "System Settings, under Internet Settings.", C_TEXT);
+		text(s, &font_small, 20, 93, "Your phone's hotspot (2.4 GHz) works, too.", C_TEXT);
+	} else {
+	text(s, &font_small, 20, 57, "1.  Phone and 3DS must use the same Wi-Fi", C_TEXT);
+	text(s, &font_small, 20, 75, "2.  Scan the code above with the phone's camera", C_TEXT);
+	text(s, &font_small, 20, 93, "3.  Tap Save on the phone", C_TEXT);
+	}
+	centred(s, &font_small, (Rect){ 0, 122, 320, 18 }, v->url, C_DIM);
+	PANE(((Rect){ 10, 146, 300, 60 }));
+	if (v->part >= 0) {
+		fill(s, 22, 158, 276, 8, RGB(150, 182, 210));
+		fill(s, 22, 158, (int)(276 * (v->part > 1 ? 1 : v->part)), 8, C_DEEP);
+	}
+	centred(s, &font_mid, (Rect){ 10, v->part >= 0 ? 174 : 164, 300, 24 }, v->status, C_TEXT);
+	text(s, &font_small, 14, 219, *v->url ? "Keep this screen open while it is sending" : "", C_TEXT);
+}
+
+bool ui_draw_qr(Surface s, const char *t)
+{
+	enum { V = 6 };
+	uint8_t tmp[qrcodegen_BUFFER_LEN_FOR_VERSION(V)], qr[qrcodegen_BUFFER_LEN_FOR_VERSION(V)];
+	backdrop_or(s);
+	if (!qrcodegen_encodeText(t, tmp, qr, qrcodegen_Ecc_LOW, 1, V, qrcodegen_Mask_AUTO, true)) return false;
+	int n = qrcodegen_getSize(qr), k = 236 / (n + 8), x0 = (s.w - n * k) / 2, y0 = (240 - n * k) / 2;
+	fill(s, x0 - 4 * k, y0 - 4 * k, (n + 8) * k, (n + 8) * k, C_WHITE);
+	for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+		if (qrcodegen_getModule(qr, x, y)) fill(s, x0 + x * k, y0 + y * k, k, k, 0);
+	return true;
 }
 
 // ------------------------------------------------------------ camera preview

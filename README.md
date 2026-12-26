@@ -6,8 +6,8 @@ phone-style 3.5 mm plug.
 
 <img src="docs/recording.png" width="300" alt="Moonglass while recording: camera picture on the top screen, level meter and timer on the bottom screen">
 
-> **Status of 2.4.0:** the app and recording from the jack work on a real 3DS. The gallery and the dates
-> inside videos are new and so far only tested in an emulator. **Recording outside the app is
+> **Status of 2.5.0:** the app and recording from the jack work on a real 3DS. The gallery, the dates
+> inside videos and sending to a phone are new and so far only tested in an emulator. **Recording outside the app is
 > experimental:** the parts that touch the real console (starting through Luma3DS, reading a game's
 > screens and the mic chip) have not been confirmed on hardware. It can freeze the console. Save your
 > game first; if it happens, hold POWER to switch off. Nothing starts by itself after that.
@@ -88,6 +88,19 @@ It plays MJPEG videos (`.avi`: those of Moonglass and of the 3DS Camera), `.jpg`
 (3D ones flat), `.mp3` and `.wav`. Sound recordings of the Nintendo 3DS Sound program are not listed.
 With the mic plugged in, the 3DS sends all sound to the jack: unplug it to listen.
 
+### Send to a phone
+
+<img src="docs/send.png" width="300" alt="A QR code on the top screen, and three steps on the bottom screen">
+
+Open a file in the gallery and press **X**. The 3DS shows a QR code; scan it with the phone's camera and tap
+**Save** on the page that opens. No app is needed, but both must be in the same Wi-Fi (guest networks often
+keep devices apart). Without a router, connect the 3DS to the phone's hotspot, set to 2.4 GHz.
+
+Phones often cannot play the 3DS's AVI files, so the page turns videos into MP4 (H.264 and AAC, with the date
+of recording), right on the phone. The original can be saved, too. Nothing goes through the internet.
+While the QR code is shown, anyone in the same network who knows its address can fetch that one file; the
+address is new each time. The transfer itself is not encrypted.
+
 ## Outside the app
 
 One-time preparation: hold **SELECT** while switching the 3DS on, turn on **Enable loading external
@@ -161,7 +174,8 @@ With [devkitPro](https://devkitpro.org/wiki/Getting_Started) (`3ds-dev`), plus
 
 | Folder | Contents |
 | --- | --- |
-| `source/` | the app; `gallery.c`, `media.c` and `jpegdec.c` are the player; `jpeg.c`, `avi.c`, `recorder.c` and `camera.c` are shared with the module |
+| `web/` | the page for the phone and its MP4 converter; `build.sh` makes `data/phone.bin` |
+| `source/` | the app; `send.c` is the web server; `gallery.c`, `media.c` and `jpegdec.c` are the player; `jpeg.c`, `avi.c`, `recorder.c` and `camera.c` are shared with the module |
 | `sysmod/` | the module that records outside the app |
 | `data/`, `meta/` | backdrop, icon, banner and CIA manifest |
 | `tools/` | scripts that draw the artwork and fonts |

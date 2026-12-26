@@ -4,6 +4,9 @@
 | --- | --- | --- |
 | [3DS Recorder](https://github.com/BolgarMaxym97/3ds-recorder) | the outside module: `sysmod/source/mic_hw.c` is reduced from its mic code; `hw.c`, `main.c`, `moonglass.rsf` and `source/outside.c` follow its methods | MIT, text below |
 | [minimp3](https://github.com/lieff/minimp3) | `source/minimp3.h`, unmodified: MP3 decoder | CC0 1.0 |
+| [QR Code generator](https://github.com/nayuki/QR-Code-generator) | `source/qrcodegen.*`, unmodified | MIT |
+| [minih264](https://github.com/lieff/minih264), [minimp4](https://github.com/lieff/minimp4) | in `data/phone.bin`: H.264 encoder and MP4 writer | CC0 1.0 |
+| [vo-aacenc](https://github.com/mstorsjo/vo-aacenc) | in `data/phone.bin`: AAC encoder | Apache 2.0, see `web/LICENSE-vo-aacenc` and `web/NOTICE-vo-aacenc` |
 | [Luma3DS](https://github.com/LumaTeam/Luma3DS) | `csvc.s`, unmodified | zlib-style, text in the file |
 | [libctru](https://github.com/devkitPro/libctru) | 3DS system library, linked in | zlib |
 | [newlib](https://github.com/devkitPro/newlib) (devkitPro branch) | C library, linked in | BSD-style, see its COPYING.NEWLIB |
