@@ -11,6 +11,8 @@
 #include "csvc.h"
 #include "mods.h"
 #include "levels.h"
+#include "moves.h"
+#include <algorithm>
 
 #ifdef TEST_MENU                                      // a thread like the game's: made without the framework, loads modules all the time
 extern "C" void OnLoadCro(void);
@@ -203,16 +205,71 @@ namespace CTRPluginFramework
 		for (int i = 0; i < 6; i++) { u8 *p = (u8 *)Levels::PARTY + i * Levels::STEP; if (Levels::Read(p, m) == Levels::GOOD && Levels::Key(m) == key) return p; }
 		return nullptr;
 	}
-	static int Ask(const std::string &text, const std::vector<std::string> &choice)
+	// ---- the choice of moves: the top screen tells what the marked move does (moves.h)
+	enum { WIDTH = 285, LINES = 10, ROW = 235 };                       // of the window that the framework shows there; of a line in the list
+	static int Wide(const std::string &s) { return (int)OSD::GetTextWidth(true, s); }
+	static std::string Fit(const std::string &text, int lines = LINES)      // broken between words, never longer than the window
 	{
+		std::string out, line, word;
+		int n = 1;
+		bool full = false;
+		for (size_t i = 0; i <= text.size() && !full; i++)
+		{
+			const char c = i < text.size() ? text[i] : '\n';
+			if (c != ' ' && c != '\n') { word += c; continue; }
+			const std::string more = line.empty() ? word : line + " " + word;
+			if (!line.empty() && Wide(more) > WIDTH)
+			{
+				if (n == lines) { line += "..."; full = true; break; }
+				out += line + "\n"; n++; line = word;
+			}
+			else line = more;
+			word.clear();
+			if (c == '\n' && i < text.size())
+			{
+				if (n == lines) { full = true; break; }
+				out += line + "\n"; n++; line.clear();
+			}
+		}
+		return out + line;
+	}
+	static const MoveRow &Row(int move) { return MOVE[move > 0 && move < (int)(sizeof MOVE / sizeof *MOVE) ? move : 0]; }
+	static std::string Power(const MoveRow &r) { return r.power ? Utils::Format("power %d", r.power) : std::string(r.kind ? "power varies" : "no damage"); }
+	static std::string About(int move, int pp = 0)                      // pp: with the PP Ups it has got
+	{
+		static const char *const kind[3] = { "status move", "physical", "special" };
+		const MoveRow &r = Row(move);
+		std::string s = MoveName(move) + ": " + MOVETYPE[r.type] + ", " + kind[r.kind] + "\n";
+		if (r.kind) s += r.power ? Utils::Format("Power %d, ", r.power) : std::string("Power varies, ");
+		s += r.accuracy ? Utils::Format("accuracy %d%%, ", r.accuracy) : std::string(r.kind ? "always hits, " : "");
+		return s + Utils::Format("%d uses (PP)\n", pp ? pp : r.pp) + MOVETEXT[r.text];
+	}
+	static std::string Short(int move, int pp)                          // for a line in the list, if it fits
+	{
+		const std::string s = MoveName(move), l = s + Utils::Format(" (%s, %d PP)", Power(Row(move)).c_str(), pp);
+		return Wide(l) <= ROW ? l : s;
+	}
+	static std::vector<std::string> g_top;                             // for every line of the list: what the top screen says
+	static void Marked(Keyboard &k, KeyboardEvent &e)
+	{
+		if (e.type == KeyboardEvent::SelectionChanged && e.selectedIndex < g_top.size()) k.GetMessage() = g_top[e.selectedIndex];
+	}
+	// top: one text for every line of the list. at: the line that is marked at the start.
+	static int Ask(const std::vector<std::string> &choice, const std::vector<std::string> &top, int at)
+	{
+		g_top.clear();
+		for (const std::string &t : top) g_top.push_back(Fit(t));
 #ifdef TEST_DIRECT                                    // the emulator test cannot show the list: always the first line
-		Log("ask: " + text); for (const std::string &s : choice) Log("  " + s);
+		for (size_t i = 0; i < choice.size(); i++) Log("[" + choice[i] + "]\n" + g_top[i]);
 		return 0;
 #else
-		Keyboard k(text, choice);
+		Keyboard k(g_top[at], choice);
+		k.OnKeyboardEvent(Marked);
+		k.ChangeSelectedEntry(at);
 		return k.Open();                              // -1: B
 #endif
 	}
+	static int Uses(const Levels::Mon &m, int i) { return Row(Levels::Move(m, i)).pp * (5 + (m.d[0x66 + i] & 3)) / 5; }
 	static void ChooseMoves(const Levels::Done &d)
 	{
 		Levels::Mon m;
@@ -222,22 +279,35 @@ namespace CTRPluginFramework
 			u16 move[40]; u8 level[40];
 			const int n = Levels::NewMoves(m, d.from, move, level, 40);
 			if (!n) return;
-			std::vector<std::string> l;
-			for (int i = 0; i < n; i++) l.push_back(Utils::Format("%s (Lv. %d)", MoveName(move[i]).c_str(), level[i]));
-			l.push_back("Done");
-			std::string t = Name(m) + Utils::Format(" is now level %d.\nWhich move should it learn?\n\nIt knows:", Levels::Level(m));
-			for (int i = 0; i < 4; i++) if (Levels::Move(m, i)) t += "\n- " + MoveName(Levels::Move(m, i));
-			const int a = Ask(t, l);
-			if (a < 0 || a >= n) return;
-			int place = Levels::Free(m);
-			if (place < 0)
+			std::vector<std::string> l, t;
+			for (int i = 0; i < n; i++)
 			{
-				std::vector<std::string> o;
-				for (int i = 0; i < 4; i++) o.push_back(MoveName(Levels::Move(m, i)));
-				o.push_back("Back");
-				place = Ask(Name(m) + " learns " + MoveName(move[a]) + ".\nWhich move should it forget?", o);
-				if (place < 0 || place > 3) continue;
+				l.push_back(Utils::Format("%s (Lv. %d)", MoveName(move[i]).c_str(), level[i]));
+				t.push_back(Name(m) + Utils::Format(", level %d: learn a new move?\n\n", Levels::Level(m)) + About(move[i]));
 			}
+			std::string has = Name(m) + " knows:";
+			for (int i = 0; i < 4; i++) if (Levels::Move(m, i)) has += "\n- " + Short(Levels::Move(m, i), Uses(m, i));
+			l.push_back("Done"); t.push_back(has);
+			const int a = Ask(l, t, 0);
+			if (a < 0 || a >= n) return;
+
+			// Once more what it does: who taps on the list has not seen it yet. When a move has to go, "Back" is marked
+			// first, so that pressing A too often never costs one.
+			int place = Levels::Free(m);
+			const bool free = place >= 0;
+			l.clear(); t.clear();
+			const std::string head = Name(m) + " learns " + MoveName(move[a]) + ".\n";
+			if (free) { l.push_back("Learn it"); t.push_back(About(move[a])); }
+			else for (int i = 0; i < 4; i++)
+			{
+				const int old = Levels::Move(m, i);
+				l.push_back(Short(old, Uses(m, i)));
+				t.push_back(head + "Forget this one for it?\n\n" + About(old, Uses(m, i)));
+			}
+			l.push_back("Back"); t.push_back(free ? About(move[a]) : About(move[a]) + "\n\nWhich move should it forget?");
+			const int b = Ask(l, t, free ? 0 : (int)l.size() - 1);
+			if (b < 0 || b >= (int)l.size() - 1) continue;
+			if (!free) place = b;
 			u8 *p = Slot(d.key, m);                   // read again: time has passed
 			if (!p) return;
 			Levels::Teach(m, place, move[a]);
@@ -412,7 +482,7 @@ namespace CTRPluginFramework
 
 	int main(void)
 	{
-		PluginMenu *menu = new PluginMenu("KvC Moon Mods", 2, 4, 0,
+		PluginMenu *menu = new PluginMenu("KvC Moon Mods", 2, 5, 0,
 			"Mods for Pokemon Ultra Moon 1.2. Choose in Moonfix which ones start switched on; switch any of them here.");
 #ifndef TEST_MENU                                     // the emulator test has no picture the framework could wait for
 		menu->SynchronizeWithFrame(true);
@@ -434,10 +504,21 @@ namespace CTRPluginFramework
 			}
 			*menu += folder;
 		}
-		Log(Utils::Format("KvC Moon Mods 2.4, title %08X, version %d (2080 is 1.2), %d mods chosen", (u32)Process::GetTitleID(), Process::GetVersion(), count), true);
+		Log(Utils::Format("KvC Moon Mods 2.5, title %08X, version %d (2080 is 1.2), %d mods chosen", (u32)Process::GetTitleID(), Process::GetVersion(), count), true);
 		*menu += Every;
 		*menu += Report;
 #ifdef TEST_DIRECT
+		int cut = 0, most = 0, wide = 0;                             // do all descriptions fit?
+		for (int i = 1; i <= 728; i++)
+			for (const std::string &t : { std::string("Knuddeluffxx, level 100: learn a new move?\n\n") + About(i), About(i) + "\n\nWhich move should it forget?", "Knuddeluffxx learns " + MoveName(i) + ".\nForget this one for it?\n\n" + About(i) })
+			{
+				const std::string f = Fit(t);
+				const int n = 1 + (int)std::count(f.begin(), f.end(), '\n');
+				if (n > most) most = n;
+				if (f.size() >= 3 && !f.compare(f.size() - 3, 3, "...")) { cut++; Log("CUT " + f); }
+				for (size_t a = 0; a < f.size(); ) { size_t b = f.find('\n', a); if (b == std::string::npos) b = f.size(); const int w = Wide(f.substr(a, b - a)); if (w > wide) wide = w; a = b + 1; }
+			}
+		Log(Utils::Format("descriptions: %d cut, at most %d lines, %d wide", cut, most, wide));
 		for (int t = 0;; t++)                // the emulator test, without the menu
 		{
 			Controller::Update();
