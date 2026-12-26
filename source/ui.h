@@ -31,7 +31,13 @@ Button ui_hit(int x, int y);
 #define LIST_ROWS 8
 typedef enum { K_HEAD, K_ONE, K_TICK, K_INFO } Kind;     // heading, one of several, any number, only to read
 typedef struct { const char *name; Kind kind; bool on, warn; } UiRow;
-typedef struct { UiRow row[LIST_ROWS]; int rows, chosen, top, total; const char *status, *save; } UiList;
+typedef struct { UiRow row[LIST_ROWS]; int rows, chosen, top, total; const char *status, *save, *title; } UiList;
 void ui_draw_list(Surface s, const UiList *l);
 int  ui_hit_list(int x, int y);                 // 0.. = row, -1 = nothing, -2 = back, -3 = save
 int  ui_wrap(const char *t, char out[][72], int max);     // breaks text to the width of the top screen
+
+// The menu of games
+#define GAMES 2
+typedef struct { const char *name[GAMES], *about[GAMES]; int chosen; const char *version; } UiGames;
+void ui_draw_games(Surface s, const UiGames *g);
+int  ui_hit_games(int x, int y);                // -1 = nothing

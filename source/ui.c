@@ -224,7 +224,7 @@ void ui_draw_list(Surface s, const UiList *l)
 {
 	if (backdrop) memcpy(s.px, backdrop, 320 * 240 * 2); else ui_clear(s, RGB(190, 216, 236));
 	logo(s, 20, 14, 9, C_DEEP);
-	text(s, &font_mid, 36, 14 - font_mid.h / 2, "Mods and plugins", C_TEXT);
+	text(s, &font_mid, 36, 14 - font_mid.h / 2, l->title ? l->title : "Mods and plugins", C_TEXT);
 	right(s, &font_small, 306, 14 - font_small.h / 2, l->status, C_TEXT);
 	PANE(R_MODLIST);
 	for (int i = 0; i < l->rows; i++) {
@@ -276,3 +276,25 @@ int ui_wrap(const char *t, char out[][72], int max)
 	}
 	return n;
 }
+
+static Rect game_rect(int i) { return (Rect){ 10, 34 + i * 84, 300, 74 }; }
+
+void ui_draw_games(Surface s, const UiGames *g)
+{
+	if (backdrop) memcpy(s.px, backdrop, 320 * 240 * 2); else ui_clear(s, RGB(190, 216, 236));
+	logo(s, 20, 14, 9, C_DEEP);
+	text(s, &font_mid, 36, 14 - font_mid.h / 2, "KvC Moonfix", C_TEXT);
+	right(s, &font_small, 306, 14 - font_small.h / 2, g->version, C_TEXT);
+	for (int i = 0; i < GAMES; i++) {
+		Rect r = game_rect(i);
+		bool on = i == g->chosen;
+		if (on) glass(s, r, 14, C_DEEP, 26, 32); else PANE(r);
+		uint16_t ink = on ? C_WHITE : C_DEEP;
+		if (!i) logo(s, 44, r.y + 37, 18, ink);
+		else { disc(s, 44, r.y + 37, 18, ink); disc(s, 44, r.y + 37, 14, on ? C_DEEP : C_WHITE); disc(s, 44, r.y + 37, 9, RGB(232, 178, 60)); }
+		text(s, &font_mid, 80, r.y + 14, g->name[i], on ? C_WHITE : C_TEXT);
+		text(s, &font_small, 80, r.y + 40, g->about[i], on ? C_WHITE : C_TEXT);
+	}
+	centred(s, &font_small, (Rect){ 10, 206, 300, 28 }, "A: open     START: exit", C_TEXT);
+}
+int ui_hit_games(int x, int y) { for (int i = 0; i < GAMES; i++) if (in(game_rect(i), x, y)) return i; return -1; }

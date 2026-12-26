@@ -1,0 +1,198 @@
+"""Runs the cheats through the cheat engine of nds-bootstrap and then the changed game functions, in an ARM emulator.
+run.py <build folder> <cheat_engine.bin> <hg_tool> <twlparse>"""
+import json, re, os, shutil, struct, subprocess, sys
+from unicorn import *
+from unicorn.arm_const import *
+T, ENG, TOOL, TWL = sys.argv[1:]
+J = json.load(open(T + '/sym.json')); S = J['sym']; STUB = {a: n for n, a in J['stubs'].items() if a >> 16 == 0x239 and not re.match('g[A-Z]|_0', n)}
+IMG = {int(m): (lo, open('%s/m%s.bin' % (T, m), 'rb').read()) for m, lo in J['img'].items()}
+CARD = '/tmp/hgcard'
+def cheats(*ids):
+    shutil.rmtree(CARD, ignore_errors=True); os.makedirs(CARD + '/_nds/TWiLightMenu/extras'); shutil.copy(T + '/us.nds', CARD + '/us.nds')
+    subprocess.check_output([TOOL, CARD, *ids])
+    subprocess.check_output(['setarch', '-R', TWL, CARD + '/_nds/TWiLightMenu/extras/usrcheat.dat', CARD + '/us.nds', CARD + '/c.bin'])
+    return open(CARD + '/c.bin', 'rb').read()
+W = 0x02300000; CTX = 0x02310000; STACK = 0x022FFF00; END = 0x03000000
+class DS:
+    def __init__(s, *ids, keys=0x3FF, battle=False):
+        u = s.u = Uc(UC_ARCH_ARM, UC_MODE_ARM); u.ctl_set_cpu_model(UC_CPU_ARM_946)
+        u.mem_map(0x02000000, 0x400000); u.mem_map(0x03000000, 0x10000); u.mem_map(0x03800000, 0x10000); u.mem_map(0x04000000, 0x1000)
+        for m in (-1, 12) if battle else (-1, 1, 2): u.mem_write(*IMG[m])       # overlay 2 and 12 share their memory
+        s.st = {}; s.log = []
+        for a in STUB: u.mem_write(a, b'\x70\x47')
+        u.hook_add(UC_HOOK_CODE, s.hook)
+        s.engine = open(ENG, 'rb').read(); s.data = cheats(*ids) if ids else b'\0\0\0\xCF'
+        s.key(keys); s.tick()
+    def key(s, k): s.u.mem_write(0x04000130, struct.pack('<H', k))
+    def tick(s):                       # one picture: nds-bootstrap runs the engine on the ARM7
+        u = s.u; u.mem_write(0x03800000, s.engine[:0x3E8 + 4])
+        n = struct.unpack('<I', s.engine[:4])[0]
+        u.mem_write(0x03800000 + s.cheat_at(), s.data + b'\0' * 16)
+        u.reg_write(UC_ARM_REG_CPSR, 0x1F); u.reg_write(UC_ARM_REG_SP, 0x0380F000); u.reg_write(UC_ARM_REG_LR, END)
+        u.emu_start(0x03800004, END, count=200000)
+        assert u.reg_read(UC_ARM_REG_PC) == END
+        u.ctl_flush_tb()
+    def cheat_at(s): return s.engine.rindex(struct.pack('<I', 0xCF000000))
+    def hook(s, u, a, n, d):
+        if a in STUB or a in s.st:
+            f = STUB.get(a); g = s.st.get(a, s.st.get(f))
+            r = [u.reg_read(x) for x in (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3)]
+            v = g(*r) if g else 0
+            s.log.append((f or hex(a), r))
+            if isinstance(v, tuple): u.reg_write(UC_ARM_REG_R1, v[1] & 0xFFFFFFFF); v = v[0]
+            u.reg_write(UC_ARM_REG_R0, (v or 0) & 0xFFFFFFFF)
+            u.reg_write(UC_ARM_REG_PC, u.reg_read(UC_ARM_REG_LR))
+    def at(s, name, g):                # name now answers g(...), called from its own module or another
+        s.st[name] = g
+        if name in S: s.st[S[name] & ~1] = g
+    def call(s, f, *a):
+        u = s.u; a = list(a) + [0] * 4
+        for r, v in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3), a): u.reg_write(r, v & 0xFFFFFFFF)
+        u.mem_write(STACK, b''.join(struct.pack('<I', v & 0xFFFFFFFF) for v in a[4:]))
+        u.reg_write(UC_ARM_REG_SP, STACK); u.reg_write(UC_ARM_REG_LR, END | 1); s.log = []
+        try: u.emu_start((S[f] if isinstance(f, str) else f) | 1, END, count=2000000)
+        except UcError: print('stopped at %08X after' % u.reg_read(UC_ARM_REG_PC), s.log[-4:]); raise
+        assert u.reg_read(UC_ARM_REG_PC) == END, hex(u.reg_read(UC_ARM_REG_PC))
+        assert u.reg_read(UC_ARM_REG_SP) == STACK, 'stack'
+        return u.reg_read(UC_ARM_REG_R0)
+    def r(s, a, f='<i'): return struct.unpack(f, bytes(s.u.mem_read(a, struct.calcsize(f))))[0]
+    def w(s, a, v, f='<i'): s.u.mem_write(a, struct.pack(f, v))
+div = lambda a, b, *_: (a // b, a % b)
+ok = 0
+def check(what, got, want):
+    global ok
+    assert got == want, '%s: got %r, expected %r' % (what, got, want)
+    ok += 1; print('  %-62s %s' % (what, got))
+
+# Nothing chosen: the game's memory stays as it is
+def memory(battle, *m):
+    d = DS(*m, battle=battle); d.tick(); return {k: bytes(d.u.mem_read(IMG[k][0], len(IMG[k][1]))) for k in ((-1, 12) if battle else (-1, 1, 2))}
+check('no cheats: memory unchanged', all(v == IMG[k][1] for b in (False, True) for k, v in memory(b).items()), True)
+MAINLY = ['ivs', 'hatch', 'money', 'items', 'skip', 'walls']; FIELD = ['view3d', 'shiny']; BATTLE = ['catch', 'crit', 'onehit', 'hp', 'pp', 'exp100']
+al = MAINLY + FIELD + BATTLE
+check('all together: outside, only the mods for outside act', memory(False, *al) == memory(False, *MAINLY, *FIELD), True)
+check('all together: in battle, only the mods for battles act', memory(True, *al) == memory(True, *MAINLY, *BATTLE), True)
+
+def money(*m):
+    d = DS(*m); d.w(W + 0x14, 500); got = d.call('PlayerProfile_GetMoney', W); d.call('PlayerProfile_SubMoney', W, 300); return got, d.call('PlayerProfile_GetMoney', W)
+check('money without mod: 500, after spending 300', money(), (500, 200)); check('money full', money('money'), (999999, 999999))
+
+def crit(who, *m):
+    d = DS(*m, battle=True); d.at('_s32_div_f', lambda a, b, *_: (a // max(b, 1), 5)); 
+    for f in ('ov12_022555EC', 'ov12_02257E74', 'ov12_0223BD98', 'ov12_02252834', 'ov12_022527CC'): d.at(f, lambda *a: 0)
+    return d.call('ov12_02257C5C', W, CTX, who, 1 - who, 0, 0)
+check('critical, unlucky roll: you, opponent', (crit(0), crit(1)), (1, 1)); check('  with mod', (crit(0, 'crit'), crit(1, 'crit')), (2, 1))
+
+def exp(share, *m):
+    d = DS(*m, battle=True); d.at('_s32_div_f', div); d.at('GetMonBaseStat', lambda *a: 70); d.at('GetPartyCount', lambda *a: 1)
+    d.at('ov12_02257E74', lambda *a: 0x33 if share else 0)
+    for f in ('ov12_0223A7E0', 'ov12_0223A7F4', 'ov12_0223A880', 'ov12_02245508', 'ov12_022454E8'): d.at(f, lambda *a: 0)
+    d.at('MaskOfFlagNo', lambda *a: 1); d.at('GetMonData', lambda *a: 1); d.at('ov12_0223A7E8', lambda *a: W); d.w(W + 0x195, 1, '<B')
+    d.w(CTX + 0x74, 1); d.w(CTX + 0xa4, 1); d.w(CTX + 0xC0 + 0x2D74, 20, '<B')
+    d.call('ov12_0223E6A0', W, CTX); return d.r(CTX + 0x9c), d.r(CTX + 0xa0)
+check('EXP: normal, with EXP Share', (exp(0), exp(1)), ((200, 0), (100, 100)))
+for n in (3, 10, 100, 1000): check('  x%d' % n, (exp(0, 'exp%d' % n), exp(1, 'exp%d' % n)), (((200 + 1) * n, 0), (101 * n, 101 * n)))
+
+def hurt(who, hp, dmg, *m):
+    d = DS(*m, battle=True); d.at('ov12_0224768C', lambda *a: who); 
+    for f in ('ov12_02245508', 'ov12_022454E8', 'ov12_02250C40'): d.at(f, lambda *a: 0)
+    b = CTX + who * 0xC0; d.w(b + 0x2D8C, hp); d.w(b + 0x2D90, 100); d.w(CTX + 0x215C, dmg)
+    d.call('ov12_0223E160', W, CTX); return d.r(b + 0x2D8C), d.r(CTX + 0x2148), d.r(CTX + 0x164 + who * 4)
+C = [(w, h, x) for w in (0, 1, 2, 3) for h, x in ((50, -20), (50, -70), (50, 20), (90, 30), (50, -50))]
+plain = [hurt(*c) for c in C]
+check('HP: you hit for 20 / 70 of 50, healed 20', plain[:3], [(30, -20, 20), (0, -50, 50), (70, 20, 0)])
+mod = [hurt(*c, 'hp') for c in C]
+check('  with mod', mod[:3], [(50, 0, 0), (50, 0, 0), (70, 20, 0)])
+check('  opponents and healing as before', all(a == b for c, a, b in zip(C, plain, mod) if c[0] & 1 or c[2] > 0), True)
+
+def hit(who, *m):
+    d = DS(*m, battle=True); d.w(CTX + 0x64, who); d.w(CTX + 0x2144, 30); d.at('ov12_02257C30', lambda *a: 30)
+    for f in ('ov12_02245508', 'ov12_0223DCE0'): d.at(f, lambda *a: 0)
+    d.call('ov12_0223DE4C', W, CTX); return d.r(CTX + 0x2144)
+check('damage 30: you, opponent', (hit(0), hit(1)), (-30, -30)); check('  one-hit knockout', (hit(0, 'onehit'), hit(1, 'onehit'), hit(2, 'onehit')), (-7680, -30, -7680))
+
+def pp(who, *m):
+    d = DS(*m, battle=True); d.at('ov12_02251C60', lambda *a: 0); saved = []; d.at('ov12_02250C40', lambda a, b, c, _: saved.append(c))
+    for f in ('ov12_022454E8', 'ov12_022527CC', 'ov12_0223A7E0', 'ov12_0223AB1C', 'ov12_02253178', 'ov12_022581D4'): d.at(f, lambda *a: 0)
+    d.w(CTX + 0x64, who); d.w(CTX + 0x6c, 1 - who); d.w(CTX + who * 0xC0 + 0x2D6C, 15, '<B'); d.call('ov12_0224B1FC', W, CTX); return d.r(CTX + who * 0xC0 + 0x2D6C, '<B'), saved
+check('PP 15 after one attack: you, opponent', (pp(0), pp(1)), ((14, [0]), (14, [1]))); check('  with mod', (pp(0, 'pp'), pp(1, 'pp')), ((15, [0]), (15, [1])))
+
+def ball(*m):
+    d = DS(*m, battle=True); d.at('ov12_0223A7E0', lambda *a: 0); d.at('ov12_0223BD98', lambda *a: 0xFFFF); d.at('_u32_div_f', lambda a, b, *_: div(a, max(b, 1))); d.at('_s32_div_f', div)
+    d.at('GetMonBaseStat', lambda *a: 3); d.at('ov12_02252060', lambda *a: 0); d.w(CTX + 0x128, 4); d.w(0x040002B4, 0x100); d.w(CTX + 0x6c, 1); d.w(CTX + 0xC0 + 0x2D8C, 100); d.w(CTX + 0xC0 + 0x2D90, 100)
+    return d.call('ov12_02247228', W, CTX)
+check('ball shakes for a legendary with full HP', ball(), 0); check('  with mod (4 = caught)', ball('catch'), 4)
+
+def shiny(*m):
+    d = DS(*m); made = []
+    d.at('AllocMonZeroed', lambda *a: W + 0x400); d.at('LCRandom', lambda *a: 0x1234); d.at('_s32_div_f', div); d.at('GetMonBaseStat', lambda *a: 127)
+    d.at('GenerateShinyPersonality', lambda o, *a: made.append(('shiny for', o)) or 0x55667788); d.at('CreateMonWithNature', lambda *a: made.append(('ordinary', a[1], a[2])))
+    d.at('ov02_02247B', lambda *a: 1)
+    def create(m_, sp, lv, iv):
+        q = d.u.reg_read(UC_ARM_REG_SP); made.append(('create', sp, lv, iv) + struct.unpack('<4I', bytes(d.u.mem_read(q, 16))))
+    d.at('CreateMon', create)
+    d.w(W, 0x0BAD1234)                                     # the player's number, first in the encounter's data
+    d.at(next(k for k in S if k.startswith('ov02_') and k == ADD), lambda *a: made.append(('added', a[0], a[1])) or 1)
+    d.call('ov02_02247A18', 25, 7, 1, 0, W, W + 0x800, W + 0xC00); return made
+import re
+ADD = re.findall(r'bl (ov02_\w+)', re.search(r'func_start ov02_02247910\n.*?func_end', open(T + '/ov02.s').read(), re.S).group(0))[-1]
+a, b = shiny(), shiny('shiny')
+check('wild Pikachu, level 7', a[0], ('ordinary', 25, 7))
+check('  with mod', b, [('shiny for', 0x0BAD1234), ('create', 25, 7, 32, 1, 0x55667788, 1, 0x0BAD1234), ('added', 1, W)])
+
+def ivs(*m):
+    d = DS(*m); got = {}; d.at('InitBoxMonMoveset', lambda *a: 0); d.at('GetBoxMonGender', lambda *a: 0); d.at('LCRandom', lambda *a: 0x1234); d.at('GetMonExpBySpeciesAndLevel', lambda *a: 0)
+    d.at('SetBoxMonData', lambda p, w, v, _: got.__setitem__(w, d.r(v)) if v and 0x02000000 <= v < 0x02400000 else None); d.at('GetMonBaseStat', lambda *a: 0)
+    d.call('CreateBoxMon', W, 25, 7, 32, 1, 77, 1, 5); return [got.get(k) for k in range(0x46, 0x4C)]
+check('IVs, random', ivs(), [20, 17, 4, 20, 17, 4]); check('  with mod', ivs('ivs'), [31] * 6)
+
+def egg(steps, *m):
+    d = DS(*m); left = [20]; cyc = [0]
+    d.at('Sav2_DayCare_GetEggCycleCounter', lambda *a: cyc[0]); d.at('Sav2_DayCare_SetEggCycleCounter', lambda a, v, *_: cyc.__setitem__(0, v)); d.at('Sav2_DayCare_HasEgg', lambda *a: 1)
+    d.at('GetPartyCount', lambda *a: 1); d.at('GetPartyMonByIndex', lambda *a: W); d.at('sub_0206CCD8', lambda *a: 255); d.at('sub_0206CB34', lambda *a: 1); d.at('GetBoxMonData', lambda *a: 0); d.at('sub_0206C1C8', lambda *a: 0)
+    d.at('GetMonData', lambda p, w, *_: {0x4c: 1, 3: 0, 9: left[0]}[w]); d.at('SetMonData', lambda p, w, v, _: left.__setitem__(0, d.r(v)))
+    for i in range(1, steps + 1):
+        if d.call('sub_0206CD1C', W, W, W): return i
+check('egg with 20 cycles hatches after steps', egg(6000), 255 * 21); check('  with mod', egg(100, 'hatch'), 2)
+
+def take(*m):
+    d = DS(*m); d.w(W + 0x800, 4, '<H'); d.w(W + 0x802, 5, '<H'); d.at('Bag_GetItemSlotForRemove', lambda *a: W + 0x800)
+    for f in ('Bag_GetItemPocket', 'PocketCompaction'): d.at(f, lambda *a: 0)
+    return d.call('Bag_TakeItem', W, 4, 1, 0), d.r(W + 0x802, '<H')
+check('5 balls, one thrown', take(), (1, 4)); check('  with mod', take('items'), (1, 5))
+
+def text(held, new, *m):
+    d = DS(*m); g = J['stubs']['gMain']; d.w(g + 0x44, held); d.w(g + 0x48, new); return d.call('sub_02002220')
+check('text goes on: A pressed, A held', (text(1, 1), text(1, 0), text(0, 0)), (1, 0, 0)); check('  with mod', (text(1, 1, 'skip'), text(1, 0, 'skip'), text(0, 0, 'skip')), (1, 1, 0))
+def wait(held, *m):
+    d = DS(*m, battle=True); g = J['stubs']['gMain']; d.w(g + 0x44, held); d.w(g + 0x48, 0); d.at('ov12_022454E8', lambda *a: 30); d.at('ov12_0223A7E0', lambda *a: 0); d.at('ov12_02245508', lambda *a: 0)
+    n = 0
+    while True:
+        d.call('ov12_0223E2F0', W, CTX); n += 1
+        if d.r(CTX + 0xF0) == 0: return n
+check('pictures a battle text waits: A held, not held', (wait(1), wait(0)), (31, 31)); check('  with mod', (wait(1, 'skip'), wait(0, 'skip')), (1, 31))
+
+def wall(d):
+    d.at('sub_0205DAA8', lambda *a: 0)
+    for f in ('sub_0205DBF4', 'sub_0205DB68', 'sub_0205DCA0', 'sub_0205DCFC'): d.at(f, lambda *a: 1)
+    d.at('sub_0205DAA8', lambda *a: 0xE); return d.call('sub_0205DA34', W, W, 1)
+d = DS(); check('wall in the way', wall(d) != 0, True)
+d = DS('walls'); r = [wall(d) != 0]
+for k in (0x3FF & ~0x100, 0x3FF & ~0x100, 0x3FF, 0x3FF): d.key(k); d.tick(); r.append(wall(d) != 0)
+check('  with mod: R not held, held, held, let go', r, [True, False, False, True, True])
+
+def cam(i, *m):
+    d = DS(*m); got = []
+    def init(t, dist, ang, fov):
+        got.extend([round(dist / 4096), round(-struct.unpack('<h', bytes(d.u.mem_read(ang, 2)))[0] * 360 / 65536, 1), round(fov * 360 / 65536, 1), d.r(d.u.reg_read(UC_ARM_REG_SP)) & 0xFF])
+    for n in [x for x in J['stubs']]:
+        if n == CAM[0]: d.at(n, init)
+        if n == CAM[1]: d.at(n, lambda a, b, *_: got.append(a // 4096))
+    d.at('Camera_New', lambda *a: W + 0x100); d.at(CAM[2], lambda *a: W + 0x200); d.call(CAM[3], W + 0x300, W, i, 1); return got
+body = [f for f in re.findall(r'func_start (\w+)\n(.*?)func_end', open(T + '/ov01.s').read(), re.S) if 'ov01_02206478' in f[1]][0]
+CAM = [re.findall(r'\tbl (\w+)', body[1])[i] for i in (2, 4)] + ['ov01_021EAC4C', body[0]]
+check('camera outside / in houses: away, down, wide, flat, near', (cam(0), cam(4)), ([667, 48.7, 8.1, 0, 150], [1564, 49.9, 3.5, 1, 150]))
+check('  3D view', (cam(0, 'view3d'), cam(4, 'view3d')), ([398, 42.7, 13.4, 0, 150], [404, 43.9, 13.4, 0, 150]))
+check('  3D view, strong', (cam(0, 'view3dplus'), cam(4, 'view3dplus')), ([299, 39.7, 17.6, 0, 80], [303, 40.9, 17.6, 0, 80]))
+check('  special cameras untouched', all(cam(i) == cam(i, 'view3d') for i in (1, 3, 5, 8, 10, 11, 13)), True)
+print(ok, 'checks passed')

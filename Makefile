@@ -13,7 +13,7 @@ TOPDIR ?= $(CURDIR)
 include $(DEVKITARM)/3ds_rules
 
 VERSION_MAJOR	:=	1
-VERSION_MINOR	:=	5
+VERSION_MINOR	:=	6
 VERSION_MICRO	:=	0
 
 TARGET		:=	moonfix
@@ -26,7 +26,7 @@ GRAPHICS	:=
 GFXBUILD	:=	$(BUILD)
 
 APP_TITLE	:=	KvC Moonfix
-APP_DESCRIPTION	:=	Repairs modded Ultra Moon
+APP_DESCRIPTION	:=	Mods for Ultra Moon and HeartGold
 APP_AUTHOR	:=	K Vibecoded
 ICON		:=	meta/icon.png
 UNIQUE_ID	:=	0xF4B57

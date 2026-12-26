@@ -1,5 +1,6 @@
-// KvC Moonfix: puts right what makes a modded Pokemon Ultra Moon crash.
+// KvC Moonfix: repairs and mods for Pokemon Ultra Moon, mods for Pokemon HeartGold.
 #include "fix.h"
+#include "hg.h"
 #include "ui.h"
 #include "../plugin/mods.h"
 #include "bg_bin.h"
@@ -153,7 +154,7 @@ static void look(void)
 	    "- Ultra Moon's plugins and mods are set aside",
 	    "- Luma3DS is updated if it is old (backup kept)",
 	    "- 32 MB are written to the SD card and checked",
-	    "A does not touch your save.  START: exit");
+	    "Your save is not touched.  B: games  START: exit");
 }
 
 static bool busy(int p) { u.progress = p; if (p % 4 == 0 || p == 100) draw(); return aptMainLoop(); }
@@ -508,6 +509,238 @@ static void back(bool plugins)
 	else       say("Nothing was changed", "Another version is already in place, or the", "SD card could not be written.", NULL, NULL, NULL, NULL);
 }
 
+// ------------------------------------------------------- HeartGold
+static const struct { const char *name, *about; } HG_INFO[] = {
+	{ "Real 3D with the slider", "Exists for HeartGold (DS-Stereo3D by esc-world on github.com), but only for the New 3DS and the Korean game. The screen of older 3DS models is controlled differently. Here, use 3D view above." },
+	{ "Sacred Gold", "A changed game: harder, with all 493 Pokemon to catch. By Drayano. You patch your own game with it on a computer. Moonfix checks which of the mods above fit it." },
+};
+#define HG_INFOS 2
+static Item hitem[HG_GROUPS + HG_MODS + 1 + HG_INFOS];
+static int  hitems, hat, htop;
+static bool hwant[HG_MODS];
+#define HG_LIST "sdmc:/3ds/moonfix/heartgold.txt"
+
+static int  hg_other(int c, int m) { return HG_CLASH[c].a == m ? HG_CLASH[c].b : HG_CLASH[c].b == m ? HG_CLASH[c].a : -1; }
+static bool hg_warned(int m)
+{
+	if (!hwant[m]) return false;
+	for (int c = 0; c < HG_CLASHES; c++) { int o = hg_other(c, m); if (o >= 0 && hwant[o]) return true; }
+	return false;
+}
+static int hg_warnings(void) { int n = 0; for (int c = 0; c < HG_CLASHES; c++) n += hwant[HG_CLASH[c].a] && hwant[HG_CLASH[c].b]; return n; }
+
+static void hg_load(void)
+{
+	hitems = 0;
+	for (int g = 0; g < HG_GROUPS; g++) {
+		static char head[HG_GROUPS][40];
+		snprintf(head[g], 40, "%s", HG_GROUP[g].name);
+		for (char *c = head[g]; *c; c++) if (*c >= 'a' && *c <= 'z') *c -= 32;
+		hitem[hitems++] = (Item){ K_HEAD, 0, 0, head[g] };
+		for (int m = HG_GROUP[g].first; m < (g + 1 < HG_GROUPS ? HG_GROUP[g + 1].first : HG_MODS); m++) hitem[hitems++] = (Item){ hg_fits(m) ? K_TICK : K_INFO, 'm', m, HG_MOD[m].name };
+	}
+	hitem[hitems++] = (Item){ K_HEAD, 0, 0, "FROM OTHER AUTHORS" };
+	for (int i = 0; i < HG_INFOS; i++) hitem[hitems++] = (Item){ K_INFO, 'h', i, HG_INFO[i].name };
+	hat = 1; htop = 0;
+	for (int m = 0; m < HG_MODS; m++) hwant[m] = HG_MOD[m].on;
+	FILE *f = fopen(HG_LIST, "r");
+	if (f) {
+		char l[64];
+		memset(hwant, 0, sizeof hwant);
+		while (fgets(l, sizeof l, f)) {
+			l[strcspn(l, "\r\n")] = 0;
+			for (int m = 0; m < HG_MODS; m++) if (!strcmp(l, HG_MOD[m].id)) hwant[m] = true;
+		}
+		fclose(f);
+	}
+	for (int m = 0; m < HG_MODS; m++) if (!hg_fits(m)) hwant[m] = false;
+}
+
+static void hg_explain(const char *note)
+{
+	static char l[6][72];
+	char red[300] = "", keep[4][72];
+	const Item *t = &hitem[hat];
+	const char *about = t->what == 'h' ? HG_INFO[t->i].about : HG_MOD[t->i].help;
+	if (note) snprintf(red, sizeof red, "%s", note);
+	else if (t->what == 'm' && !hg_fits(t->i)) snprintf(red, sizeof red, "Does not fit the game on your SD card, so it stays off.");
+	else if (t->what == 'm')
+		for (int pass = 0; pass < 2 && !*red; pass++)
+			for (int c = 0; c < HG_CLASHES && !*red; c++) {
+				int o = hg_other(c, t->i);
+				if (o < 0 || (!pass && !hwant[o])) continue;
+				snprintf(red, sizeof red, "%s %s: %s", pass ? "Would interfere with" : hwant[t->i] ? "Warning, with" : "Would interfere with", HG_MOD[o].name, HG_CLASH[c].why);
+			}
+	int r = *red ? ui_wrap(red, l, 3) : 0;
+	memcpy(keep, l, sizeof keep);
+	int n = ui_wrap(about, l, 6 - r);
+	for (int i = n; i < 6; i++) l[i][0] = 0;
+	for (int i = 0; i < r; i++) memcpy(l[6 - r + i], keep[i], 72);
+	say(t->name, l[0], l[1], l[2], l[3], l[4], l[5]);
+	u.red = r;
+}
+
+static void hg_draw(void)
+{
+	static char st[32];
+	int on = 0;
+	for (int m = 0; m < HG_MODS; m++) on += hwant[m];
+	snprintf(st, sizeof st, "%d on", on);
+	UiList l = { .top = htop, .total = hitems, .chosen = hat - htop, .save = "START  Save", .title = "HeartGold", .status = st };
+	for (; l.rows < LIST_ROWS && htop + l.rows < hitems; l.rows++) {
+		const Item *t = &hitem[htop + l.rows];
+		l.row[l.rows] = (UiRow){ t->name, t->kind, t->what == 'm' && hwant[t->i], t->what == 'm' && hg_warned(t->i) };
+	}
+	ui_draw_top((Surface){ (u16 *)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL), 400 }, &u);
+	ui_draw_list((Surface){ (u16 *)gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL), 320 }, &l);
+	gfxFlushBuffers(); gfxSwapBuffers(); gspWaitForVBlank();
+}
+
+static void hg_go(int d)
+{
+	int n = hat;
+	do n += d; while (n >= 0 && n < hitems && hitem[n].kind == K_HEAD);
+	if (n < 0) { htop = 0; return; }
+	if (n >= hitems) return;
+	hat = n;
+	if (hat - 1 < htop) htop = hat > 0 && hitem[hat - 1].kind == K_HEAD ? hat - 1 : hat < htop ? hat : htop;
+	if (hat >= htop + LIST_ROWS) htop = hat - LIST_ROWS + 1;
+}
+
+static void hg_install(void)
+{
+	FILE *f = fopen("sdmc:/3ds/moonfix/heartgold.new", "w");
+	bool ok = f != NULL;
+	int n = 0;
+	for (int m = 0; f && m < HG_MODS; m++) if (hwant[m]) { n++; if (fprintf(f, "%s\n", HG_MOD[m].id) < 0) ok = false; }
+	if (f && fclose(f)) ok = false;
+	if (ok) { remove(HG_LIST); ok = !rename("sdmc:/3ds/moonfix/heartgold.new", HG_LIST); }
+	aptSetHomeAllowed(false);
+	int others = hg_foreign();
+	HgResult r = ok ? hg_save(hwant) : HG_WRITE;
+	aptSetHomeAllowed(true);
+	logf_("heartgold: %d mods, result %d, other cheats on %d", n, r, others);
+	static char a[72], b[72];
+	snprintf(a, sizeof a, "%d mods are on. Leave with B, then START.", n);
+	snprintf(b, sizeof b, "Other cheats are also on for this game: %d. If it", others);
+	if (r == HG_OK) {
+		say("HeartGold is ready", a, "Start the game in TWiLight Menu++, not from an", "icon on the HOME Menu. Save in the game first.",
+		    others ? b : "Crash or white screen? Come back here, switch", others ? "crashes, switch those off in TWiLight Menu++." : "everything off and save.", NULL);
+		u.red = others ? 0 : 0;
+	} else if (r == HG_DAMAGED)
+		say("The cheat file is damaged", "usrcheat.dat could not be read. It was not changed.", "It is in /_nds/TWiLightMenu/extras on the SD card.", "Rename or delete it, then save here again.", NULL, NULL, NULL);
+	else say("Could not be saved", "The SD card is full or could not be written.", "Your old cheat file was kept.", NULL, NULL, NULL, NULL);
+}
+
+static void hg_wait(const char *head, const char *a, const char *b, const char *c, const char *d)
+{
+	static const UiList none = { .title = "HeartGold", .status = "", .save = "" };
+	say(head, a, b, c, d, NULL, "B: back");
+	for (int i = 0; i < 2; i++) {
+		ui_draw_top((Surface){ (u16 *)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL), 400 }, &u);
+		ui_draw_list((Surface){ (u16 *)gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL), 320 }, &none);
+		gfxFlushBuffers(); gfxSwapBuffers(); gspWaitForVBlank();
+	}
+}
+static void hg_leave(void)                       // until B, START or a tap
+{
+	while (aptMainLoop()) {
+		gspWaitForVBlank(); hidScanInput();
+		if (hidKeysDown() & (KEY_B | KEY_START | KEY_TOUCH)) return;
+	}
+}
+
+static void hg_page(void)
+{
+	hg_wait("Looking for HeartGold", "The SD card is being searched for the game.", "This can take a moment.", NULL, NULL);
+	aptSetHomeAllowed(false);
+	hg_find(NULL);
+	aptSetHomeAllowed(true);
+	bool menu = hg_menu_there();
+	logf_("heartgold: TWiLight Menu++ %d, games %d", menu, hg_games);
+	for (int g = 0; g < hg_games; g++) {
+		logf_("  %s %s crc %08lx readable %d", hg_game[g].path, hg_game[g].code, (unsigned long)hg_game[g].crc, hg_game[g].readable);
+		for (int m = 0; m < HG_MODS; m++) if (!hg_game[g].fits[m]) logf_("    does not fit: %s", HG_MOD[m].id);
+	}
+	if (!menu) { hg_wait("TWiLight Menu++ was not found", "The HeartGold mods work with TWiLight Menu++, the", "usual program for DS games on the 3DS.", "Install it with Universal-Updater, start HeartGold", "in it once, then come back."); hg_leave(); return; }
+	if (!hg_games) { hg_wait("HeartGold was not found", "No HeartGold .nds file is on the SD card.", "Zipped games must be unpacked first. A cartridge", "in the slot cannot be changed.", NULL); hg_leave(); return; }
+	int fit = 0;
+	for (int m = 0; m < HG_MODS; m++) fit += hg_fits(m);
+	if (!fit) { hg_wait("This HeartGold cannot be changed", "No mod fits the file on your SD card. It may be", "damaged or strongly modified.", "Details: /3ds/moonfix/log.txt", NULL); hg_leave(); return; }
+
+	char note[160] = "";
+	bool sure = false, redraw = true;
+	hg_load();
+	hg_explain(NULL);
+	while (aptMainLoop()) {
+		if (redraw) { hg_draw(); hg_draw(); redraw = false; }
+		gspWaitForVBlank();
+		hidScanInput();
+		u32 k = hidKeysDown(), rep = hidKeysDownRepeat();
+		int tap = -1, was = hat;
+		if (k & KEY_TOUCH) {
+			touchPosition t; hidTouchRead(&t); tap = ui_hit_list(t.px, t.py);
+			if (tap >= 0 && htop + tap < hitems && hitem[htop + tap].kind != K_HEAD) { hat = htop + tap; k |= KEY_A; }
+		}
+		if (k & KEY_B || tap == -2) return;
+		if (k & KEY_START || tap == -3) {
+			int w = hg_warnings();
+			if (w && !sure) {
+				static char l1[72];
+				sure = true;
+				snprintf(l1, sizeof l1, "%d warning%s: look for the red marks in the list.", w, w == 1 ? "" : "s");
+				say("Some mods interfere", l1, "Choose a marked line to read why.", NULL, NULL, "START: save anyway", "B: back without saving");
+				u.red = 2;
+			} else { hg_install(); sure = false; }
+			redraw = true;
+			continue;
+		}
+		*note = 0;
+		if (rep & KEY_DOWN) hg_go(1);
+		if (rep & KEY_UP) hg_go(-1);
+		if (rep & KEY_RIGHT) for (int i = 0; i < LIST_ROWS - 1; i++) hg_go(1);
+		if (rep & KEY_LEFT)  for (int i = 0; i < LIST_ROWS - 1; i++) hg_go(-1);
+		if (k & KEY_A && hitem[hat].kind == K_TICK) {
+			int m = hitem[hat].i;
+			hwant[m] = !hwant[m];
+			for (int c = 0; hwant[m] && c < HG_CLASHES; c++) {
+				int o = hg_other(c, m);
+				if (o < 0 || !hwant[o] || !HG_CLASH[c].hard) continue;
+				hwant[o] = false;
+				snprintf(note, sizeof note, "%s was switched off: only one of the two can work.", HG_MOD[o].name);
+			}
+		}
+		if (hat != was || k & (KEY_A | KEY_TOUCH) || rep & (KEY_UP | KEY_DOWN)) { sure = false; hg_explain(*note ? note : NULL); redraw = true; }
+	}
+}
+
+// ------------------------------------------------------- the menu of games
+static int games_page(int at_)                   // -1 = leave
+{
+	UiGames g = { { "Ultra Moon", "HeartGold" }, { "Mods, plugins and repair", "Mods and 3D view" }, at_, "Version " VERSION };
+	bool redraw = true;
+	while (aptMainLoop()) {
+		if (redraw) {
+			if (!g.chosen) say("Pokemon Ultra Moon", "Choose mods and plugins, or repair the game if it", "crashes.", NULL, "Works with the installed game or the cartridge,", "version 1.2.", NULL);
+			else           say("Pokemon HeartGold", "Always shiny, critical hits, EXP x1000, instant", "eggs, money, text skipping and a 3D view.", NULL, "For the DS game in TWiLight Menu++.", NULL, NULL);
+			for (int i = 0; i < 2; i++) {
+				ui_draw_top((Surface){ (u16 *)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL), 400 }, &u);
+				ui_draw_games((Surface){ (u16 *)gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL), 320 }, &g);
+				gfxFlushBuffers(); gfxSwapBuffers(); gspWaitForVBlank();
+			}
+			redraw = false;
+		}
+		gspWaitForVBlank();
+		hidScanInput();
+		u32 k = hidKeysDown();
+		if (k & KEY_START) return -1;
+		if (k & (KEY_UP | KEY_DOWN)) { g.chosen = !g.chosen; redraw = true; }
+		if (k & KEY_TOUCH) { touchPosition t; hidTouchRead(&t); int h = ui_hit_games(t.px, t.py); if (h >= 0) return h; }
+		if (k & KEY_A) return g.chosen;
+	}
+	return -1;
+}
+
 int main(void)
 {
 	gfxInit(GSP_RGB565_OES, GSP_RGB565_OES, false);
@@ -525,9 +758,14 @@ int main(void)
 	list("sdmc:/luma/titles/" TITLE_ID);
 	list("sdmc:/luma/sysmodules");
 	look();
-	refresh();
 	hidSetRepeatParameters(20, 5);
+	int game = 0;
+	if (!refresh()) {                            // an update of the plugin is shown first
+		while ((game = games_page(game > 0)) == 1) hg_page();
+		look();
+	}
 	bool redraw = true;
+	if (game >= 0)
 	while (aptMainLoop()) {
 		if (redraw) { draw(); draw(); redraw = false; }
 		gspWaitForVBlank();
@@ -536,6 +774,14 @@ int main(void)
 		Button b = BTN_NONE;
 		if (k & KEY_TOUCH) { touchPosition t; hidTouchRead(&t); b = ui_hit(t.px, t.py); }
 		if (k & KEY_START) break;
+		if (k & KEY_B) {
+			game = 0;
+			while ((game = games_page(game > 0)) == 1) hg_page();
+			if (game < 0) break;
+			look();
+			redraw = true;
+			continue;
+		}
 		if (k & KEY_A || b == BTN_MAIN) { if (ran) restart(); else run(); redraw = true; }
 		else if ((k & KEY_L || b == BTN_GET) && u.get)         { mods_page(); redraw = true; }
 		else if ((k & KEY_X || b == BTN_PLUGINS) && u.plugins) { back(true); redraw = true; }

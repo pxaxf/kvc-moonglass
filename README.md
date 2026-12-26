@@ -41,3 +41,13 @@ wrong one crashes. The mods change your save: back it up with Checkpoint first.
 A log is written to `/3ds/moonfix/log.txt`.
 
 Everything here is MIT licensed, except for the parts in [THIRD_PARTY.md](THIRD_PARTY.md).
+
+## HeartGold
+
+Moonfix finds HeartGold (`.nds`) on the SD card, unpacks its code in memory, looks for the places the chosen mods change and writes
+fitting Action Replay codes to `/_nds/TWiLightMenu/extras/usrcheat.dat`, in a folder "KvC Moonfix". Codes for other games, and other codes
+for HeartGold, stay. The first time, the old file is kept as `usrcheat_before_moonfix.dat`. The game file itself is never changed.
+Because the places are searched for, no addresses per language are needed; a mod whose place is not found stays off.
+
+`heartgold/mods.py` makes `heartgold/mods.h`. `tests/heartgold` runs every mod through the cheat engine of nds-bootstrap and then
+the changed functions in an ARM emulator. What the functions do was learned from [pret/pokeheartgold](https://github.com/pret/pokeheartgold).

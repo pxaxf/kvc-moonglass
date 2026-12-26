@@ -19,3 +19,5 @@ plugin/out/
 plugin/testapp/t.*
 plugin/testapp/*.cia
 __pycache__/
+tests/hg_tool
+__pycache__
