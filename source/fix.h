@@ -37,3 +37,4 @@ typedef enum { SD_OK, SD_BAD, SD_WRITE, SD_SKIPPED } SdResult;
 SdResult   fix_sd_test(int megabytes, bool (*progress)(int percent));
 
 bool sha256_file(const char *path, uint8_t out[32]);
+bool checked_copy(const char *from, const char *to, const uint8_t sha[32]);     // over a second name, compared before it counts

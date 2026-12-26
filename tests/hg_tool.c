@@ -15,5 +15,6 @@ int main(int c, char **v)
 	bool on[HG_MODS] = { 0 };
 	for (int i = 2; i < c; i++) for (int m = 0; m < HG_MODS; m++) on[m] |= !strcmp(v[i], HG_MOD[m].id);
 	printf("foreign on %d, save %d\n", hg_foreign(), hg_save(on));
+	for (int i = 2; i < c; i++) if (v[i][0] == '+' || v[i][0] == '-') { bool o = v[i][0] == '+'; int r = hg_page_set(o, "dsmenu/bootstrap/nds-bootstrap-nightly.nds"); printf("page: set %d, on %d\n", r, hg_page_on()); }
 	return 0;
 }

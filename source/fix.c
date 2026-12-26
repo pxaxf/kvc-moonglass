@@ -204,7 +204,7 @@ bool fix_menu_outdated(void)
 	return !sha256_file(p, got) || memcmp(got, fix_menu[0].sha, 32);
 }
 
-static bool checked_copy(const char *from, const char *to, const uint8_t sha[32])
+bool checked_copy(const char *from, const char *to, const uint8_t sha[32])
 {
 	uint8_t got[32];
 	char tmp[P + 8];

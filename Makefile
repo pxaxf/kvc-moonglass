@@ -13,7 +13,7 @@ TOPDIR ?= $(CURDIR)
 include $(DEVKITARM)/3ds_rules
 
 VERSION_MAJOR	:=	1
-VERSION_MINOR	:=	7
+VERSION_MINOR	:=	8
 VERSION_MICRO	:=	0
 
 TARGET		:=	moonfix
@@ -168,7 +168,7 @@ GH		:=	https://github.com
 fetch	=	curl -sSfL --retry 3 -o dl/$(1) $(2) && echo "$(3)  dl/$(1)" | sha256sum -c -
 UM		:=	luma/plugins/00040000001B5100
 luma: romfs/.done
-romfs/.done: Makefile plugin/KvCMoonMods.3gx
+romfs/.done: Makefile plugin/KvCMoonMods.3gx dsmenu/bootstrap/nds-bootstrap-nightly.nds
 	@rm -rf romfs dl && mkdir -p romfs/menu dl
 	@$(call fetch,luma.zip,$(GH)/LumaTeam/Luma3DS/releases/download/v13.5/Luma3DSv13.5.zip,c2b701143beaf4efd30794839d0802b58ea3d06355580485485bfe6806a0e2a3)
 	@$(call fetch,alolan.zip,$(GH)/biometrix76/AlolanCTRPluginFramework/releases/download/v0.1.2/luma.zip,f32b8c9ff448fbe98f19931228b014ef4241c7ac02fc8a2d5aaa8957d2764b37)
@@ -177,7 +177,7 @@ romfs/.done: Makefile plugin/KvCMoonMods.3gx
 	@unzip -qo dl/luma.zip boot.firm -d romfs
 	@unzip -qoj dl/alolan.zip "$(UM)/*.3gx" -d romfs/menu
 	@unzip -qoj dl/multi.zip "$(UM)/*.3gx" -d romfs/menu
-	@cp plugin/KvCMoonMods.3gx romfs/menu/
+	@cp plugin/KvCMoonMods.3gx dsmenu/bootstrap/nds-bootstrap-nightly.nds romfs/menu/
 	@unzip -qo dl/lang.zip -d romfs/menu
 	@cp THIRD_PARTY.md LICENSES/GPL-3.0.txt romfs/
 	@rm -rf dl && touch $@

@@ -511,12 +511,16 @@ static void back(bool plugins)
 
 // ------------------------------------------------------- HeartGold
 static const struct { const char *name, *about; } HG_INFO[] = {
+	{ "How to switch in the game", "Hold L and R, then press for half a second: Up no wild Pokemon, Down walls, Left shiny, Right catch, A one-hit, B HP, X EXP, Y items, SELECT all. A rising sound means on, a falling one off." },
 	{ "Icon on the HOME Menu", "" },          // text: hg_explain
 	{ "Real 3D with the slider", "Exists for HeartGold (DS-Stereo3D by esc-world on github.com), but only for the New 3DS and the Korean game. The screen of older 3DS models is controlled differently. Here, use 3D view above." },
 	{ "Sacred Gold", "A changed game: harder, with all 493 Pokemon to catch. By Drayano. You patch your own game with it on a computer. Moonfix checks which of the mods above fit it." },
 };
-#define HG_INFOS 3
-static Item hitem[HG_GROUPS + HG_MODS + 1 + HG_INFOS];
+#define HG_INFOS 4
+#define HG_PAGE "Mods menu in the game"
+#define HG_BOOT "romfs:/menu/nds-bootstrap-nightly.nds"
+static bool hpage;                               // wanted: the page in the game's menu
+static Item hitem[HG_GROUPS + HG_MODS + 3 + HG_INFOS];
 static int  hitems, hat, htop;
 static bool hwant[HG_MODS];
 #define HG_LIST "sdmc:/3ds/moonfix/heartgold.txt"
@@ -533,6 +537,8 @@ static int hg_warnings(void) { int n = 0; for (int c = 0; c < HG_CLASHES; c++) n
 static void hg_load(void)
 {
 	hitems = 0;
+	hitem[hitems++] = (Item){ K_HEAD, 0, 0, "While you play" };
+	hitem[hitems++] = (Item){ K_TICK, 'p', 0, HG_PAGE };
 	for (int g = 0; g < HG_GROUPS; g++) {
 		static char head[HG_GROUPS][40];
 		snprintf(head[g], 40, "%s", HG_GROUP[g].name);
@@ -544,12 +550,14 @@ static void hg_load(void)
 	for (int i = 0; i < HG_INFOS; i++) hitem[hitems++] = (Item){ K_INFO, 'h', i, HG_INFO[i].name };
 	hat = 1; htop = 0;
 	for (int m = 0; m < HG_MODS; m++) hwant[m] = HG_MOD[m].on;
+	hpage = true;
 	FILE *f = fopen(HG_LIST, "r");
 	if (f) {
 		char l[64];
 		memset(hwant, 0, sizeof hwant);
 		while (fgets(l, sizeof l, f)) {
 			l[strcspn(l, "\r\n")] = 0;
+			if (!strcmp(l, "no page")) hpage = false;
 			for (int m = 0; m < HG_MODS; m++) if (!strcmp(l, HG_MOD[m].id)) hwant[m] = true;
 		}
 		fclose(f);
@@ -562,7 +570,7 @@ static void hg_explain(const char *note)
 	static char l[6][72];
 	char red[300] = "", keep[4][72];
 	const Item *t = &hitem[hat];
-	const char *about = t->what == 'h' ? HG_INFO[t->i].about : HG_MOD[t->i].help;
+	const char *about = t->what == 'p' ? "Press L + Down + SELECT in the game, then choose Mods: a list to switch each mod on and off. It comes in a changed nds-bootstrap 2.9.1 that only HeartGold uses. Does the game not start? Untick this and save." : t->what == 'h' ? HG_INFO[t->i].about : HG_MOD[t->i].help;
 	if (note) snprintf(red, sizeof red, "%s", note);
 	else if (t->what == 'm' && !hg_fits(t->i)) snprintf(red, sizeof red, "Does not fit the game on your SD card, so it stays off.");
 	else if (t->what == 'm')
@@ -572,7 +580,7 @@ static void hg_explain(const char *note)
 				if (o < 0 || (!pass && !hwant[o])) continue;
 				snprintf(red, sizeof red, "%s %s: %s", pass ? "Would interfere with" : hwant[t->i] ? "Warning, with" : "Would interfere with", HG_MOD[o].name, HG_CLASH[c].why);
 			}
-	if (t->what == 'h' && !t->i)
+	if (t->what == 'h' && t->i == 1)
 		about = hg_icons_there() ? "Your 3DS can do it. Homebrew Launcher: open NDS Forwarder Generator, go to your HeartGold file and press A, then Yes. The icon starts the game with the mods ticked here."
 		                         : "Open Universal-Updater, install NDSForwarder and the nds-bootstrap forwarder pack. Then in the Homebrew Launcher open NDS Forwarder Generator, go to your HeartGold file, press A, then Yes. The mods work there too.";
 	int r = *red ? ui_wrap(red, l, 3) : 0;
@@ -593,7 +601,7 @@ static void hg_draw(void)
 	UiList l = { .top = htop, .total = hitems, .chosen = hat - htop, .save = "START  Save", .title = "HeartGold", .status = st };
 	for (; l.rows < LIST_ROWS && htop + l.rows < hitems; l.rows++) {
 		const Item *t = &hitem[htop + l.rows];
-		l.row[l.rows] = (UiRow){ t->name, t->kind, t->what == 'm' && hwant[t->i], t->what == 'm' && hg_warned(t->i) };
+		l.row[l.rows] = (UiRow){ t->name, t->kind, t->what == 'p' ? hpage : t->what == 'm' && hwant[t->i], t->what == 'm' && hg_warned(t->i) };
 	}
 	ui_draw_top((Surface){ (u16 *)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL), 400 }, &u);
 	ui_draw_list((Surface){ (u16 *)gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL), 320 }, &l);
@@ -617,22 +625,23 @@ static void hg_install(void)
 	bool ok = f != NULL;
 	int n = 0;
 	for (int m = 0; f && m < HG_MODS; m++) if (hwant[m]) { n++; if (fprintf(f, "%s\n", HG_MOD[m].id) < 0) ok = false; }
+	if (f && !hpage && fprintf(f, "no page\n") < 0) ok = false;
 	if (f && fclose(f)) ok = false;
 	if (ok) { remove(HG_LIST); ok = !rename("sdmc:/3ds/moonfix/heartgold.new", HG_LIST); }
 	aptSetHomeAllowed(false);
 	int others = hg_foreign();
 	HgResult r = ok ? hg_save(hwant) : HG_WRITE;
+	bool page = r != HG_OK || hg_page_on() == hpage || hg_page_set(hpage, HG_BOOT);
 	aptSetHomeAllowed(true);
-	logf_("heartgold: %d mods, result %d, other cheats on %d", n, r, others);
+	logf_("heartgold: %d mods, result %d, other cheats on %d, page %d %d, code %lu bytes", n, r, others, hpage, page, (unsigned long)hg_size(&hg_game[0]));
 	static char a[72], b[72];
 	snprintf(a, sizeof a, "%d mods are on. Leave with B, then START.", n);
 	snprintf(b, sizeof b, "Other cheats are also on for this game: %d. If it", others);
-	if (r == HG_OK) {
-		say("HeartGold is ready", a, hg_icons_there() ? "Start it with its icon on the HOME Menu or in" : "Start it in TWiLight Menu++. For an icon on the",
-		    hg_icons_there() ? "TWiLight Menu++. No icon yet? End of this list." : "HOME Menu, see the end of this list.",
-		    others ? b : "Crash or white screen? Come back here, switch", others ? "crashes, switch those off in the DS menu." : "everything off and save.", NULL);
-		u.red = others ? 0 : 0;
-	} else if (r == HG_DAMAGED)
+	if (r == HG_OK && !page)
+		say("Saved, but without the menu", a, "The mods menu could not be written to the SD card.", "It may be full. Switching with buttons works:", "see the end of this list.", NULL, NULL);
+	else if (r == HG_OK)
+		say("HeartGold is ready", a, hpage ? "In the game: L + Down + SELECT, then Mods." : "Switch in the game with L + R and a button:", hpage ? "Or L + R and a button, see the end of this list." : "see the end of this list.",
+		    others ? b : hpage ? "Crash or white screen? Come back here, untick" : "Crash or white screen? Come back here, switch", others ? "crashes, switch those off in the DS menu." : hpage ? "the mods menu and save." : "everything off and save.", NULL); else if (r == HG_DAMAGED)
 		say("The cheat file is damaged", "usrcheat.dat could not be read. It was not changed.", "It is in /_nds/TWiLightMenu/extras or /_nds/ntr-forwarder.", "Rename or delete it, then save here again.", NULL, NULL, NULL);
 	else say("Could not be saved", "The SD card is full or could not be written.", "Your old cheat file was kept.", NULL, NULL, NULL, NULL);
 }
@@ -705,7 +714,8 @@ static void hg_page(void)
 		if (rep & KEY_UP) hg_go(-1);
 		if (rep & KEY_RIGHT) for (int i = 0; i < LIST_ROWS - 1; i++) hg_go(1);
 		if (rep & KEY_LEFT)  for (int i = 0; i < LIST_ROWS - 1; i++) hg_go(-1);
-		if (k & KEY_A && hitem[hat].kind == K_TICK) {
+		if (k & KEY_A && hitem[hat].what == 'p') hpage = !hpage;
+		else if (k & KEY_A && hitem[hat].kind == K_TICK) {
 			int m = hitem[hat].i;
 			hwant[m] = !hwant[m];
 			for (int c = 0; hwant[m] && c < HG_CLASHES; c++) {
@@ -727,7 +737,7 @@ static int games_page(int at_)                   // -1 = leave
 	while (aptMainLoop()) {
 		if (redraw) {
 			if (!g.chosen) say("Pokemon Ultra Moon", "Choose mods and plugins, or repair the game if it", "crashes.", NULL, "Works with the installed game or the cartridge,", "version 1.2.", NULL);
-			else           say("Pokemon HeartGold", "Always shiny, critical hits, EXP x1000, instant", "eggs, fast level-ups, money and a 3D view.", NULL, "From the HOME Menu or in TWiLight Menu++.", NULL, NULL);
+			else           say("Pokemon HeartGold", "Always shiny, no wild Pokemon, EXP x1000, fast", "level-ups, money, a 3D view and more. Switch them", "on and off while you play.", "From the HOME Menu or in TWiLight Menu++.", NULL, NULL);
 			for (int i = 0; i < 2; i++) {
 				ui_draw_top((Surface){ (u16 *)gfxGetFramebuffer(GFX_TOP, GFX_LEFT, NULL, NULL), 400 }, &u);
 				ui_draw_games((Surface){ (u16 *)gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL), 320 }, &g);

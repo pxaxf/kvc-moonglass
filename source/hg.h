@@ -25,5 +25,10 @@ uint32_t hg_size(const HgGame *g);                              // bytes of the 
 bool hg_fits(int mod);                                          // in every game found
 int  hg_foreign(void);                                          // other cheats that are switched on for these games
 
+// "Mods" in the menu that opens during the game: nds-bootstrap 2.9.1 with that page added (dsmenu/bootstrap), installed as its
+// "nightly" version, which only the games found here are told to use. The normal one stays as it is.
+bool hg_page_on(void);
+bool hg_page_set(bool on, const char *src);                     // src: the file carried here
+
 typedef enum { HG_OK, HG_NO_GAME, HG_WRITE, HG_DAMAGED } HgResult;
 HgResult hg_save(const bool on[HG_MODS]);                       // writes usrcheat.dat, other games and cheats stay

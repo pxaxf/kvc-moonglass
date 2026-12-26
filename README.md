@@ -45,9 +45,22 @@ Everything here is MIT licensed, except for the parts in [THIRD_PARTY.md](THIRD_
 ## HeartGold
 
 Moonfix finds HeartGold (`.nds`) on the SD card, unpacks its code in memory, looks for the places the chosen mods change and writes
-fitting Action Replay codes to `/_nds/TWiLightMenu/extras/usrcheat.dat`, in a folder "KvC Moonfix". Codes for other games, and other codes
+a fitting Action Replay code to `/_nds/TWiLightMenu/extras/usrcheat.dat`, in a folder "KvC Moonfix". Codes for other games, and other codes
 for HeartGold, stay. The first time, the old file is kept as `usrcheat_before_moonfix.dat`. The game file itself is never changed.
 The same file is read by icons on the HOME Menu (nds-bootstrap forwarders). Because the places are searched for, no addresses per language are needed; a mod whose place is not found stays off.
+
+### Switching while you play
+
+All mods are one code, "Mod menu": a table with the original and the changed instructions of each mod, and a small program (`dsmenu/menu7.c`)
+that nds-bootstrap's cheat engine runs once per picture. It writes the one or the other, so every mod can be switched at any time. Two ways:
+
+- **Mods menu**: L + Down + SELECT, then "Mods...". nds-bootstrap has no such page, so Moonfix carries nds-bootstrap 2.9.1 with one more page
+  (`dsmenu/bootstrap/mods-page.patch`, built by `.github/workflows/bootstrap.yml`). It is installed as `nds-bootstrap-nightly.nds`, and only
+  HeartGold is set to use it. The normal release stays. Unticking it in Moonfix puts everything back.
+- **Buttons**: hold L + R and press for half a second: Up no wild Pokemon, Down walls, Left shiny, Right catch, A one-hit knockout, B HP, X EXP, Y items,
+  SELECT everything.
+
+What is switched in the game lasts until the game is closed; the ticks in Moonfix decide how it starts.
 
 `heartgold/mods.py` makes `heartgold/mods.h`. `tests/heartgold` runs every mod through the cheat engine of nds-bootstrap and then
 the changed functions in an ARM emulator. What the functions do was learned from [pret/pokeheartgold](https://github.com/pret/pokeheartgold).

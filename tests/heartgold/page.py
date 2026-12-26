@@ -35,6 +35,7 @@ class Page:
         for f in ('changeMpu', 'revertMpu'): u.mem_write(Y[f] + 4, struct.pack('<I', 0xE12FFF1E))
         s.at = at + 0x3E8; u.mem_write(s.at, lst); s.line = 0; s.keys = []; s.calls = []; s.shots = {}; s.frame = 0
         u.hook_add(UC_HOOK_MEM_READ, s.vcount, begin=0x04000006, end=0x04000007); u.hook_add(UC_HOOK_INTR, lambda *a: None)
+        u.hook_add(UC_HOOK_CODE, lambda *a: s.r(SH + 16) == 0x54495845 and s.arm7(), begin=Y['swiDelay'] & ~1, end=Y['swiDelay'] & ~1)      # leaving: it only waits
         u.hook_add(UC_HOOK_MEM_INVALID, lambda u, k, a, *r: print('invalid access %08x' % a))
     def r(s, a): return struct.unpack('<I', bytes(s.u.mem_read(a, 4)))[0]
     def w(s, a, v): s.u.mem_write(a, struct.pack('<I', v & 0xFFFFFFFF))

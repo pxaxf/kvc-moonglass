@@ -583,3 +583,116 @@ HgResult hg_save(const bool on[HG_MODS])
 	for (int i = 0; i < n && r == HG_OK; i++) r = save_in(d[i], on);
 	return r;
 }
+
+// ---------------------------------------------------------------- the "Mods" page in the game
+#define BOOT  "/_nds/nds-bootstrap-nightly.nds"
+#define KEPT  "/_nds/nds-bootstrap-nightly_before_moonfix.nds"
+#define NOTE  "/_nds/nds-bootstrap-nightly.moonfix.txt"
+static const uint8_t BOOT_SHA[32] = { 0x5f,0xd9,0x2b,0x85,0xb9,0x33,0x51,0x5e,0xd2,0xfa,0x45,0xf0,0x83,0x3c,0x48,0xc2,
+                                      0x90,0xb7,0x1b,0x49,0x3b,0x14,0x52,0xc6,0x89,0x5b,0x47,0x33,0xd4,0xb4,0x8d,0x57 };
+static void hex(char out[65], const uint8_t s[32]) { for (int i = 0; i < 32; i++) sprintf(out + 2 * i, "%02x", s[i]); }
+static bool ours(const uint8_t s[32])                          // put there by this or an earlier Moonfix?
+{
+	if (!memcmp(s, BOOT_SHA, 32)) return true;
+	char p[P], h[65], l[128] = "";
+	snprintf(p, P, "%s" NOTE, fix_root);
+	FILE *f = fopen(p, "r");
+	if (!f) return false;
+	if (!fgets(l, sizeof l, f)) *l = 0;
+	fclose(f);
+	hex(h, s);
+	return !strncmp(l, h, 64);
+}
+
+// The settings of a game in TWiLight Menu++ or of its icon: which nds-bootstrap. -1 = as set for all, 0 = release, 1 = nightly.
+static const char *const SETTINGS[2] = { "/_nds/TWiLightMenu/gamesettings", FORWARD "/gamesettings" };
+static bool front(int i) { return i ? hg_icons_there() : hg_menu_there(); }
+#define KEYWORD "BOOTSTRAP_FILE"
+static char *settings(const char *path, char **at)             // the text, *at = the line with our key or NULL
+{
+	*at = NULL;
+	FILE *f = fopen(path, "rb");
+	if (!f) return NULL;
+	char *b = calloc(1, 65537);
+	size_t n = b ? fread(b, 1, 65536, f) : 0;
+	fclose(f);
+	if (!b || n == 65536) { free(b); return NULL; }
+	for (char *l = b; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL) {
+		char *k = l + strspn(l, " \t"), *e = k + strlen(KEYWORD);
+		if (!strncmp(k, KEYWORD, strlen(KEYWORD)) && e[strspn(e, " \t")] == '=') { *at = l; break; }
+	}
+	return b;
+}
+static void settings_of(char p[P], int i, const HgGame *g) { if (snprintf(p, P, "%s%s/%s.ini", fix_root, SETTINGS[i], strrchr(g->path, '/') + 1) >= P) *p = 0; }
+static bool use(int i, const HgGame *g, int value)
+{
+	char p[P], t[P + 8], *at, dir[P];
+	settings_of(p, i, g);
+	if (!*p) return false;
+	struct stat s;
+	bool there = !stat(p, &s);
+	if (!there && value < 0) return true;
+	char *b = settings(p, &at);
+	if (there && !b) return false;
+	snprintf(dir, P, "%s%s", fix_root, SETTINGS[i]); mkdir(dir, 0777);
+	snprintf(t, sizeof t, "%s.kvc", p);
+	FILE *o = fopen(t, "wb");
+	if (!o) { free(b); return false; }
+	const char *rest = b ? b : "";
+	if (at) {
+		fwrite(b, 1, at - b, o);
+		rest = at + strcspn(at, "\n"); if (*rest) rest++;
+	} else {
+		const char *h = b ? strstr(b, "[GAMESETTINGS]") : NULL;
+		if (h) { h += strcspn(h, "\n"); if (*h) h++; fwrite(b, 1, h - b, o); if (h[-1] != '\n') fputc('\n', o); rest = h; }
+		else fputs("[GAMESETTINGS]\n", o);
+	}
+	fprintf(o, KEYWORD " = %d\n%s", value, rest);
+	bool ok = !ferror(o);
+	if (fclose(o)) ok = false;
+	free(b);
+	if (!ok) { remove(t); return false; }
+	remove(p);
+	return !rename(t, p);
+}
+
+bool hg_page_on(void)
+{
+	char p[P];
+	uint8_t s[32];
+	snprintf(p, P, "%s" BOOT, fix_root);
+	if (!sha256_file(p, s) || memcmp(s, BOOT_SHA, 32)) return false;
+	for (int i = 0; i < 2; i++) if (front(i)) for (int g = 0; g < hg_games; g++) {
+		char *at, *b;
+		settings_of(p, i, &hg_game[g]);
+		b = settings(p, &at);
+		bool on = at && atoi(strchr(at, '=') + 1) == 1;
+		free(b);
+		if (!on) return false;
+	}
+	return hg_games > 0;
+}
+
+bool hg_page_set(bool on, const char *src)
+{
+	char p[P], keep[P], note[P], h[65];
+	uint8_t s[32];
+	struct stat st;
+	snprintf(p, P, "%s" BOOT, fix_root); snprintf(keep, P, "%s" KEPT, fix_root); snprintf(note, P, "%s" NOTE, fix_root);
+	bool there = !stat(p, &st), mine = there && sha256_file(p, s) && ours(s);
+	bool ok = true;
+	if (on) {
+		if (there && !mine) { remove(keep); if (rename(p, keep)) return false; }          // somebody else's nightly: set aside
+		if (!mine || memcmp(s, BOOT_SHA, 32)) {
+			if (!checked_copy(src, p, BOOT_SHA)) { if (there && !mine) rename(keep, p); return false; }
+		}
+		FILE *f = fopen(note, "w");
+		if (f) { hex(h, BOOT_SHA); fprintf(f, "%s\nnds-bootstrap-nightly.nds was put here by KvC Moonfix: nds-bootstrap 2.9.1 with a \"Mods\" page.\nSwitch it off in Moonfix, HeartGold, \"Mods menu in the game\".\n", h); fclose(f); }
+	}
+	for (int i = 0; i < 2; i++) if (front(i)) for (int g = 0; g < hg_games; g++) ok &= (on || mine) ? use(i, &hg_game[g], on ? 1 : -1) : true;
+	if (!on && mine && ok) {
+		remove(p); remove(note);
+		if (!stat(keep, &st)) ok = !rename(keep, p);
+	}
+	return ok;
+}
