@@ -347,19 +347,23 @@ namespace CTRPluginFramework
 		}
 	}
 
-	static void Frame(MenuEntry *e)
+	// The framework calls this for every mod that is ticked, but not only from its own thread: whenever the game loads a
+	// module (a battle, a building, a menu), the game's own main thread calls it too, in the middle of the loading. There no
+	// thread may be created (the framework crashes, as it did up to 2.3) and no window opened. So nothing happens here.
+	static void Frame(MenuEntry *) {}
+
+	// Everything the mods do, once per picture. The framework calls this only from its own thread, and holds no lock meanwhile.
+	static void Every(void)
 	{
 		if (g_away) return;                          // the game is closing or at HOME: leave its memory alone
 		for (int m = 0; m < MODS; m++)
-			if (g_entry[m] == e)
-			{
-				static bool last[MODS];
-				bool on = e->IsActivated();
-				if (on && !last[m]) Warn(m);
-				last[m] = on;
-				Step(m, on);
-				return;
-			}
+		{
+			static bool last[MODS];
+			const bool on = g_entry[m]->IsActivated();
+			if (on && !last[m]) Warn(m);
+			last[m] = on;
+			Step(m, on);
+		}
 	}
 
 	static void Report(void)                 // writes a line whenever something has changed
@@ -395,7 +399,7 @@ namespace CTRPluginFramework
 
 	int main(void)
 	{
-		PluginMenu *menu = new PluginMenu("KvC Moon Mods", 2, 3, 0,
+		PluginMenu *menu = new PluginMenu("KvC Moon Mods", 2, 4, 0,
 			"Mods for Pokemon Ultra Moon 1.2. Choose in Moonfix which ones start switched on; switch any of them here.");
 		menu->SynchronizeWithFrame(true);
 		Process::SetProcessEventCallback(OnEvent);
@@ -415,13 +419,14 @@ namespace CTRPluginFramework
 			}
 			*menu += folder;
 		}
-		Log(Utils::Format("KvC Moon Mods 2.3, title %08X, version %d (2080 is 1.2), %d mods chosen", (u32)Process::GetTitleID(), Process::GetVersion(), count), true);
+		Log(Utils::Format("KvC Moon Mods 2.4, title %08X, version %d (2080 is 1.2), %d mods chosen", (u32)Process::GetTitleID(), Process::GetVersion(), count), true);
+		*menu += Every;
 		*menu += Report;
 #ifdef TEST_DIRECT
 		for (int t = 0;; t++)                // the emulator test, without the menu
 		{
 			Controller::Update();
-			for (int m = 0; m < MODS; m++) Step(m, fits && start[m]);
+			Every();
 			Report();
 			static int held = 0;             // with A held: press HOME, come back, close
 			if (g_alive) held++;
