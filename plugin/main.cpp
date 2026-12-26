@@ -250,13 +250,17 @@ namespace CTRPluginFramework
 		return Wide(l) <= ROW ? l : s;
 	}
 	static std::vector<std::string> g_top;                             // for every line of the list: what the top screen says
-	static void Marked(Keyboard &k, KeyboardEvent &e)
+	[[maybe_unused]] static void Marked(Keyboard &k, KeyboardEvent &e)
 	{
-		if (e.type == KeyboardEvent::SelectionChanged && e.selectedIndex < g_top.size()) k.GetMessage() = g_top[e.selectedIndex];
+		if (e.type == KeyboardEvent::SelectionChanged && (size_t)e.selectedIndex < g_top.size()) k.GetMessage() = g_top[e.selectedIndex];
 	}
 	// top: one text for every line of the list. at: the line that is marked at the start.
-	static int Ask(const std::vector<std::string> &choice, const std::vector<std::string> &top, int at)
+	static int Ask(const std::vector<std::string> &choice, const std::vector<std::string> &top, [[maybe_unused]] int at)
 	{
+		// "Hold A to skip texts" would press B here and close the list. And who still holds A shall not choose with it.
+		g_off = true;
+		for (int i = 0; i < 1000 && (g_alive || HoldsA()) && !g_away; i++) Sleep(Milliseconds(10));
+		if (g_away) return -1;
 		g_top.clear();
 		for (const std::string &t : top) g_top.push_back(Fit(t));
 #ifdef TEST_DIRECT                                    // the emulator test cannot show the list: always the first line
