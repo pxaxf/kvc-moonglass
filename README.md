@@ -5,7 +5,9 @@ A Nintendo 3DS homebrew game with real stereoscopic 3D: drift through five neon 
 ![Rust Harbor](docs/race.png) ![Boss fight](docs/fight.png)
 
 ## Install
-Needs a 3DS with custom firmware. In FBI choose **Remote Install**, then **Scan QR Code**, or copy `driftblade.cia` to the SD card and install it from there.
+Needs a 3DS with custom firmware. In FBI choose **Remote Install**, then **Scan QR Code**, or download [`d.cia`](d.cia), copy it to the SD card and install it from there.
+
+<img src="docs/qr.png" width="320" alt="QR code for FBI">
 
 ## Controls
 | | Driving | Fighting |
