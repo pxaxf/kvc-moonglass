@@ -456,6 +456,7 @@ namespace CTRPluginFramework
 #endif
 		OSD::Notify(fits ? Utils::Format("KvC Moon Mods: %d on. SELECT: menu", count) : std::string("KvC Moon Mods: not version 1.2, mods are off"));
 #ifdef TEST_MENU
+		*menu += []() { svcSleepThread(16000000LL); };
 		Handle h; Log(Utils::Format("game thread %08X", (u32)svcCreateThread(&h, Game, 0, (u32 *)(g_stack + sizeof g_stack), 0x30, -2)));
 #endif
 		menu->Run();
