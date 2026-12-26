@@ -28,11 +28,11 @@ jobs:
             cp nb/retail/bin/nds-bootstrap-nightly.nds out/
             find nb/retail -name "cardenginei_arm9_igm*" -type f -exec cp {} out/ \;
           '
-          ls -l out | tee -a out/log.txt
+          sudo chown -R "$(id -u)" out; ls -l out | tee -a out/log.txt
       - name: Keep the build on its own branch
         if: always()
         shell: bash
         run: |
-          cd out && sudo chown -R "$(id -u)" . && git init -q && git checkout -q -b moonfix-bootstrap && git add -A -f
+          cd out && git init -q && git checkout -q -b moonfix-bootstrap && git add -A -f
           git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Build of $GITHUB_SHA"
           git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" moonfix-bootstrap

@@ -1,8 +1,8 @@
 diff --git a/retail/cardenginei/arm9_igm/source/inGameMenu.c b/retail/cardenginei/arm9_igm/source/inGameMenu.c
-index 9645d05..4cb7f78 100644
+index 9645d05..d81a3de 100644
 --- a/retail/cardenginei/arm9_igm/source/inGameMenu.c
 +++ b/retail/cardenginei/arm9_igm/source/inGameMenu.c
-@@ -386,11 +386,144 @@ static void drawCursor(u8 line) {
+@@ -386,11 +386,146 @@ static void drawCursor(u8 line) {
  	BG_MAP_RAM_SUB(15)[line * 0x20 + pos] = igmText.rtl ? '<' : '>';
  }
  
@@ -137,6 +137,7 @@ index 9645d05..4cb7f78 100644
  
  	// Print labels
  	for(int i = 0; i < menuItemCount; i++) {
++		#ifndef B4DS
 +		if(menuItems[i] == MENU_MODS) {
 +			if(igmText.rtl)
 +				printRight(0x1D, i, (const unsigned char*)"Mods...", FONT_LIME, false);
@@ -144,15 +145,19 @@ index 9645d05..4cb7f78 100644
 +				print(2, i, (const unsigned char*)"Mods...", FONT_LIME, false);
 +			continue;
 +		}
++		#endif
  		if(igmText.rtl)
  			printRight(0x1D, i, igmText.menu[menuItems[i]], FONT_WHITE, false);
  		else
-@@ -813,10 +946,14 @@ u32 inGameMenu(s32 *mainScreen, u32 consoleModel, s32 *exceptionRegisters) {
+@@ -813,10 +948,18 @@ u32 inGameMenu(s32 *mainScreen, u32 consoleModel, s32 *exceptionRegisters) {
  	// Let ARM7 know the menu loaded
  	sharedAddr[5] = 0x59444552; // 'REDY'
  
--	MenuItem menuItems[8];
++	#ifndef B4DS
 +	MenuItem menuItems[9];
++	#else
+ 	MenuItem menuItems[8];
++	#endif
  	int menuItemCount = 0;
  	if(!exception)
  		menuItems[menuItemCount++] = MENU_EXIT;
@@ -163,7 +168,7 @@ index 9645d05..4cb7f78 100644
  	menuItems[menuItemCount++] = MENU_RESET;
  	menuItems[menuItemCount++] = MENU_SCREENSHOT;
  	if(igmText.manualMaxLine > 0 && !exception)
-@@ -878,6 +1015,11 @@ u32 inGameMenu(s32 *mainScreen, u32 consoleModel, s32 *exceptionRegisters) {
+@@ -878,6 +1021,11 @@ u32 inGameMenu(s32 *mainScreen, u32 consoleModel, s32 *exceptionRegisters) {
  					sharedAddr[4] = 0x54495845; // EXIT
  					while (sharedAddr[4] != 0) swiDelay(100);
  					break;
