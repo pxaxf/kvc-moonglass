@@ -1,0 +1,7 @@
+build/
+*.elf
+*.3dsx
+*.smdh
+/driftblade.cia
+host/driftblade_host
+__pycache__/
