@@ -511,7 +511,7 @@ static void back(bool plugins)
 
 // ------------------------------------------------------- HeartGold
 static const struct { const char *name, *about; } HG_INFO[] = {
-	{ "How to switch in the game", "Hold L and R, then press for half a second: Up no wild Pokemon, Down walls, Left shiny, Right catch, A one-hit, B HP, X EXP, Y items, SELECT all. A rising sound means on, a falling one off." },
+	{ "How to switch in the game", "Hold L + R, then for half a second: Up = no wild Pokemon, Down = walls, Left = shiny, Right = catch, A = one-hit, B = HP, X = EXP, Y = items, SELECT = everything. A rising sound means on, a falling one off." },
 	{ "Icon on the HOME Menu", "" },          // text: hg_explain
 	{ "Real 3D with the slider", "Exists for HeartGold (DS-Stereo3D by esc-world on github.com), but only for the New 3DS and the Korean game. The screen of older 3DS models is controlled differently. Here, use 3D view above." },
 	{ "Sacred Gold", "A changed game: harder, with all 493 Pokemon to catch. By Drayano. You patch your own game with it on a computer. Moonfix checks which of the mods above fit it." },
@@ -537,7 +537,7 @@ static int hg_warnings(void) { int n = 0; for (int c = 0; c < HG_CLASHES; c++) n
 static void hg_load(void)
 {
 	hitems = 0;
-	hitem[hitems++] = (Item){ K_HEAD, 0, 0, "While you play" };
+	hitem[hitems++] = (Item){ K_HEAD, 0, 0, "WHILE YOU PLAY" };
 	hitem[hitems++] = (Item){ K_TICK, 'p', 0, HG_PAGE };
 	for (int g = 0; g < HG_GROUPS; g++) {
 		static char head[HG_GROUPS][40];
