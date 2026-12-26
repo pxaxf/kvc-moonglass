@@ -244,6 +244,7 @@ void ui_draw_list(Surface s, const UiList *l)
 		fill(s, 303, R_MODLIST.y + 8 + (156 - h) * l->top / (l->total - LIST_ROWS), 3, h, C_DEEP);
 	}
 	small_button(s, R_BACK, "B  Back");
+	if (!*l->save) return;
 	glass(s, R_SAVE, 12, C_DEEP, 26, 32);
 	centred(s, &font_small, R_SAVE, l->save, C_WHITE);
 }
