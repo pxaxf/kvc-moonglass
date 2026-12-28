@@ -56,6 +56,23 @@ static void draw(gfxScreen_t s)
 	gspWaitForVBlank();
 }
 
+static void refresh(void)                      // when something looks different, and every few seconds: the HOME Menu may have been open
+{
+	static int calm;
+	static UiState was;
+	static char ip[20];
+	char now[20] = "";
+	if (ui.ip) snprintf(now, sizeof now, "%s", ui.ip);
+	const bool same_ip = !strcmp(now, ip);
+	was.ip = ui.ip;
+	if (same_ip && !memcmp(&was, &ui, sizeof ui) && ++calm < 10) return;
+	calm = 0;
+	was = ui;
+	memcpy(ip, now, sizeof ip);
+	draw(GFX_BOTTOM);
+	draw(GFX_TOP);
+}
+
 static void toggle(bool on)
 {
 	ui.busy = true;
@@ -118,6 +135,7 @@ int main(void)
 	if (!ui.code) new_code();
 	ui.on = service_running();
 	ui.setup = luma_needs_option();
+	live();
 	address();
 	draw(GFX_TOP);
 	if (turned_on && !ui.setup) toggle(true);         // also brings a newer version of the module in place
@@ -137,8 +155,8 @@ int main(void)
 		} else if (k & KEY_A || b == BTN_SWITCH) { turned_on = !ui.on; toggle(turned_on); save(); }
 		if (k & KEY_X || b == BTN_LIGHT) { ui.light = !ui.light; save(); }
 		if (k & KEY_Y || b == BTN_NEW) new_code();
-		if (k) next = 0;
-		if (osGetTime() >= next) { next = osGetTime() + 500; ui.on = service_running(); address(); live(); draw(GFX_BOTTOM); draw(GFX_TOP); }
+		if (k) { next = 0; draw(GFX_BOTTOM); }
+		if (osGetTime() >= next) { next = osGetTime() + (ui.on ? 200 : 500); ui.on = service_running(); live(); address(); refresh(); }
 		else gspWaitForVBlank();
 	}
 	socExit();

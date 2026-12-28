@@ -5,11 +5,13 @@ Made with an older (not "New") 3DS in mind, where the usual streaming programs d
 
 <img src="docs/pc.png" width="420" alt="The Windows program showing both screens of a 3DS"> <img src="docs/3ds.png" width="250" alt="The 3DS app: switch, code and address">
 
-> **Status of 1.0.1: new, and not yet tried on a real 3DS.** Both ends were tested together with the 3DS part running in
-> an emulator with stand-in screens and sound. The parts that touch the real console (starting through Luma3DS,
-> reading a game's screens and sound, Wi-Fi beside a running game) follow programs that are proven on consoles,
-> but have not been confirmed here. It could freeze the console: **save your game first**; if it happens, hold POWER
-> to switch off. Nothing starts by itself after that.
+> **Status of 1.1.0.** Version 1.0.1 streamed from a real older 3DS, but lagged badly. 1.1.0 has a new connection and
+> was measured with the 3DS part in an emulator behind a made-up bad Wi-Fi; it has not been confirmed on a console yet.
+> It could still freeze the console: **save your game first**; if it happens, hold POWER to switch off.
+> Nothing starts by itself after that.
+
+**Updating from 1.0:** update both parts, the 3DS app and the Windows program. They only work with each other in the same
+version. Open the app on the 3DS once after the update.
 
 ## Install
 
@@ -35,13 +37,14 @@ not signed: **More info**, then **Run anyway**.
 3. Press **START** on the 3DS and play. The picture follows from game to game and through the HOME Menu.
 
 After each power-on, open the app on the 3DS once. If the PC finds nothing, type in the IP address that the 3DS shows on both screens.
-The notification light is blue while the PC is watching.
+The notification light is blue while the PC is watching. From then on the 3DS app hides its address and code, so that they
+do not end up in a stream or recording; they return when the PC disconnects.
 
 | On the PC | |
 | --- | --- |
 | Move the mouse | the bar with layout, picture, screenshot, full screen, volume |
 | **L** | next layout: both, side by side, big top screen, top only, bottom only |
-| **P** | sharp picture (full size) or fast picture (half size, more pictures a second) |
+| **P** | size of the picture: automatic, always sharp (full size), always fast (half size, more pictures a second) |
 | **S** | screenshot, saved in *Pictures\KvC Mooncast* |
 | **F**, double click | full screen, **Esc** ends it |
 | **M**, **+**, **-**, mouse wheel | sound |
@@ -54,7 +57,7 @@ Capture** of the same program. The bar hides itself. The green background can be
 ## What to expect
 
 - An older 3DS makes the picture with whatever time the game leaves over. Calm and 2D games look best. If a 3D game is
-  not smooth enough, use the **fast picture** or show one screen only. Parts of the picture that do not change cost nothing.
+  not smooth enough, choose **always fast** or show one screen only. Parts of the picture that do not change cost nothing.
 - **Not on an older 3DS:** games that restart the console into their own memory mode (Pokémon Sun / Moon / Ultra Sun / Ultra
   Moon, Smash Bros., Monster Hunter and some others). The restart ends the module.
 - **Not on any 3DS:** DS and GBA games, also inside TWiLight Menu++. They run in a separate mode of the console.
@@ -66,6 +69,10 @@ Capture** of the same program. The bar hides itself. The green background can be
 **Privacy.** Everything stays in your own network. The code keeps others in it from simply looking, but the picture itself
 is not encrypted. Use it at home, not in a public Wi-Fi.
 
+**If it lags,** move the mouse: the bar at the top shows pictures a second, the delay of the connection and lost packets. The delay
+counts what is on top of the fastest packet. Right click, **Show the log file** opens the folder with `log.txt`, which has a line
+for every five seconds.
+
 If something fails, `/3ds/mooncast/module.log` on the SD card says what happened. To remove it, delete the app and
 `/luma/sysmodules/0004013000F4BC02.cxi`.
 
@@ -74,7 +81,10 @@ If something fails, `/3ds/mooncast/module.log` on the SD card says what happened
 The app puts a small module on the SD card, and Luma3DS runs it beside games. The module copies each screen, cuts it
 into strips of 16 columns, and codes only strips that changed (the mathematics of JPEG, in ARM SIMD instructions).
 Strips are shared between both processor cores at the lowest priority. The sound is what the DSP hands to the
-speakers, as ADPCM. The PC confirms each picture, and never more than two are on their way, so that no delay builds up.
+speakers, as ADPCM. Picture and sound travel in UDP packets, and nothing waits for a confirmation. The PC reports 20 times a
+second how long packets queue, how many are lost and which strips are damaged; the module sets detail, size and pictures
+a second by that and sends only the damaged strips again. Parts that stop moving are sent once more in high quality.
+If a firewall blocks UDP, everything goes through TCP.
 `common/proto.h` describes the connection.
 
 | Folder | Contents |

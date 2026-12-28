@@ -8,7 +8,7 @@
 
 #define N     160
 #define RING  64                        // 0.3 s
-#define PACK  4                         // blocks in one message: 20 ms
+#define PACK  3                         // blocks in one packet: 15 ms
 
 typedef struct { u32 us; u32 pcm[N]; } Item;
 static Item ring[RING];
@@ -74,7 +74,7 @@ void sound_on(bool yes)
 bool sound_ready(void)
 {
 	u32 n = __atomic_load_n(&head, __ATOMIC_ACQUIRE) - tail;
-	return n >= PACK || (n && us_of(svcGetSystemTick()) - ring[tail % RING].us > 30000);
+	return n >= PACK || (n && us_of(svcGetSystemTick()) - ring[tail % RING].us > 20000);
 }
 
 // ----------------------------------------------------------------- IMA ADPCM
@@ -105,7 +105,8 @@ u32 sound_pack(u8 *dst)
 {
 	u32 t = tail, n = __atomic_load_n(&head, __ATOMIC_ACQUIRE) - t;
 	if (!n) return 0;
-	McAudio a = { .us = ring[t % RING].us, .pred = { (s16)pred[0], (s16)pred[1] }, .index = { (u8)idx[0], (u8)idx[1] } };
+	static u16 no;
+	McAudio a = { .us = ring[t % RING].us, .no = no++, .pred = { (s16)pred[0], (s16)pred[1] }, .index = { (u8)idx[0], (u8)idx[1] } };
 	u8 *o = dst + sizeof a;
 	u32 k = 0, before = a.us;
 	for (; k < n && k < PACK; k++) {

@@ -1,6 +1,7 @@
 // Transform and entropy coding are those of baseline JPEG (AAN transform, reciprocal
 // quantiser, standard Huffman tables), without its file structure: no headers, no
-// byte stuffing, one independent run of 15 blocks of 16x16 per strip.
+// byte stuffing, one independent run of up to 15 blocks of 16x16 per strip, each with one
+// bit in front that says which of two qualities it has.
 #include "strip_enc.h"
 #include "tables.h"
 #include <string.h>
@@ -35,6 +36,12 @@ void quant_set(Quant *q, int quality)
 		uint64_t div = (uint64_t)quant_step(t, n, quality) * 8 * aan[n >> 3] * aan[n & 7];   // Q28
 		q->recip[t][i] = (uint32_t)((((uint64_t)1 << (28 + QSHIFT)) + div / 2) / div);
 		q->zero[t][n] = (int32_t)(((1u << (QSHIFT - 1)) - 1) / q->recip[t][i]);   // largest that still becomes 0
+	}
+	// A block whose pixels differ this little from their mean has nothing but noise to code.
+	for (int t = 0; t < 2; t++) {
+		int least = 255;
+		for (int i = 1; i < 64; i++) if (quant_step(t, i, quality) < least) least = quant_step(t, i, quality);
+		q->flat[t] = 6 * least;
 	}
 	// quick look at two at once: values of -p..p-1, p a power of two, are surely 0
 	for (int t = 0; t < 2; t++) for (int r = 0; r < 8; r++) {
@@ -114,6 +121,16 @@ static void pass(const V2 *restrict s, V2 *restrict d)
 
 typedef union { V2 v[32]; int16_t s[64]; } Block;
 
+static inline void code_dc(Bits *b, int32_t c, int tab, const Quant *q, int *last_dc)
+{
+	uint32_t mag = ((uint32_t)(c < 0 ? -c : c) * q->recip[tab][0] + (1u << (QSHIFT - 1))) >> QSHIFT;
+	int dc = c < 0 ? -(int)mag : (int)mag, diff = dc - *last_dc;
+	*last_dc = dc;
+	int n = bit_len((uint32_t)(diff < 0 ? -diff : diff));
+	put(b, h_dc[tab][n].code, h_dc[tab][n].len);
+	if (n) put(b, (uint32_t)(diff < 0 ? diff - 1 : diff) & ((1u << n) - 1), n);
+}
+
 static void code_block(Bits *b, Block *in, int tab, const Quant *q, int *last_dc)
 {
 	Block mid, out;
@@ -124,13 +141,10 @@ static void code_block(Bits *b, Block *in, int tab, const Quant *q, int *last_dc
 	const int32_t *zt = q->zero[tab];
 	const Huff *hac = h_ac[tab];
 
-	int32_t c = blk[0];
-	uint32_t mag = ((uint32_t)(c < 0 ? -c : c) * rq[0] + (1u << (QSHIFT - 1))) >> QSHIFT;
-	int dc = c < 0 ? -(int)mag : (int)mag, diff = dc - *last_dc;
-	*last_dc = dc;
-	int n = bit_len((uint32_t)(diff < 0 ? -diff : diff));
-	put(b, h_dc[tab][n].code, h_dc[tab][n].len);
-	if (n) put(b, (uint32_t)(diff < 0 ? diff - 1 : diff) & ((1u << n) - 1), n);
+	int32_t c;
+	uint32_t mag;
+	int n;
+	code_dc(b, blk[0], tab, q, last_dc);
 
 	// which ones are not zero, as bits in zigzag order (the first is the top bit)
 	uint32_t some[2] = { 0, 0 };
@@ -219,50 +233,50 @@ static inline uint8_t clamp8(int v)
 #define CHROMA(rb, g, sh) cb[i] = clamp8((dot(rb, k.cb_rb) + (g) * k.cb_g + (257 << (sh) >> 1)) >> (sh)), \
                           cr[i] = clamp8((dot(rb, k.cr_rb) + (g) * k.cr_g + (257 << (sh) >> 1)) >> (sh))
 
-static inline __attribute__((always_inline)) void load_full(StripWork *w, const uint8_t *px, int fmt, int bpp, int col)
+static inline __attribute__((always_inline)) void load_full(BlockWork *w, const uint8_t *px, int fmt, int bpp, int col)
 {
 	const Mix k = mix_of(fmt);
 	uint8_t *y = w->y, *cb = w->cb, *cr = w->cr;
-	for (int r = 0; r < 16; r += 2, px += 2 * col, y += 480, cb += 120, cr += 120) {
+	for (int r = 0; r < 16; r += 2, px += 2 * col, y += 32, cb += 8, cr += 8) {
 		const uint8_t *a = px, *b = px + col;
-		for (int i = 0; i < 120; i++, a += 2 * bpp, b += 2 * bpp) {
+		for (int i = 0; i < 8; i++, a += 2 * bpp, b += 2 * bpp) {
 			uint32_t v = raw(a, fmt), c = rb_of(v, fmt), rb = c; int e = g_of(v, fmt), g = e;
 			y[2 * i] = LUMA(c, e, 8);
 			v = raw(a + bpp, fmt); c = rb_of(v, fmt); e = g_of(v, fmt); rb += c; g += e;
 			y[2 * i + 1] = LUMA(c, e, 8);
 			v = raw(b, fmt); c = rb_of(v, fmt); e = g_of(v, fmt); rb += c; g += e;
-			y[240 + 2 * i] = LUMA(c, e, 8);
+			y[16 + 2 * i] = LUMA(c, e, 8);
 			v = raw(b + bpp, fmt); c = rb_of(v, fmt); e = g_of(v, fmt); rb += c; g += e;
-			y[241 + 2 * i] = LUMA(c, e, 8);
+			y[17 + 2 * i] = LUMA(c, e, 8);
 			CHROMA(rb, g, 10);
 		}
 	}
 }
-// Each 2x2 becomes one pixel: rows of 120, lines still 240 apart (chroma: 60, lines 120 apart).
-static inline __attribute__((always_inline)) void load_half(StripWork *w, const uint8_t *px, int fmt, int bpp, int col, int rows)
+// Each 2x2 becomes one pixel. high, wide: how much of the 32x32 exists; the rest repeats the edge.
+static inline __attribute__((always_inline)) void load_half(BlockWork *w, const uint8_t *px, int fmt, int bpp, int col, int high, int wide)
 {
 	const Mix k = mix_of(fmt);
-	for (int r = 0; r < 16; r += 2) {
-		int from = r < rows ? r : rows - 2;               // past the screen's edge: repeat the last ones
-		const uint8_t *a = px + 2 * from * col;
-		uint8_t *y = w->y + r * 240, *cb = w->cb + (r >> 1) * 120, *cr = w->cr + (r >> 1) * 120;
-		for (int i = 0; i < 60; i++, a += 4 * bpp) {
+	for (int r = 0; r < 8; r++) {
+		const uint8_t *line = px + 4 * (r < high / 4 ? r : high / 4 - 1) * col;
+		uint8_t *y = w->y + r * 32, *cb = w->cb + r * 8, *cr = w->cr + r * 8;
+		for (int i = 0; i < 8; i++) {
+			const uint8_t *a = line + 4 * (i < wide / 4 ? i : wide / 4 - 1) * bpp;
 			uint32_t all = 0; int allg = 0;
 			for (int n = 0; n < 4; n++) {
 				const uint8_t *p = a + (n >> 1) * 2 * col + (n & 1) * 2 * bpp;
 				uint32_t e = raw(p, fmt), f = raw(p + bpp, fmt), h = raw(p + col, fmt), j = raw(p + col + bpp, fmt);
 				uint32_t rb = rb_of(e, fmt) + rb_of(f, fmt) + rb_of(h, fmt) + rb_of(j, fmt);
 				int g = g_of(e, fmt) + g_of(f, fmt) + g_of(h, fmt) + g_of(j, fmt);
-				y[(n >> 1) * 240 + 2 * i + (n & 1)] = LUMA(rb, g, 10);
+				y[(n >> 1) * 16 + 2 * i + (n & 1)] = LUMA(rb, g, 10);
 				all += rb; allg += g;
 			}
 			CHROMA(all, allg, 12);
 		}
 	}
 }
-static inline void load(StripWork *w, const uint8_t *px, int fmt, int col, bool half, int rows)
+static inline void load(BlockWork *w, const uint8_t *px, int fmt, int col, bool half, int high, int wide)
 {
-#define ONE(F, B) if (half) load_half(w, px, F, B, col, rows); else load_full(w, px, F, B, col); break
+#define ONE(F, B) if (half) load_half(w, px, F, B, col, high, wide); else load_full(w, px, F, B, col); break
 	switch (fmt) {
 	case 0:  ONE(0, 4);
 	case 1:  ONE(1, 3);
@@ -271,6 +285,24 @@ static inline void load(StripWork *w, const uint8_t *px, int fmt, int col, bool 
 	default: ONE(4, 2);
 	}
 #undef ONE
+}
+
+// Sum of the 64 pixels, and how far they are from their mean altogether.
+static inline int spread(const uint8_t *p, int pitch, int *sum)
+{
+	uint32_t s = 0, d = 0;
+#if defined(__ARM_FEATURE_SIMD32) && !defined(STRIP_PLAIN)
+	const uint8_t *q = p;
+	for (int r = 0; r < 8; r++, q += pitch) { const uint32_t *w = (const uint32_t *)q; s = __usada8(w[0], 0, s); s = __usada8(w[1], 0, s); }
+	const uint32_t m = ((s + 32) >> 6) * 0x01010101u;
+	for (int r = 0; r < 8; r++, p += pitch) { const uint32_t *w = (const uint32_t *)p; d = __usada8(w[0], m, d); d = __usada8(w[1], m, d); }
+#else
+	for (int r = 0; r < 8; r++) for (int i = 0; i < 8; i++) s += p[r * pitch + i];
+	const int m = (int)((s + 32) >> 6);
+	for (int r = 0; r < 8; r++) for (int i = 0; i < 8; i++) d += (uint32_t)(p[r * pitch + i] > m ? p[r * pitch + i] - m : m - p[r * pitch + i]);
+#endif
+	*sum = (int)s;
+	return (int)d;
 }
 
 static inline void fetch(Block *b, const uint8_t *p, int pitch)
@@ -290,44 +322,63 @@ static inline void fetch(Block *b, const uint8_t *p, int pitch)
 	}
 }
 
-#define MCU_ROOM 1300            // six blocks, 64 coefficients of at most 26 bits each
-
-size_t strip_encode(StripWork *w, const uint8_t *px, int fmt, int stride, int step, int cols, bool half,
-                    const Quant *q, uint8_t *dst, size_t cap)
+static void one(Bits *b, const uint8_t *p, int pitch, int tab, const Quant *q, int *dc)
 {
-	const int col = stride * step, n = half ? 8 : 15;
-	load(w, px, fmt, col, half, cols / 2);
-	if (half) for (int r = 0; r < 16; r++) {              // 120 -> 128
-		memset(w->y + r * 240 + 120, w->y[r * 240 + 119], 8);
-		if (r < 8) { memset(w->cb + r * 120 + 60, w->cb[r * 120 + 59], 4); memset(w->cr + r * 120 + 60, w->cr[r * 120 + 59], 4); }
+	int sum;
+	if (spread(p, pitch, &sum) < q->flat[tab]) {
+		code_dc(b, sum - 8192, tab, q, dc);
+		put(b, h_ac[tab][0].code, h_ac[tab][0].len);
+		return;
 	}
-	Bits b = { dst, 0, 32 };
-	int dc[3] = { 0, 0, 0 };
 	Block k;
-	for (int m = 0; m < n; m++) {
-		if ((size_t)(b.p - dst) + MCU_ROOM > cap) return 0;
-		const uint8_t *y = w->y + m * 16;
-		fetch(&k, y, 240);            code_block(&b, &k, 0, q, &dc[0]);
-		fetch(&k, y + 8, 240);        code_block(&b, &k, 0, q, &dc[0]);
-		fetch(&k, y + 1920, 240);     code_block(&b, &k, 0, q, &dc[0]);
-		fetch(&k, y + 1928, 240);     code_block(&b, &k, 0, q, &dc[0]);
-		fetch(&k, w->cb + m * 8, 120); code_block(&b, &k, 1, q, &dc[1]);
-		fetch(&k, w->cr + m * 8, 120); code_block(&b, &k, 1, q, &dc[2]);
+	fetch(&k, p, pitch);
+	code_block(b, &k, tab, q, dc);
+}
+
+#define BLOCK_ROOM 1300          // six blocks, 64 coefficients of at most 26 bits each
+
+size_t strip_encode(BlockWork *w, const uint8_t *px, int fmt, int stride, int step, int cols, bool half,
+                    uint32_t main, uint32_t fine, const Quant *q, const Quant *qf, uint8_t *dst, size_t cap)
+{
+	static const uint8_t bpps[5] = { 4, 3, 2, 2, 2 };
+	const int col = stride * step, n = half ? 8 : 15, along = (half ? 32 : 16) * bpps[fmt];
+	Bits b = { dst, 0, 32 };
+	int dc[2][3] = { { 0, 0, 0 }, { 0, 0, 0 } };         // each quality has its own steps, so its own memory
+	for (int m = 0; m < n; m++, px += along) {
+		if (!((main | fine) >> m & 1)) continue;
+		if ((size_t)(b.p - dst) + BLOCK_ROOM > cap) return 0;
+		const int f = fine >> m & 1;
+		const Quant *u = f ? qf : q;
+		put(&b, (uint32_t)f, 1);
+		load(w, px, fmt, col, half, cols, half && m == 7 ? 16 : 32);
+		one(&b, w->y, 16, 0, u, &dc[f][0]);
+		one(&b, w->y + 8, 16, 0, u, &dc[f][0]);
+		one(&b, w->y + 128, 16, 0, u, &dc[f][0]);
+		one(&b, w->y + 136, 16, 0, u, &dc[f][0]);
+		one(&b, w->cb, 8, 1, u, &dc[f][1]);
+		one(&b, w->cr, 8, 1, u, &dc[f][2]);
 	}
 	uint32_t acc = b.acc;
 	for (int used = 32 - b.room; used > 0; used -= 8, acc <<= 8) *b.p++ = (uint8_t)(acc >> 24);
 	return (size_t)(b.p - dst);
 }
 
-uint64_t strip_hash(const uint8_t *px, int stride, int columns)
+void strip_hash(const uint8_t *px, int bpp, int stride, int step, int cols, bool half, uint32_t *out)
 {
-	const uint32_t *p = (const uint32_t *)px;
-	uint32_t a = 0x9E3779B9u, b = 0x7F4A7C15u;
-	for (int n = stride * columns / 16; n > 0; n--, p += 4) {
-		a = (a ^ p[0]) * 0x01000193u + p[1];
-		b = (b ^ p[2]) * 0x01000193u + p[3];
-		a = a << 13 | a >> 19;
-		b = b << 17 | b >> 15;
+	const int n = half ? 8 : 15, words = (half ? 32 : 16) * bpp / 4;
+	uint32_t k = 0x01000193u;
+	__asm__("" : "+r"(k));                         // or the compiler makes shifts and additions of it
+	for (int m = 0; m < n; m++) out[m] = 0x811C9DC5u;
+	for (int c = 0; c < cols; c++, px += stride * step) {
+		const uint32_t *p = (const uint32_t *)px;
+		for (int m = 0; m < n; m++) {
+			uint32_t h = out[m];
+			for (int i = half && m == 7 ? words / 2 : words; i > 0; i -= 4, p += 4) {
+				h = h * k + p[0]; h = h * k + p[1];
+				h = h * k + p[2]; h = h * k + p[3];
+			}
+			out[m] = h;
+		}
 	}
-	return (uint64_t)(a ^ b >> 15) << 32 | (b + a);
+	for (int m = 0; m < n; m++) if (!out[m]) out[m] = 1;  // 0 means: not known
 }

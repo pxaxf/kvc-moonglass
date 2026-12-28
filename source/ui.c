@@ -174,14 +174,14 @@ void ui_draw_bottom(Surface s, const UiState *u)
 
 	PANE(R_CODE);
 	centred(s, &font_small, (Rect){ R_CODE.x, R_CODE.y + 7, R_CODE.w, 18 }, "Code for the PC", C_DIM);
-	snprintf(t, sizeof t, "%d %d %d %d", u->code / 1000, u->code / 100 % 10, u->code / 10 % 10, u->code % 10);
-	centred(s, &font_big, (Rect){ R_CODE.x, R_CODE.y + 26, R_CODE.w, 34 }, t, C_TEXT);
-	centred(s, &font_small, (Rect){ R_CODE.x, R_CODE.y + 61, R_CODE.w, 18 }, "Needed once", C_DIM);
+	if (u->watched) snprintf(t, sizeof t, "Hidden"); else snprintf(t, sizeof t, "%d %d %d %d", u->code / 1000, u->code / 100 % 10, u->code / 10 % 10, u->code % 10);
+	centred(s, u->watched ? &font_mid : &font_big, (Rect){ R_CODE.x, R_CODE.y + 26, R_CODE.w, 34 }, t, u->watched ? C_DIM : C_TEXT);
+	centred(s, &font_small, (Rect){ R_CODE.x, R_CODE.y + 61, R_CODE.w, 18 }, u->watched ? "" : "Needed once", C_DIM);
 
 	PANE(R_INFO);
 	centred(s, &font_small, (Rect){ R_INFO.x, R_INFO.y + 7, R_INFO.w, 18 }, "IP address", C_DIM);
-	centred(s, &font_mid, (Rect){ R_INFO.x, R_INFO.y + 30, R_INFO.w, 24 }, u->ip ? u->ip : u->connecting ? "Connecting..." : "No Wi-Fi", u->ip || u->connecting ? C_TEXT : C_WINE);
-	centred(s, &font_small, (Rect){ R_INFO.x, R_INFO.y + 61, R_INFO.w, 18 }, "If the PC cannot find it", C_DIM);
+	centred(s, &font_mid, (Rect){ R_INFO.x, R_INFO.y + 30, R_INFO.w, 24 }, u->watched ? "Hidden" : u->ip ? u->ip : u->connecting ? "Connecting..." : "No Wi-Fi", u->watched ? C_DIM : u->ip || u->connecting ? C_TEXT : C_WINE);
+	centred(s, &font_small, (Rect){ R_INFO.x, R_INFO.y + 61, R_INFO.w, 18 }, u->watched ? "" : "If the PC cannot find it", C_DIM);
 
 	PANE(R_NEW);   centred(s, &font_small, R_NEW, "Y  New code", C_TEXT);
 	PANE(R_LIGHT); centred(s, &font_small, R_LIGHT, u->light ? "X  Light: on" : "X  Light: off", C_TEXT);
@@ -200,8 +200,9 @@ void ui_draw_top(Surface s, const UiState *u)
 	logo(s, 82, 50, 26, C_DEEP);
 	text(s, &font_big, 122, 18, "KvC Mooncast", C_TEXT);
 	char t[40];
-	snprintf(t, sizeof t, "IP address:  %s", u->ip ? u->ip : u->connecting ? "connecting..." : "no Wi-Fi");
-	text(s, &font_mid, 124, 57, t, u->ip || u->connecting ? C_TEXT : C_WINE);
+	if (u->watched) snprintf(t, sizeof t, "Connected to the PC");
+	else snprintf(t, sizeof t, "IP address:  %s", u->ip ? u->ip : u->connecting ? "connecting..." : "no Wi-Fi");
+	text(s, &font_mid, 124, 57, t, u->watched || u->ip || u->connecting ? C_TEXT : C_WINE);
 	glass(s, (Rect){ 24, 98, 352, 116 }, 14, C_WHITE, 20, 12);
 	for (int i = 0; i < 3; i++) {
 		char n[2] = { (char)('1' + i), 0 };

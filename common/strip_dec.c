@@ -79,18 +79,25 @@ static int block(In *b, int t, const float *q, int *dc, uint8_t *out, int pitch)
 	return 1;
 }
 
-int strip_decode(const uint8_t *src, size_t n, int mcus, int quality, uint8_t *y, uint8_t *cb, uint8_t *cr, int pitch)
+int strip_decode(const uint8_t *src, size_t n, int blocks, uint32_t mask, int quality, int quality_fine,
+                 uint8_t *y, uint8_t *cb, uint8_t *cr, int pitch, uint32_t *fine)
 {
 	if (!ready) init();
-	if (quality < 1 || quality > 100) return 0;
-	float q[2][64];
-	for (int t = 0; t < 2; t++) for (int i = 0; i < 64; i++) q[t][i] = (float)quant_step(t, zigzag[i], quality);
+	if (quality < 1 || quality > 100 || quality_fine < 1 || quality_fine > 100) return 0;
+	float q[2][2][64];
+	for (int f = 0; f < 2; f++) for (int t = 0; t < 2; t++) for (int i = 0; i < 64; i++)
+		q[f][t][i] = (float)quant_step(t, zigzag[i], f ? quality_fine : quality);
 	In b = { src, src + n, 0, 0, 0 };
-	int dc[3] = {0};
-	for (int m = 0; m < mcus; m++, y += 16, cb += 8, cr += 8) {
-		if (!block(&b, 0, q[0], &dc[0], y, pitch) || !block(&b, 0, q[0], &dc[0], y + 8, pitch) ||
-		    !block(&b, 0, q[0], &dc[0], y + 8 * pitch, pitch) || !block(&b, 0, q[0], &dc[0], y + 8 * pitch + 8, pitch) ||
-		    !block(&b, 1, q[1], &dc[1], cb, pitch / 2) || !block(&b, 1, q[1], &dc[2], cr, pitch / 2)) return 0;
+	int dc[2][3] = {{0}};
+	*fine = 0;
+	for (int m = 0; m < blocks; m++, y += 16, cb += 8, cr += 8) {
+		if (!(mask >> m & 1)) continue;
+		need(&b);
+		int f = (int)take(&b, 1);
+		if (f) *fine |= 1u << m;
+		if (!block(&b, 0, q[f][0], &dc[f][0], y, pitch) || !block(&b, 0, q[f][0], &dc[f][0], y + 8, pitch) ||
+		    !block(&b, 0, q[f][0], &dc[f][0], y + 8 * pitch, pitch) || !block(&b, 0, q[f][0], &dc[f][0], y + 8 * pitch + 8, pitch) ||
+		    !block(&b, 1, q[f][1], &dc[f][1], cb, pitch / 2) || !block(&b, 1, q[f][1], &dc[f][2], cr, pitch / 2)) return 0;
 	}
 	return b.over <= 8;
 }

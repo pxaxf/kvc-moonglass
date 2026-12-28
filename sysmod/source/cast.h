@@ -3,9 +3,6 @@
 #include <3ds.h>
 #include "proto.h"
 
-typedef struct { const u8 *data; u16 len; u8 quality, state; } CastCell;       // state 2 and len > 0: to be sent
-typedef struct { u32 frame, ms; u8 screen, half, n; CastCell c[MC_MAX_STRIPS]; } CastFrame;
-
 void cast_init(void);                    // makes the threads
 bool cast_start(void);                   // takes memory; false: not enough
 void cast_stop(void);                    // gives it back
@@ -16,7 +13,10 @@ void cast_hold(int reason, int ms);      // ST_*: no pictures for now; ms > 0: f
 void cast_all_again(void);               // a new viewer: send everything once
 int  cast_state(void);                   // ST_*
 
-CastFrame *cast_next(void);              // oldest finished picture or NULL
-void cast_done(CastFrame *f);            // it has been sent
-void cast_waiting(bool yes);             // the network keeps a finished picture waiting
-void cast_stats(u16 fps10[2], u8 *encode_ms, u8 *quality);
+// For the network thread. A picture can be taken piece by piece while it is still being coded.
+extern LightEvent cast_news;             // something new to take
+u32  cast_take(u8 *out, u32 cap, int *kind);       // body of an MP_VIDEO or MP_END packet; 0: nothing right now
+u32  cast_sync(int screen, u8 *out);     // the last MP_END once more; 0: there was none
+void cast_rate(u32 bytes_per_second);    // what pictures may use
+void cast_damaged(int screen, u32 strips, u32 frame);        // these did not arrive, as of that picture
+void cast_stats(McStatus *s);

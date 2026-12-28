@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+static int g_fine;
 static double run(const uint8_t *rgb, int fmt, bool half, int quality, size_t *total)
 {
 	static const int bpps[5] = {4,3,2,2,2};
@@ -20,14 +21,14 @@ static double run(const uint8_t *rgb, int fmt, bool half, int quality, size_t *t
 		default: v = (r >> 4) << 12 | (g >> 4) << 8 | (b >> 4) << 4 | 15; memcpy(p, &v, 2);
 		}
 	}
-	Quant q; StripWork w; static uint8_t out[16384]; quant_set(&q, quality); *total = 0;
+	Quant q, qf; BlockWork w; uint32_t fine; quant_set(&qf, 88); static uint8_t out[16384]; quant_set(&q, quality); *total = 0;
 	int sc = half ? 32 : 16, n = (400 + sc - 1) / sc;
 	for (int i = 0; i < n; i++) {
 		int cols = 400 - i * sc < sc ? 400 - i * sc : sc;
-		size_t len = strip_encode(&w, fb + i * sc * stride, fmt, stride, 1, cols, half, &q, out, sizeof out);
+		size_t len = strip_encode(&w, fb + i * sc * stride, fmt, stride, 1, cols, half, 0x7FFF, g_fine && i % 5 == 4 ? 0x0F0F : 0, &q, &qf, out, sizeof out);
 		if (!len) { printf("strip %d did not fit\n", i); exit(1); }
 		*total += len;
-		if (!strip_decode(out, len, half ? 8 : 15, quality, Y + i * 16 * 256, U + i * 8 * 128, V + i * 8 * 128, 256)) { printf("strip %d damaged\n", i); exit(1); }
+		if (!strip_decode(out, len, half ? 8 : 15, 0x7FFF, quality, 88, Y + i * 16 * 256, U + i * 8 * 128, V + i * 8 * 128, 256, &fine)) { printf("strip %d damaged\n", i); exit(1); }
 	}
 	double e = 0;
 	for (int x = 0; x < 400; x++) for (int y = 0; y < 240; y++) {
@@ -50,6 +51,7 @@ int main(int argc, char **argv)
 			static const double least[4] = { 22.5, 23.5, 24.5, 26.4 }; if (p < least[(q - 30) / 20]) bad = 1; }
 	}
 	for (size_t i = 0; i < sizeof img; i++) img[i] = (uint8_t)rand();              // the worst there is
+	g_fine = 1;
 	double p = run(img, 1, false, 90, &n); printf("noise at 90: %zu bytes, %.1f dB\n", n, p);
 	return bad;
 }

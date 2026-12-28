@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #ifdef _WIN32
 #include <winsock2.h>
@@ -36,7 +37,7 @@ template <class T> static T get(const uint8_t *p) { T v; memcpy(&v, p, sizeof v)
 // ===================================================================== sound
 static const int N = 160;                            // one block of the 3DS
 static const double BLOCK_US = N * 1e6 / MC_AUDIO_RATE;
-static const double LEAST = 0.09 * MC_AUDIO_RATE, MOST = 0.25 * MC_AUDIO_RATE;   // sound kept in hand: Wi-Fi is not even
+static const double LEAST = 0.045 * MC_AUDIO_RATE, MOST = 0.25 * MC_AUDIO_RATE;   // sound kept in hand: Wi-Fi is not even
 
 static const int16_t steps[89] = { 7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,
 	157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,
@@ -49,6 +50,7 @@ void Sound::reset()
 	std::lock_guard<std::mutex> l(m);
 	q.clear(); head = 0; pos = 0; playing = started = false; level = target = LEAST; fade = 0; out_us = 0;
 	memset(tail, 0, sizeof tail);
+	last_no = -1;
 }
 
 double Sound::buffered_ms() { std::lock_guard<std::mutex> l(m); return have() * 1000. / MC_AUDIO_RATE; }
@@ -67,10 +69,24 @@ static void conceal(const int16_t *prev, const int16_t *next, int blocks, std::v
 	}
 }
 
-void Sound::packet(const uint8_t *p, size_t n)
+void Sound::packet(const uint8_t *p, size_t n, bool twice)
+{
+	if (twice) {
+		if (n < sizeof(McAudio)) return;
+		size_t k = sizeof(McAudio) + get<McAudio>(p).samples;
+		if (k > n) return;
+		block(p, k);
+		p += k; n -= k;
+	}
+	block(p, n);
+}
+
+void Sound::block(const uint8_t *p, size_t n)
 {
 	if (n < sizeof(McAudio)) return;
 	McAudio a = get<McAudio>(p);
+	if (last_no >= 0 && (int16_t)(a.no - (uint16_t)last_no) <= 0) return;       // had it
+	last_no = a.no;
 	p += sizeof a; n -= sizeof a;
 	int count = std::min<size_t>(a.samples, n);
 	if (count < N || a.index[0] > 88 || a.index[1] > 88) return;
@@ -128,7 +144,7 @@ void Sound::pull(int16_t *out, int frames)
 	// a hair faster or slower, so that both clocks stay together (at most 1 %)
 	double ratio = MC_AUDIO_RATE / 48000. * (1 + std::clamp((level - target) / target * .02, -.01, .01));
 	for (int i = 0; i < frames; i++, out += 2) {
-		if (playing && have() < 5) { playing = false; underruns++; if (now_s() - last_packet < .4) target = std::min(MOST, target + .04 * MC_AUDIO_RATE); }
+		if (playing && have() < 5) { playing = false; underruns++; if (now_s() - last_packet < .4) target = std::min(MOST, target + .03 * MC_AUDIO_RATE); }
 		if (!playing) { out[0] = out[1] = 0; continue; }
 		if (fade < 1) fade = std::min(1., fade + 1 / 240.);
 		// near the end with nothing following: fade away instead of stopping dead
@@ -146,40 +162,140 @@ void Sound::pull(int16_t *out, int frames)
 }
 
 // =================================================================== picture
-void Client::video(const uint8_t *p, size_t n, int flags)
+// Every strip carries a version that goes up by one with each change. If one is skipped, a
+// piece got lost: the strip counts as damaged until the 3DS, told so by the reports, has
+// sent it whole again. Meanwhile everything else goes on.
+void Client::packet(const uint8_t *p, size_t n)
 {
-	if (n < sizeof(McVideo)) return;
-	McVideo v = get<McVideo>(p);
-	size_t at = sizeof v + v.cells * sizeof(McCell);
-	if (v.screen > 1 || v.cells > MC_MAX_STRIPS || at > n) return;
-	Screen &s = sc[v.screen];
-	const int cols = v.screen ? 320 : 400, strips = MC_STRIPS(cols, v.half);
-	if (!s.cols || s.half != (v.half != 0)) {
-		s.cols = cols; s.half = v.half;
-		s.y.assign(256 * 16 * MC_MAX_STRIPS, 16); s.cb.assign(128 * 8 * MC_MAX_STRIPS, 128); s.cr = s.cb;
-		if (s.px.empty()) s.px.assign(cols * 240, 0);
+	if (n < sizeof(McPacket)) return;
+	const McPacket h = get<McPacket>(p);
+	if (h.session != session_no) return;
+	any_packet = true;
+	const int d = (int16_t)(h.seq - last_seq);
+	if (d > 0) { lost += d - 1; got++; last_seq = h.seq; } else { if (d == 0 || d < -200) return; if (lost) lost--; got++; }
+	const double t = now_s() * 1000, way = t - h.ms;
+	if (t - base_since > 10000) { base_before = base_now; base_now = 1e18; base_since = t; }
+	base_now = std::min(base_now, way);
+	const double base = std::min(base_now, base_before);
+	queue = std::min(queue, way - base);
+	rate_bytes += n + 40;
+	p += sizeof h; n -= sizeof h;
+	if (h.kind == MP_AUDIO) { sound.packet(p, n, h.flags & 1); return; }
+	if ((h.kind != MP_VIDEO && h.kind != MP_END) || n < sizeof(McFrame)) return;
+	const McFrame f = get<McFrame>(p);
+	p += sizeof f; n -= sizeof f;
+	const int cols = f.screen ? 320 : 400;
+	if (f.screen > 1 || f.strips != MC_STRIPS(cols, f.half)) return;
+	Screen &s = sc[f.screen];
+	if (!s.cols || s.half != (f.half != 0)) {
+		s.cols = cols; s.half = f.half;
+		s.y.assign(256 * 16 * MC_MAX_STRIPS, 16); s.soft = s.y; s.cb.assign(128 * 8 * MC_MAX_STRIPS, 128); s.cr = s.cb;
+		if (s.px.empty()) s.px.assign(cols * 240, 0xFF000000u);
+		for (auto &x : s.strip) x = Strip();
 	}
-	int wide = v.half ? 32 : 16;
-	for (int i = 0; i < v.cells; i++) {
-		McCell c = get<McCell>(p + sizeof v + i * sizeof c);
-		if (c.index >= strips || at + c.len > n) return;
-		if (strip_decode(p + at, c.len, v.half ? 8 : 15, c.quality, &s.y[c.index * 16 * 256], &s.cb[c.index * 8 * 128], &s.cr[c.index * 8 * 128], 256))
-			colour(v.screen, c.index * wide - 3, (c.index + 1) * wide + 3);       // the neighbours' edges blend into it
-		at += c.len;
-	}
-	if (flags & MV_LAST) {
-		{ std::lock_guard<std::mutex> l(pm); s.shown = s.px; s.serial++; }
-		pictures[v.screen]++;
-		send_message(MC_ACK, &v.frame, 4);
-		say('p');
+	const int32_t newer = (int32_t)(f.frame - s.frame);
+	if (newer < 0) return;                               // overtaken; the versions will tell if something is missing
+	if (newer > 0) { if (s.dirty) show(f.screen); s.frame = f.frame; }
+	s.ms = f.ms;
+	if (h.kind == MP_VIDEO) {
+		while (n >= sizeof(McPart)) {
+			const McPart q = get<McPart>(p);
+			p += sizeof q; n -= sizeof q;
+			if (q.n > n || q.index >= f.strips || q.off + q.n > q.len || q.len > 30000) return;
+			part(f.screen, s.half, q, p);
+			p += q.n; n -= q.n;
+		}
+	} else if (n >= sizeof(McEnd)) {
+		end(f.screen, f.strips, f.frame, p);
+		const bool was = s.dirty;
+		if (was) { show(f.screen); delay = delay * .9 + .1 * (t - f.ms - base); }
 	}
 }
 
-// Planes -> pixels for the columns x0..x1-1, colour (and, at half size, brightness) smoothed.
-void Client::colour(int k, int x0, int x1)
+void Client::part(int k, bool half, const McPart &q, const uint8_t *data)
 {
 	Screen &s = sc[k];
-	x0 = std::max(x0, 0); x1 = std::min(x1, s.cols);
+	Strip &x = s.strip[q.index];
+	if (q.off == 0) { x.coming = q.version; x.got = 0; x.data.assign(q.len, 0); }
+	if (x.coming != q.version || x.got != q.off || x.data.size() != q.len) { x.got = SIZE_MAX; return; }      // a piece before it is missing
+	if (q.n) memcpy(x.data.data() + q.off, data, q.n);
+	x.got += q.n;
+	if (x.got != q.len) return;
+	const int8_t step = (int8_t)(q.version - x.version);
+	if (x.ok && step <= 0) return;                       // older than what is there
+	uint32_t fine = 0;
+	const int at = q.index;
+	const bool good = strip_decode(x.data.data(), q.len, MC_BLOCKS(half), q.mask, q.quality, MC_FINE_Q,
+	                               &s.y[at * 16 * 256], &s.cb[at * 8 * 128], &s.cr[at * 8 * 128], 256, &fine);
+	x.ok = good && (q.whole || (x.ok && step == 1));
+	x.version = q.version;
+	for (int m = 0; m < 15; m++) if (q.mask >> m & 1) x.q[m] = fine >> m & 1 ? MC_FINE_Q : q.quality;
+	colour(k, at);
+	s.dirty = true;
+}
+
+void Client::end(int k, int strips, uint32_t frame, const uint8_t *versions)
+{
+	Screen &s = sc[k];
+	for (int i = 0; i < strips; i++) if (s.strip[i].version != versions[i]) s.strip[i].ok = false;
+	s.done = frame;
+}
+
+void Client::show(int k)
+{
+	Screen &s = sc[k];
+	{ std::lock_guard<std::mutex> l(pm); s.shown = s.px; s.serial++; }
+	s.dirty = false;
+	pictures[k]++;
+	say('p');
+}
+
+McReport Client::report(double now)
+{
+	McReport r{};
+	r.magic = MC_REPORT_MAGIC; r.session = session_no; r.seq = last_seq; r.lost = (uint16_t)lost;
+	r.delay = (uint16_t)(queue > 60000 ? 0 : std::max(0., queue));
+	queue = 1e18;
+	if (now - rate_since > .25) { rate_now = (int)(rate_bytes / 1000. / (now - rate_since)); rate_bytes = 0; rate_since = now; }
+	r.rate = (uint16_t)std::min(rate_now, 60000);
+	for (int k = 0; k < 2; k++) {
+		if (!sc[k].cols || !sc[k].done) continue;
+		r.frame[k] = sc[k].done;
+		for (int i = 0; i < MC_STRIPS(sc[k].cols, sc[k].half); i++) if (!sc[k].strip[i].ok) r.damaged[k] |= 1u << i;
+	}
+	return r;
+}
+
+// Softens the steps between 8x8 blocks, the more the coarser they were coded (after H.263 Annex J).
+static inline void soften(uint8_t *p, int step, int strength)
+{
+	const int a = p[-2 * step], b = p[-step], c = p[0], d = p[step], x = a - 4 * b + 4 * c - d, e = x < 0 ? -x : x;
+	int v = e / 8 - std::max(0, 2 * (e / 8 - strength));
+	if (v <= 0) return;
+	if (x < 0) v = -v;
+	p[-step] = (uint8_t)std::clamp(b + v, 0, 255); p[0] = (uint8_t)std::clamp(c - v, 0, 255);
+	const int w = std::clamp((a - d) / 4, -std::abs(v) / 2, std::abs(v) / 2);
+	p[-2 * step] = (uint8_t)(a - w); p[step] = (uint8_t)(d + w);
+}
+static int strength(int q) { return q >= 84 || q <= 0 ? 0 : q >= 70 ? 3 : q >= 60 ? 4 : q >= 50 ? 6 : q >= 42 ? 7 : 9; }
+
+// Planes -> pixels for one strip and the edges of its neighbours, colour (and, at half size, brightness) smoothed.
+void Client::colour(int k, int strip)
+{
+	Screen &s = sc[k];
+	const int unit = s.half ? 2 : 1, rows = s.cols / unit, width = 240 / unit, r0 = std::max(0, strip * 16 - 4), r1 = std::min(rows, strip * 16 + 20);
+	const int from = std::max(0, r0 - 4), to = std::min(rows, r1 + 4);
+	memcpy(&s.soft[from * 256], &s.y[from * 256], (to - from) * 256);
+	auto force = [&](int r, int c) { return strength(s.strip[r / 16].q[std::min(c / 16, 14)]); };
+	for (int r = (from + 9) / 8 * 8; r < to - 1; r += 8) for (int c = 0; c < width; c++) {
+		int f = std::max(force(r - 1, c), force(r, c));
+		if (f) soften(&s.soft[r * 256 + c], 256, f);
+	}
+	for (int r = from; r < to; r++) for (int c = 8; c < width; c += 8) {
+		int f = std::max(force(r, c - 1), force(r, c));
+		if (f) soften(&s.soft[r * 256 + c], 1, f);
+	}
+	const int x0 = std::max(0, r0 * unit), x1 = std::min(s.cols, r1 * unit);
 	const int div = s.half ? 4 : 2, crows = s.cols / div, cw = 240 / div;
 	auto at = [](int p, int div, int max, int &a, int &b, int &f) {          // in 1/8: which two samples, how much of the second
 		int q = p * 2 + 1 - div;                                             // position in half pixels
@@ -190,10 +306,10 @@ void Client::colour(int k, int x0, int x1)
 	int ya[240], yb[240], yf[240], ca[240], cb_[240], cf[240];
 	for (int i = 0; i < 240; i++) { at(i, div, cw, ca[i], cb_[i], cf[i]); at(i, 2, 120, ya[i], yb[i], yf[i]); }
 	for (int x = x0; x < x1; x++) {
-		int r0, r1, rf, l0, l1, lf;
-		at(x, div, crows, r0, r1, rf); at(x, 2, s.cols / 2, l0, l1, lf);
-		const uint8_t *u0 = &s.cb[r0 * 128], *u1 = &s.cb[r1 * 128], *v0 = &s.cr[r0 * 128], *v1 = &s.cr[r1 * 128];
-		const uint8_t *yy = &s.y[(s.half ? l0 : x) * 256], *yn = &s.y[(s.half ? l1 : x) * 256];
+		int c0, c1, rf, l0, l1, lf;
+		at(x, div, crows, c0, c1, rf); at(x, 2, s.cols / 2, l0, l1, lf);
+		const uint8_t *u0 = &s.cb[c0 * 128], *u1 = &s.cb[c1 * 128], *v0 = &s.cr[c0 * 128], *v1 = &s.cr[c1 * 128];
+		const uint8_t *yy = &s.soft[(s.half ? l0 : x) * 256], *yn = &s.soft[(s.half ? l1 : x) * 256];
 		uint32_t *o = &s.px[239 * s.cols + x];
 		for (int i = 0; i < 240; i++, o -= s.cols) {
 			auto mix = [&](const uint8_t *a, const uint8_t *b, int i0, int i1, int f, int g) {
@@ -351,7 +467,8 @@ bool Client::send_message(int type, const void *p, uint32_t n)
 
 bool Client::session(const std::string &ip)
 {
-	auto fail = [&](const char *t) { std::lock_guard<std::mutex> l(m); why = t; if (sock >= 0) CLOSE(sock); sock = -1; return false; };
+	int us = -1;                                             // UDP
+	auto fail = [&](const char *t) { std::lock_guard<std::mutex> l(m); why = t; if (sock >= 0) CLOSE(sock); if (us >= 0) CLOSE(us); sock = -1; return false; };
 	sockaddr_in to{};
 	to.sin_family = AF_INET; to.sin_port = htons(MC_PORT);
 	if (inet_pton(AF_INET, ip.c_str(), &to.sin_addr) != 1) return fail("That is not an address like 192.168.1.23.");
@@ -365,15 +482,16 @@ bool Client::session(const std::string &ip)
 	std::vector<uint8_t> b;
 	size_t used = 0;
 	b.resize(1 << 17);
-	double start = now_s(), heard = start, ping = start, tick = start;
-	uint64_t bytes = 0;
-	bool up = false, hello = false, in = false, asked = false;
+	double start = now_s(), heard = start, ping = start, tick = start, told = 0, login = 0, noted = start;
+	bool up = false, hello = false, in = false, asked = false, over_tcp = false;
 	int tried = 0;
 	while (!quit && !hang) {
-		pollfd f{};
+		pollfd fs[2] = {};
+		pollfd &f = fs[0];
 		f.fd = sock;
 		f.events = up ? POLLIN : POLLOUT;
-		POLL(&f, 1, 20);
+		if (us >= 0) { fs[1].fd = us; fs[1].events = POLLIN; }
+		POLL(fs, us >= 0 ? 2 : 1, 10);
 		double t = now_s();
 		if (!up) {
 			if (f.revents & (POLLERR | POLLHUP)) return fail("The 3DS did not answer. Is Mooncast switched on there?");
@@ -381,14 +499,24 @@ bool Client::session(const std::string &ip)
 			else if (t - start > 5) return fail("The 3DS did not answer. Is Mooncast switched on there?");
 			continue;
 		}
+		if (us >= 0) for (int i = 0; i < 400; i++) {
+			uint8_t u[2048];
+			int r = (int)recv(us, (char *)u, sizeof u, 0);
+			if (r < 0) {
+#ifdef _WIN32
+				if (WSAGetLastError() == WSAECONNRESET) continue;        // an answer to an earlier packet of ours
+#endif
+				break;
+			}
+			if (in) { heard = now_s(); packet(u, r); }
+		}
 		for (;;) {
 			int r = (int)recv(sock, (char *)b.data() + used, (int)(b.size() - used), 0);
 			if (r == 0) {
-				if (tried && !in) { wrong = true; code = 0; return fail("wrong code"); }
 				return fail(hello ? "The 3DS ended the connection." : "The 3DS is busy with another viewer. Trying again.");
 			}
 			if (r < 0) { if (!again()) return fail("The connection was lost."); break; }
-			used += r; bytes += r; heard = t;
+			used += r; heard = t;
 			size_t at = 0;
 			while (used - at >= 8) {
 				uint32_t len = get<uint32_t>(&b[at + 4]);
@@ -404,12 +532,23 @@ bool Client::session(const std::string &ip)
 					if (len && p[0]) {
 						in = true; wrong = false;
 						code = tried;
+						login = t;
+						session_no = len >= 4 ? get<uint16_t>(p + 2) : 0;
+						last_seq = 0; lost = got = lost_at = got_at = 0; any_packet = false; base_now = base_before = queue = 1e18; base_since = t * 1000;
+						rate_since = t; rate_bytes = 0; rate_now = 0; delay = loss = 0;
+						for (auto &x : sc) { x.cols = 0; x.frame = x.done = 0; x.dirty = false; }
+						us = (int)socket(AF_INET, SOCK_DGRAM, 0);
+						if (us >= 0) {
+							int room = 1 << 20;
+							setsockopt(us, SOL_SOCKET, SO_RCVBUF, (const char *)&room, sizeof room);
+							nonblock(us);
+							if (connect(us, (sockaddr *)&to, sizeof to)) { CLOSE(us); us = -1; }
+						}
 						{ std::lock_guard<std::mutex> l(sm); st = McStatus{}; st.state = ST_STARTING; }
 						set_phase(Phase::Streaming);
 					} else { wrong = true; code = 0; return fail("wrong code"); }
 					break;
-				case MS_VIDEO: video(p, len, b[at + 1]); break;
-				case MS_AUDIO: sound.packet(p, len); break;
+				case MS_PACKET: if (in) packet(p, len); break;
 				case MS_STATUS: if (len >= sizeof(McStatus)) { { std::lock_guard<std::mutex> l(sm); st = get<McStatus>(p); } say('s'); } break;
 				}
 				at += 8 + len;
@@ -427,7 +566,29 @@ bool Client::session(const std::string &ip)
 		}
 		if (in && opt_new.exchange(false)) { std::lock_guard<std::mutex> l(m); send_message(MC_OPTIONS, &opt, sizeof opt); }
 		if (t - ping > 1) { ping = t; if (hello && !send_message(MC_PING, nullptr, 0)) return fail("The connection was lost."); }
-		if (t - tick >= 1) { rate = bytes / 1024. / (t - tick); bytes = 0; tick = t; }
+		if (in && t - told >= .05) {
+			told = t;
+			McReport r = report(t);
+			// If nothing came in the first second, a firewall is in the way: over TCP then.
+			if (us < 0 || (!any_packet && t - login > 1)) over_tcp = true;
+			if (over_tcp) send_message(MC_REPORT, &r, sizeof r);
+			if (us >= 0) send(us, (const char *)&r, sizeof r, 0);
+		}
+		if (t - tick >= 1) {
+			rate = rate_now;
+			const int g = got - got_at, l = std::max(0, lost - lost_at);
+			loss = g + l ? 100. * l / (g + l) : 0;
+			got_at = got; lost_at = lost; tick = t;
+		}
+		if (in && t - noted >= 5 && log) {
+			noted = t;
+			McStatus z = status();
+			char q[240];
+			snprintf(q, sizeof q, "%.1f + %.1f fps (aim %.0f), quality %d, coding %d ms (cores %d/%d %%), %d KB/s of %d, lost %.1f %%, delay %.0f ms, sound %.0f ms in hand, %d gaps, %s, state %d",
+			         z.fps10[0] / 10., z.fps10[1] / 10., z.target10 / 10., z.quality, z.encode_ms, z.share[0], z.share[1], rate_now, z.rate, loss.load(), delay.load(),
+			         sound.buffered_ms(), sound.underruns.load(), z.udp ? "UDP" : "TCP", z.state);
+			log(q);
+		}
 		if (in && t - heard > 5) return fail("Nothing came from the 3DS for 5 seconds.");
 		if (!hello && t - start > 6) return fail("The 3DS did not answer.");
 	}

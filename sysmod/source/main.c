@@ -188,6 +188,9 @@ int main(void)
 		if (note == 0x214) { lid = false; cast_hold(ST_LID, 0); net_allow(false); }
 		if (note == 0x10C) start_quiet = now + 2500;      // a program starts: let it set itself up
 
+		int s = net_state(); u32 ip = net_ip();
+		if (s != told || ip != told_ip) { told = s; told_ip = ip; tell_app(s, ip); }     // at once: the app hides its address
+
 		if (now >= next) {
 			next = now + 500;
 			bool open = hw_lid_open();
@@ -207,10 +210,9 @@ int main(void)
 			static bool app_was = true;
 			if ((app || app_was) && settings_load(&set)) net_code(set.code);
 			app_was = app;
+			net_app_open(app);
 
-			int s = net_state(); u32 ip = net_ip();
-			if (s != told || ip != told_ip) { told = s; told_ip = ip; tell_app(s, ip); }
-			int want = s == 2 && set.light;
+			int want = net_state() == 2 && set.light;
 			if (want != lit || (want && now > led_at)) { lit = want; led_at = now + 15000; if (want) led(20, 90, 160); else led(0, 0, 0); }
 		} else if (note == 0x214 || note == 0x10C) cast_hold(note == 0x214 ? ST_LID : ST_STARTING, 0);
 	}

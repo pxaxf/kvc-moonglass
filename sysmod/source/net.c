@@ -1,6 +1,7 @@
 // One thread owns all sockets: it answers the PC's search, takes one viewer, checks the
-// code, and sends sound and pictures, sound first. A picture is only begun while fewer
-// than IN_FLIGHT others are still on their way, so that the delay cannot build up.
+// code, and sends sound and pictures, sound first. Nothing it sends is ever confirmed or
+// waited for. The PC reports 20 times a second how long packets wait in queues and what is
+// missing; from that come the sending speed and the strips to repair in the next picture.
 #include "net.h"
 #include "cast.h"
 #include "hw.h"
@@ -15,9 +16,7 @@
 #include <unistd.h>
 
 #define SOC_MEM   0x40000
-#define IN_FLIGHT 2
-#define TX        16384
-#define MSG_DATA  9000                    // pictures are cut here, so that sound gets its turn
+#define TX        2048
 #define QUIET_MS  6000                    // no word from the PC for this long: it is gone
 
 static int  srv = -1, udp = -1, cli = -1;
@@ -30,9 +29,21 @@ static u8   tx[TX] __attribute__((aligned(4)));
 static u32  tx_n, tx_at;
 static u8   rx[64];
 static u32  rx_n;
-static CastFrame *frame;
-static int  cell;
-static u32  sent, acked, sent_first;
+static u8   pk[MC_PACKET_MAX] __attribute__((aligned(4)));        // the packet that is to go next
+static u32  pk_n;
+static u16  session, seq;
+static bool by_tcp, by_udp;               // how packets go; neither: not known yet
+static struct sockaddr_in pc;             // where the PC waits for packets
+static u32  pc_ip;
+static u8   before[600];                  // the sound packet before, for lossy Wi-Fi
+static u32  before_n;
+static u32  kbps, knee;                   // sending speed, KB/s, and where queues began the last time
+static s32  credit;                       // bytes that may go right now
+static u64  credit_at, lossy_until, slow_until, stuck_since, end_at[2], polled;
+static u32  sent_bytes, late;
+static McReport last;
+static u64  last_at;
+static volatile bool app_open;
 static u64  heard, next_status, next_try, block_until;
 static McOptions opt;
 
@@ -58,9 +69,8 @@ static void hang_up(const char *why)
 	if (cli < 0) return;
 	mc_log("viewer gone: %s", why);
 	drop(&cli);
-	if (frame) { cast_done(frame); frame = NULL; }
+	pk_n = 0;
 	sound_on(false);
-	cast_waiting(false);
 	cast_stop();
 	hold_wifi(false);
 	logged_in = false;
@@ -89,16 +99,52 @@ static bool flush(void)
 	return true;
 }
 
+// How fast to send: up while packets do not queue anywhere, down as soon as they do.
+static void report(const McReport *r)
+{
+	if (r->magic != MC_REPORT_MAGIC || r->session != session || !logged_in) return;
+	const u64 now = osGetTime();
+	heard = now;
+	for (int s = 0; s < 2; s++) cast_damaged(s, r->damaged[s], r->frame[s]);
+	if (last_at && now - last_at < 30) return;
+	const u32 span = last_at ? (u32)(now - last_at) : 50, came = (u16)(r->seq - last.seq), lost = (u16)(r->lost - last.lost);
+	const u32 used = sent_bytes / (span ? span : 1);          // KB/s that we really sent
+	if (lost && lost < 1000) lossy_until = now + 8000;
+	late = r->delay > 45 ? late + 1 : 0;                      // a short late moment is only the radio's mood
+	if ((late >= 4 || (came > 12 && lost < 1000 && lost * 100 > came * 12)) && now > slow_until) {
+		knee = kbps < (u32)r->rate + 60 ? kbps : (u32)r->rate + 60;       // about what the Wi-Fi can do
+		const u32 k = r->rate > kbps / 2 ? r->rate : kbps / 2;
+		kbps = (k < kbps ? k : kbps) * 4 / 5;
+		slow_until = now + 300;                           // until the effect can be seen
+	} else if (r->delay > 20) { if (now > slow_until) kbps -= kbps / 25; }
+	else if (r->delay < 14 && used * 2 > kbps && now > slow_until) {
+		// quickly at first, carefully near the old limit, and bolder again the longer it goes well
+		const u32 sec = (u32)(now - slow_until) / 1000;
+		kbps += knee && kbps * 10 > knee * 8 ? 1 + (sec > 12 ? 12 : sec) / 2 : kbps / 25 + 2;
+	}
+	kbps = kbps < 110 ? 110 : kbps > 1500 ? 1500 : kbps;
+	const u32 sound = opt.audio ? (now < lossy_until && kbps > 140 ? 70 : 38) : 0;
+	cast_rate((kbps - sound) * 850);
+	last = *r; last_at = now; sent_bytes = 0;
+}
+
 static void on_message(int type, const u8 *p, u32 n)
 {
 	heard = osGetTime();
-	if (type == MC_LOGIN && n >= 2 && !logged_in) {
+	if (type == MC_REPORT && n >= sizeof(McReport)) { by_tcp = true; report((const McReport *)p); }   // asked for by a PC that UDP does not reach
+	else if (type == MC_LOGIN && n >= 2 && !logged_in) {
 		bool ok = (p[0] | p[1] << 8) == code;
-		*message(MS_LOGIN, 0, 1) = ok;
+		if (++session == 0) session = 1;
+		u8 *a = message(MS_LOGIN, 0, 4);
+		a[0] = ok; a[1] = 0; memcpy(a + 2, &session, 2);
 		if (!ok) { closing = true; block_until = osGetTime() + 2000; return; }
 		logged_in = true;
-		sent = acked = sent_first = 0;
+		seq = 0; pk_n = 0; before_n = 0; by_tcp = by_udp = false;
+		kbps = 250; knee = 0; credit = 0; credit_at = osGetTime(); lossy_until = slow_until = stuck_since = last_at = 0; late = 0;
+		memset(&last, 0, sizeof last);
+		cast_rate(kbps * 1000);
 		next_status = 0;
+		if (app_open) cast_hold(ST_STARTING, 1500);       // it hides address and code meanwhile
 		cast_options(&opt);
 		cast_all_again();
 		sound_on(opt.audio);
@@ -109,7 +155,7 @@ static void on_message(int type, const u8 *p, u32 n)
 		memcpy(&opt, p, sizeof opt);
 		cast_options(&opt);
 		if (logged_in) sound_on(opt.audio);
-	} else if (type == MC_ACK && n >= 4) memcpy(&acked, p, 4);
+	}
 }
 
 static void receive(void)
@@ -136,66 +182,85 @@ static void receive(void)
 static void pack_status(void)
 {
 	McStatus s = { .state = (u8)cast_state(), .battery = (u8)hw_battery(), .title_lo = (u32)title, .title_hi = (u32)(title >> 32) };
-	u16 f[2]; u8 e, q;
-	cast_stats(f, &e, &q);
-	s.fps10[0] = f[0]; s.fps10[1] = f[1]; s.encode_ms = e; s.quality = q;
+	cast_stats(&s);
+	s.rate = (u16)kbps; s.udp = !by_tcp;
 	memcpy(message(MS_STATUS, 0, sizeof s), &s, sizeof s);
 }
 
-// As many strips as fit in one message.
-static void pack_video(void)
+// Puts the next packet into pk. Sound does not wait for its turn.
+static bool next_packet(u64 now)
 {
-	McVideo v = { .frame = frame->frame, .ms = frame->ms, .screen = frame->screen, .half = frame->half };
-	McCell cells[MC_MAX_STRIPS];
-	const u8 *from[MC_MAX_STRIPS];
-	u32 n = 0, bytes = 0;
-	const bool first = cell == 0;
-	for (; cell < frame->n; cell++) {
-		const CastCell *c = &frame->c[cell];
-		if (!c->len) continue;
-		if (n && bytes + c->len > MSG_DATA) break;
-		cells[n] = (McCell){ (u8)cell, c->quality, c->len };
-		from[n++] = c->data;
-		bytes += c->len;
+	int kind = 0, flags = 0;
+	u32 n = 0;
+	u8 *o = pk + sizeof(McPacket);
+	if (sound_ready()) {
+		u32 at = 0;
+		if (now < lossy_until && kbps > 140 && before_n) { memcpy(o, before, before_n); at = before_n; flags = 1; }
+		n = sound_pack(o + at);
+		if (n) { before_n = n <= sizeof before ? n : 0; memcpy(before, o + at, before_n); n += at; kind = MP_AUDIO; }
 	}
-	int more = 0;
-	for (int i = cell; i < frame->n; i++) more |= frame->c[i].len;
-	v.cells = (u8)n;
-	u8 *o = message(MS_VIDEO, (first ? MV_FIRST : 0) | (more ? 0 : MV_LAST), sizeof v + n * sizeof *cells + bytes);
-	memcpy(o, &v, sizeof v); o += sizeof v;
-	memcpy(o, cells, n * sizeof *cells); o += n * sizeof *cells;
-	for (u32 i = 0; i < n; i++) { memcpy(o, from[i], cells[i].len); o += cells[i].len; }
-	if (!more) { sent = v.frame; cast_done(frame); frame = NULL; }
+	if (!n && credit > 0) {
+		n = cast_take(o, MC_PACKET_MAX - sizeof(McPacket), &kind);
+		if (n) { if (kind == MP_END) end_at[((McFrame *)o)->screen] = now; }
+		// nothing moves: say once more what should be there, in case the end got lost
+		else for (int s = 0; s < 2 && !n; s++) if (now - end_at[s] > 200) { end_at[s] = now; n = cast_sync(s, o); kind = MP_END; }
+	}
+	if (!n) return false;
+	const McPacket h = { (u8)kind, (u8)flags, session, ++seq, 0, (u32)(svcGetSystemTick() / (SYSCLOCK_ARM11 / 1000)) };
+	memcpy(pk, &h, sizeof h);
+	pk_n = n + sizeof h;
+	return true;
 }
+
+// false: the line is full
+static bool send_packet(void)
+{
+	if (by_tcp) memcpy(message(MS_PACKET, 0, pk_n), pk, pk_n);
+	else {
+		int r = sendto(udp, pk, pk_n, 0, (struct sockaddr *)&pc, sizeof pc);
+		if (r < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == ENOBUFS || errno == ENOMEM)) {
+			const u64 now = osGetTime();
+			if (!stuck_since) stuck_since = now;
+			else if (now - stuck_since > 40) { kbps = kbps * 9 / 10 < 110 ? 110 : kbps * 9 / 10; stuck_since = now; }
+			return false;
+		}
+		stuck_since = 0;                                  // any other failure: the packet is lost, as packets can be
+	}
+	credit -= (s32)pk_n + 40;
+	sent_bytes += pk_n + 40;
+	pk_n = 0;
+	return true;
+}
+
+static void from_udp(void);
 
 // Returns true if there was something to do.
 static bool serve(void)
 {
-	receive();
-	if (cli < 0) return false;
 	u64 now = osGetTime();
+	if (!logged_in || now - polled >= (hw_new3ds ? 4 : 8)) { polled = now; receive(); if (cli >= 0) from_udp(); }
+	if (cli < 0) return false;
+	now = osGetTime();                                        // `heard` may be newer than before
 	if (now - heard > QUIET_MS) { hang_up("silent"); return false; }
 	if (!flush()) return false;
 	if (closing) { svcSleepThread(100000000); hang_up("wrong code"); return false; }
 	if (!logged_in || cli < 0) return false;
 	if (cast_on() != cast_wanted() && now >= next_try) {
-		if (cast_on()) { if (frame) { cast_done(frame); frame = NULL; } cast_stop(); }
+		if (cast_on()) cast_stop();
 		else if (!cast_start()) next_try = now + 1000;
 	}
-	for (int i = 0; i < 16; i++) {                            // until the line is full or all is said
-		if (sound_ready()) {
-			u32 n = sound_pack(tx + 8);
-			message(MS_AUDIO, 0, n);
-		} else if (now >= next_status) { next_status = now + 1000; pack_status(); }
-		else {
-			if (!frame && (s32)(sent - acked) < IN_FLIGHT && (frame = cast_next())) cell = 0;
-			if (!frame) { cast_waiting(sent != acked && (s32)(sent - acked) >= IN_FLIGHT); return i > 0; }
-			cast_waiting(true);
-			pack_video();
-		}
-		if (!flush()) return false;
+	if (now >= next_status) { next_status = now + 1000; pack_status(); if (!flush()) return false; }
+	if (!by_udp && !by_tcp) return false;
+	credit += (s32)((now - credit_at) * kbps * 5 / 4);         // pictures come in bursts; on average they stay below
+	credit_at = now;
+	if (credit > 4000) credit = 4000;
+	bool any = false;
+	for (int i = 0; i < 12; i++) {
+		if (!pk_n && !next_packet(now)) break;
+		if (!send_packet() || !flush()) break;
+		any = true;
 	}
-	return true;
+	return any;
 }
 
 static bool sockets(void)
@@ -255,14 +320,19 @@ static bool sockets(void)
 	return true;
 }
 
-static void look_for_pc(void)
+static void from_udp(void)
 {
-	u8 b[64];
+	u8 b[64] __attribute__((aligned(4)));
 	struct sockaddr_in from;
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 6; i++) {
 		socklen_t n = sizeof from;
 		int r = recvfrom(udp, b, sizeof b, 0, (struct sockaddr *)&from, &n);
-		if (r < 0) { if (errno != EAGAIN && errno != EWOULDBLOCK) { drop(&udp); } break; }
+		if (r < 0) { if (errno != EAGAIN && errno != EWOULDBLOCK && cli < 0) drop(&udp); break; }
+		if (r >= (int)sizeof(McReport) && logged_in && from.sin_addr.s_addr == pc_ip) {
+			const McReport *p = (const McReport *)b;
+			if (p->magic == MC_REPORT_MAGIC && p->session == session) { pc = from; if (!by_tcp) by_udp = true; report(p); }
+			continue;
+		}
 		if (r < (int)sizeof MC_ASK - 1 || memcmp(b, MC_ASK, sizeof MC_ASK - 1)) continue;
 		u8 o[sizeof MC_ANSWER + 3];
 		memcpy(o, MC_ANSWER, sizeof MC_ANSWER - 1);
@@ -270,12 +340,19 @@ static void look_for_pc(void)
 		t[0] = MC_PROTO; t[1] = hw_new3ds; t[2] = cli >= 0; t[3] = 0;
 		sendto(udp, o, sizeof MC_ANSWER + 3, 0, (struct sockaddr *)&from, sizeof from);
 	}
+}
+
+static void look_for_pc(void)
+{
+	if (cli < 0) from_udp();
+	if (udp < 0) return;
 	struct sockaddr_in a;
 	socklen_t n = sizeof a;
 	int c = accept(srv, (struct sockaddr *)&a, &n);
 	if (c < 0) { if (errno != EAGAIN && errno != EWOULDBLOCK) drop(&srv); return; }
 	if (cli >= 0 || osGetTime() < block_until || !allowed) { close(c); return; }
 	cli = c;
+	pc_ip = a.sin_addr.s_addr;
 	nonblock(cli);
 	int size = 0x8000, yes = 1;
 	setsockopt(cli, SOL_SOCKET, SO_SNDBUF, &size, sizeof size);
@@ -307,14 +384,18 @@ static void thread(void *arg)
 		if (cli < 0 || (now & 63) == 0) look_for_pc();
 		if (srv < 0 || udp < 0) { ok = false; next_check = 0; continue; }
 		if (cli < 0) { svcSleepThread(50000000); continue; }
-		if (!serve()) svcSleepThread(!logged_in ? 10000000 : hw_new3ds ? 1500000 : 3000000);
+		if (serve()) continue;
+		// until something was coded, or it is time to look around again
+		if (!logged_in || cli < 0) svcSleepThread(10000000);
+		else if (pk_n || credit <= 0) svcSleepThread(1500000);
+		else LightEvent_WaitTimeout(&cast_news, hw_new3ds ? 1500000 : 3000000);
 	}
 }
 
 void net_init(int c)
 {
 	code = c;
-	opt = (McOptions){ 0, 30, 0, 0, 1, {0} };
+	opt = (McOptions){ 0, 30, 0, 2, 1, {0} };
 	threadCreate(thread, NULL, 0x2000, 0x2C, 1, true);
 }
 void net_code(int c) { code = c; }
@@ -322,3 +403,4 @@ void net_allow(bool yes) { allowed = yes; }
 int  net_state(void) { return state; }
 u32  net_ip(void) { return ip; }
 void net_title(u64 t) { title = t; }
+void net_app_open(bool yes) { app_open = yes; }

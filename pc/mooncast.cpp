@@ -9,7 +9,9 @@
 #include <d2d1helper.h>
 #include <dwrite.h>
 #include <wincodec.h>
-#include <mmsystem.h>
+#include <mmdeviceapi.h>
+#include <audioclient.h>
+#include <avrt.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <algorithm>
@@ -29,13 +31,14 @@ template <class... A> static wstring fmt(const wchar_t *f, A... a) { wchar_t b[2
 enum { L_STACK, L_SIDE, L_BIG, L_TOP, L_BOTTOM, L_COUNT };
 static const wchar_t *const layout_name[] = { L"Both screens", L"Side by side", L"Big top screen", L"Top screen only", L"Bottom screen only" };
 enum { B_BLACK, B_ICE, B_GREEN, B_COUNT };
+static const wchar_t *const size_name[] = { L"Always sharp", L"Always fast", L"Automatic size" };      // as in McOptions.half
 static const wchar_t *const back_name[] = { L"Black", L"Ice blue", L"Green (to cut out in OBS)" };
 static struct {
-	int layout = L_STACK, smooth = 0, half = 0, quality = 0, fps = 30, volume = 80, mute = 0, top = 0, back = B_BLACK, code = 0;
+	int layout = L_STACK, smooth = 0, size = 2, quality = 0, fps = 30, volume = 80, mute = 0, top = 0, back = B_BLACK, code = 0;
 	int x = CW_USEDEFAULT, y = CW_USEDEFAULT, w = 0, h = 0;
 } set;
 static const struct { const wchar_t *key; int *v; } fields[] = {
-	{L"layout", &set.layout}, {L"smooth", &set.smooth}, {L"half", &set.half}, {L"quality", &set.quality}, {L"fps", &set.fps}, {L"volume", &set.volume},
+	{L"layout", &set.layout}, {L"smooth", &set.smooth}, {L"size", &set.size}, {L"quality", &set.quality}, {L"fps", &set.fps}, {L"volume", &set.volume},
 	{L"mute", &set.mute}, {L"ontop", &set.top}, {L"background", &set.back}, {L"code", &set.code}, {L"x", &set.x}, {L"y", &set.y}, {L"w", &set.w}, {L"h", &set.h} };
 static wstring ini;
 static void load_settings()
@@ -47,6 +50,7 @@ static void load_settings()
 	ini += L"\\settings.ini";
 	for (auto &f : fields) *f.v = GetPrivateProfileIntW(L"mooncast", f.key, *f.v, ini.c_str());
 	set.layout = std::clamp(set.layout, 0, L_COUNT - 1); set.back = std::clamp(set.back, 0, B_COUNT - 1); set.volume = std::clamp(set.volume, 0, 100);
+	set.size = std::clamp(set.size, 0, 2);
 	if (set.fps != 20 && set.fps != 60) set.fps = 30;
 }
 static void save_settings() { for (auto &f : fields) WritePrivateProfileStringW(L"mooncast", f.key, std::to_wstring(*f.v).c_str(), ini.c_str()); }
@@ -81,40 +85,72 @@ static void send_options()
 {
 	McOptions o{};
 	o.screens = set.layout == L_TOP ? 1 : set.layout == L_BOTTOM ? 2 : 0;
-	o.fps = (uint8_t)set.fps; o.quality = (uint8_t)set.quality; o.half = set.half != 0; o.audio = 1;
+	o.fps = (uint8_t)set.fps; o.quality = (uint8_t)set.quality; o.half = (uint8_t)set.size; o.audio = 1;
 	client.options(o);
 }
 
 // ===================================================================== sound
+#ifndef AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
+#define AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM 0x80000000
+#endif
+#ifndef AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY
+#define AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY 0x08000000
+#endif
+static wstring device_id(IMMDevice *d) { LPWSTR s = nullptr; wstring r; if (d && SUCCEEDED(d->GetId(&s)) && s) { r = s; CoTaskMemFree(s); } return r; }
+
+// Plays until the device goes away or another one becomes the standard device.
+static void play(IMMDeviceEnumerator *all, IMMDevice *dev, HANDLE ev)
+{
+	IAudioClient *c = nullptr; IAudioRenderClient *r = nullptr;
+	WAVEFORMATEX f = { WAVE_FORMAT_PCM, 2, 48000, 192000, 4, 16, 0 };
+	UINT32 room = 0;
+	const wstring id = device_id(dev);
+	if (SUCCEEDED(dev->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, (void **)&c)) &&
+	    SUCCEEDED(c->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, 250000, 0, &f, nullptr)) &&
+	    SUCCEEDED(c->SetEventHandle(ev)) && SUCCEEDED(c->GetBufferSize(&room)) && SUCCEEDED(c->GetService(__uuidof(IAudioRenderClient), (void **)&r)) && SUCCEEDED(c->Start())) {
+		double gain = 0, looked = now_s();
+		const UINT32 fill = std::min<UINT32>(room, 1200);        // at most 25 ms ahead
+		for (;;) {
+			WaitForSingleObject(ev, 100);
+			UINT32 used = 0; BYTE *p = nullptr;
+			if (FAILED(c->GetCurrentPadding(&used))) break;
+			if (used < fill) {
+				const UINT32 n = fill - used;
+				if (FAILED(r->GetBuffer(n, &p))) break;
+				auto *o = (int16_t *)p;
+				client.sound.pull(o, (int)n);
+				const double want = set.mute ? 0 : std::pow(set.volume / 100., 2);
+				for (UINT32 i = 0; i < n; i++) { gain += (want - gain) * .004; o[2 * i] = (int16_t)(o[2 * i] * gain); o[2 * i + 1] = (int16_t)(o[2 * i + 1] * gain); }
+				if (FAILED(r->ReleaseBuffer(n, 0))) break;
+			}
+			if (now_s() - looked > 2) {
+				looked = now_s();
+				IMMDevice *now = nullptr;
+				all->GetDefaultAudioEndpoint(eRender, eConsole, &now);
+				const bool other = now && device_id(now) != id;
+				drop(now);
+				if (other) break;
+			}
+		}
+		c->Stop();
+	}
+	drop(r); drop(c);
+}
+
 static DWORD WINAPI sound_thread(void *)
 {
-	SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
-	const int N = 480, COUNT = 5;                    // 10 ms each
-	static int16_t buf[COUNT][N * 2];
-	WAVEFORMATEX f = { WAVE_FORMAT_PCM, 2, 48000, 192000, 4, 16, 0 };
+	CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+	DWORD task = 0;
+	AvSetMmThreadCharacteristicsW(L"Pro Audio", &task);
 	HANDLE ev = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-	double gain = 0;
-	for (;;) {
-		HWAVEOUT o;
-		if (waveOutOpen(&o, WAVE_MAPPER, &f, (DWORD_PTR)ev, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR) { Sleep(1500); continue; }
-		WAVEHDR h[COUNT] = {};
-		for (int i = 0; i < COUNT; i++) { h[i].lpData = (LPSTR)buf[i]; h[i].dwBufferLength = sizeof buf[i]; waveOutPrepareHeader(o, &h[i], sizeof h[i]); h[i].dwFlags |= WHDR_DONE; }
-		bool ok = true;
-		while (ok) {
-			for (int i = 0; i < COUNT && ok; i++) if (h[i].dwFlags & WHDR_DONE) {
-				client.sound.pull(buf[i], N);
-				double want = set.mute ? 0 : std::pow(set.volume / 100., 2);
-				for (int n = 0; n < N; n++) { gain += (want - gain) * .004; buf[i][2 * n] = (int16_t)(buf[i][2 * n] * gain); buf[i][2 * n + 1] = (int16_t)(buf[i][2 * n + 1] * gain); }
-				h[i].dwFlags &= ~WHDR_DONE;
-				ok = waveOutWrite(o, &h[i], sizeof h[i]) == MMSYSERR_NOERROR;
-			}
-			WaitForSingleObject(ev, 50);
-		}
-		waveOutReset(o);                             // headphones pulled out, for example: open again
-		for (auto &x : h) waveOutUnprepareHeader(o, &x, sizeof x);
-		waveOutClose(o);
-		Sleep(300);
+	IMMDeviceEnumerator *all = nullptr;
+	CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void **)&all);
+	for (; all; Sleep(500)) {
+		IMMDevice *dev = nullptr;
+		if (SUCCEEDED(all->GetDefaultAudioEndpoint(eRender, eConsole, &dev)) && dev) play(all, dev, ev);
+		drop(dev);
 	}
+	return 0;
 }
 
 // =================================================================== drawing
@@ -229,7 +265,7 @@ static void draw_screen(int s, const R &r)
 	if (!p.serial) return;
 	// Crisp pixels at any size: enlarge by a whole number first, then fit that smoothly.
 	float scale = (r.right - r.left) * dpi / p.w;
-	int k = set.smooth || (set.half && client.phase() == Phase::Streaming) ? 1 : std::clamp((int)std::ceil(scale - .01f), 1, 5);
+	int k = set.smooth || client.half_now(s) ? 1 : std::clamp((int)std::ceil(scale - .01f), 1, 5);
 	if (!p.bmp || p.k != k) {
 		drop(p.bmp);
 		p.k = k; p.fresh = true;
@@ -271,7 +307,7 @@ static void draw_stream(float w, float h)
 		float a = bar_a, bw = std::min(w - 24, 690.f), x = (w - bw) / 2, y = h - 66;
 		R bar = rect(x, y, bw, 52);
 		glass(bar, 18, a, 0xE8F3FB, .90f, .80f);
-		struct { int id; float w; wstring t; } b[] = { { H_LAYOUT, 1.25f, layout_name[set.layout] }, { H_PICTURE, 1.0f, set.half ? L"Fast picture" : L"Sharp picture" }, { H_PHOTO, .72f, L"Screenshot" }, { H_FULL, .72f, full ? L"Window" : L"Full screen" }, { H_MORE, .5f, L"More" } };
+		struct { int id; float w; wstring t; } b[] = { { H_LAYOUT, 1.25f, layout_name[set.layout] }, { H_PICTURE, 1.0f, size_name[set.size] }, { H_PHOTO, .72f, L"Screenshot" }, { H_FULL, .72f, full ? L"Window" : L"Full screen" }, { H_MORE, .5f, L"More" } };
 		float vol = bw > 560 ? 128.f : 0, unit = (bw - 16 - vol - 5 * 6) / 4.19f, cx = x + 8;
 		for (auto &i : b) { R q = rect(cx, y + 9, i.w * unit, 34); button(i.id, q, i.t, a); cx += i.w * unit + 6; }
 		if (vol) {
@@ -289,12 +325,16 @@ static void draw_stream(float w, float h)
 		}
 		int f0 = st.fps10[0], f1 = st.fps10[1];
 		wstring t = set.layout == L_BOTTOM ? fmt(L"%d fps", (f1 + 5) / 10) : set.layout == L_TOP ? fmt(L"%d fps", (f0 + 5) / 10) : fmt(L"%d + %d fps", (f0 + 5) / 10, (f1 + 5) / 10);
-		t += fmt(L"     %.0f KB/s     Battery %d of 5", client.kbytes_per_s(), st.battery);
-		R q = rect(12, 12, 280, 30);
+		t += fmt(L"     Delay %.0f ms     %.0f KB/s     Battery %d of 5", client.delay_ms(), client.kbytes_per_s(), st.battery);
+		if (client.loss_pct() >= 1) t += fmt(L"     Lost %.0f %%", client.loss_pct());
+		R q = rect(12, 12, std::min(w - 24, client.loss_pct() >= 1 ? 440.f : 370.f), 30);
 		glass(q, 12, a, 0xE8F3FB, .90f, .80f);
 		text(q, t, f_small, TEXT, a, MIDDLE);
 	}
 }
+
+// Once a 3DS is known, its address stays off the screen: somebody may be watching a stream of this window.
+static wstring named(const std::string &ip) { return set.code ? L"Your 3DS" : L"3DS at " + wide(ip); }
 
 static void draw_start(float w, float h)
 {
@@ -320,13 +360,13 @@ static void draw_start(float w, float h)
 			if (i < (int)typed.size()) text(b, wstring(1, typed[i]), f_huge, TEXT, 1, MIDDLE);
 		}
 		if (client.code_was_wrong()) text(rect(l, y + 192, iw, 24), L"That code was not right. Please try again.", f_mid, WINE, 1, MIDDLE);
-		text(rect(l, y + 286, iw, 24), L"3DS at " + wide(client.peer()), f_small, DIM, 1, MIDDLE);
+		text(rect(l, y + 286, iw, 24), named(client.peer()), f_small, DIM, 1, MIDDLE);
 		return;
 	}
 	auto list = client.found();
 	if (ph == Phase::Connecting) {
 		text(rect(l, y + 100, iw, 34), L"Connecting...", f_big, TEXT, 1, MIDDLE);
-		text(rect(l, y + 138, iw, 24), L"3DS at " + wide(client.peer()), f_small, DIM, 1, MIDDLE);
+		text(rect(l, y + 138, iw, 24), named(client.peer()), f_small, DIM, 1, MIDDLE);
 		return;
 	}
 	text(rect(l, y + 18, iw, 34), list.empty() ? L"Looking for your 3DS..." : L"Found", f_big, TEXT);
@@ -340,7 +380,7 @@ static void draw_start(float w, float h)
 	} else for (size_t i = 0; i < list.size() && i < 2; i++, at += 50) {
 		R b = rect(l, at, iw, 42);
 		button(H_FOUND + (int)i, b, L"", 1);
-		text(rect(l + 16, at, iw - 32, 42), wstring(list[i].new3ds ? L"New 3DS" : L"3DS") + L" at " + wide(list[i].ip), f_mid, TEXT);
+		text(rect(l + 16, at, iw - 32, 42), set.code && list.size() == 1 ? wstring(L"Your 3DS") : wstring(list[i].new3ds ? L"New 3DS" : L"3DS") + L" at " + wide(list[i].ip), f_mid, TEXT);
 		text(rect(l + 16, at, iw - 32, 42), list[i].busy ? L"in use" : L"Connect", f_small, DEEP, 1, RIGHT);
 	}
 	std::string why = client.trouble();
@@ -361,7 +401,7 @@ static bool make_target()
 	if (rt) return true;
 	RECT c; GetClientRect(win, &c);
 	if (FAILED(d2d->CreateHwndRenderTarget(D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(), 96 * dpi, 96 * dpi),
-	                                       D2D1::HwndRenderTargetProperties(win, D2D1::SizeU(c.right, c.bottom)), &rt))) return false;
+	                                       D2D1::HwndRenderTargetProperties(win, D2D1::SizeU(c.right, c.bottom), D2D1_PRESENT_OPTIONS_IMMEDIATELY), &rt))) return false;
 	rt->CreateSolidColorBrush(rgb(0), &brush);
 	return true;
 }
@@ -429,14 +469,13 @@ static void screenshot()
 
 static void set_top(bool yes) { set.top = yes; SetWindowPos(win, yes ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
 
-enum { M_LAYOUT = 10, M_BACK = 20, M_FULL_PIC = 30, M_HALF_PIC, M_FPS20, M_FPS30, M_FPS60, M_QAUTO, M_Q50, M_Q70, M_Q85, M_CRISP, M_TOP, M_MUTE, M_SHOT, M_FULLSCREEN, M_FORGET, M_DISCONNECT };
+enum { M_LAYOUT = 10, M_BACK = 20, M_SIZE = 30, M_SIZE_LAST = 32, M_FPS20, M_FPS30, M_FPS60, M_QAUTO, M_Q50, M_Q70, M_Q85, M_CRISP, M_TOP, M_MUTE, M_SHOT, M_FULLSCREEN, M_FORGET, M_DISCONNECT, M_LOG };
 static void command(int id)
 {
 	if (id >= M_LAYOUT && id < M_LAYOUT + L_COUNT) set.layout = id - M_LAYOUT;
 	else if (id >= M_BACK && id < M_BACK + B_COUNT) set.back = id - M_BACK;
+	else if (id >= M_SIZE && id <= M_SIZE_LAST) set.size = id - M_SIZE;
 	else switch (id) {
-	case M_FULL_PIC: set.half = 0; break;
-	case M_HALF_PIC: set.half = 1; break;
 	case M_FPS20: set.fps = 20; break;
 	case M_FPS30: set.fps = 30; break;
 	case M_FPS60: set.fps = 60; break;
@@ -451,6 +490,7 @@ static void command(int id)
 	case M_FULLSCREEN: go_full(!full); break;
 	case M_FORGET: set.code = 0; client.known_code(0); say(L"The code will be asked for next time"); break;
 	case M_DISCONNECT: client.disconnect(); break;
+	case M_LOG: ShellExecuteW(win, L"open", ini.substr(0, ini.rfind(L'\\')).c_str(), nullptr, nullptr, SW_SHOWNORMAL); return;
 	default: return;
 	}
 	send_options();
@@ -468,13 +508,13 @@ static void menu(int x, int y)
 	add(f, M_FPS20, L"20", set.fps == 20); add(f, M_FPS30, L"30", set.fps == 30); add(f, M_FPS60, L"60 (New 3DS)", set.fps == 60);
 	AppendMenuW(m, MF_POPUP, (UINT_PTR)l, L"Layout\tL"); AppendMenuW(m, MF_POPUP, (UINT_PTR)b, L"Background");
 	AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-	add(m, M_FULL_PIC, L"Sharp picture (full size)\tP", !set.half); add(m, M_HALF_PIC, L"Fast picture (half size, more fps)\tP", set.half);
+	add(m, M_SIZE + 2, L"Automatic size: sharp if it stays smooth\tP", set.size == 2); add(m, M_SIZE, L"Always sharp (full size)\tP", set.size == 0); add(m, M_SIZE + 1, L"Always fast (half size)\tP", set.size == 1);
 	AppendMenuW(m, MF_POPUP, (UINT_PTR)q, L"Quality"); AppendMenuW(m, MF_POPUP, (UINT_PTR)f, L"Pictures per second, at most");
 	add(m, M_CRISP, L"Crisp pixels", !set.smooth);
 	AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
 	add(m, M_MUTE, L"Mute\tM", set.mute); add(m, M_SHOT, L"Screenshot\tS"); add(m, M_FULLSCREEN, L"Full screen\tF", full); add(m, M_TOP, L"Always on top\tT", set.top);
 	AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-	add(m, M_FORGET, L"Forget the code"); add(m, M_DISCONNECT, L"Disconnect");
+	add(m, M_LOG, L"Show the log file"); add(m, M_FORGET, L"Forget the code"); add(m, M_DISCONNECT, L"Disconnect");
 	int id = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, win, nullptr);
 	DestroyMenu(m);
 	if (id) command(id);
@@ -501,7 +541,7 @@ static void click(int id, float x)
 	if (id >= H_FOUND) { if (id - H_FOUND < (int)list.size()) client.choose(list[id - H_FOUND].ip); }
 	else switch (id) {
 	case H_LAYOUT:  command(M_LAYOUT + (set.layout + 1) % L_COUNT); break;
-	case H_PICTURE: command(set.half ? M_FULL_PIC : M_HALF_PIC); break;
+	case H_PICTURE: command(M_SIZE + (set.size + 1) % 3); break;
 	case H_PHOTO:   screenshot(); break;
 	case H_FULL:    go_full(!full); break;
 	case H_MORE:    menu(p.x, p.y); break;
@@ -525,7 +565,7 @@ static void key(int c)                               // characters
 		else if (((c >= '0' && c <= '9') || c == '.' || c == ',') && address.size() < 15) { address += c == ',' ? L'.' : (wchar_t)c; typing_address = true; }
 	} else switch (towlower((wint_t)c)) {
 	case 'l': command(M_LAYOUT + (set.layout + 1) % L_COUNT); say(layout_name[set.layout]); break;
-	case 'p': command(set.half ? M_FULL_PIC : M_HALF_PIC); say(set.half ? L"Fast picture" : L"Sharp picture"); break;
+	case 'p': command(M_SIZE + (set.size + 1) % 3); say(size_name[set.size]); break;
 	case 'm': command(M_MUTE); say(set.mute ? L"Muted" : L"Sound on"); break;
 	case 's': screenshot(); break;
 	case 'f': go_full(!full); break;
@@ -642,6 +682,17 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR line, int show)
 	SetTimer(win, 1, 33, nullptr);
 	CreateThread(nullptr, 0, sound_thread, nullptr, 0, nullptr);
 
+	client.log = [](const std::string &line) {
+		static bool first = true;
+		const wstring path = ini.substr(0, ini.rfind(L'\\')) + L"\\log.txt";
+		FILE *f = _wfopen(path.c_str(), first ? L"w" : L"a");
+		if (!f) return;
+		SYSTEMTIME n; GetLocalTime(&n);
+		if (first) fprintf(f, "KvC Mooncast " MC_VERSION "\n");
+		fprintf(f, "%02d:%02d:%02d  %s\n", n.wHour, n.wMinute, n.wSecond, line.c_str());
+		fclose(f);
+		first = false;
+	};
 	client.notify = [](char) { PostMessageW(win, WM_NEWS, 0, 0); };
 	client.known_code(set.code);
 	send_options();
