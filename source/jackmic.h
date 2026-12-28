@@ -11,8 +11,9 @@ typedef enum { JACK_OFF, JACK_ON, JACK_FAILED } JackState;
 // What the B button chooses (kept as a number in the settings file).
 typedef enum { MIC_JACK, MIC_OWN, MIC_JACK_ALWAYS, MIC_CHOICES } MicChoice;
 
-// MIC_JACK uses the jack while something is plugged in, MIC_JACK_ALWAYS also
-// when the console notices no plug (a 3-pole plug that is only halfway in).
+// MIC_JACK always uses the jack. It does not ask the console whether something is
+// plugged in, because the console does not notice every plug (seen on a real 3DS
+// with a 3-pole one). MIC_JACK_ALWAYS is the same, from settings of 2.2 to 2.6.
 // MIC_OWN gives the choice back. Call about once a second; writes only when needed.
 JackState jackmic_step(MicChoice want);
 void      jackmic_release(void);

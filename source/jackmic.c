@@ -45,7 +45,7 @@ static bool set_bits(u8 bits)
 
 JackState jackmic_step(MicChoice want)
 {
-	if (want == MIC_JACK_ALWAYS || (want == MIC_JACK && osIsHeadsetConnected())) {
+	if (want != MIC_OWN) {
 		if (!set_bits(EXTERNAL)) return JACK_FAILED;
 		changed = true;
 		return JACK_ON;

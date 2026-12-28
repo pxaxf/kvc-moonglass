@@ -6,7 +6,7 @@ phone-style 3.5 mm plug.
 
 <img src="docs/recording.png" width="300" alt="Moonglass while recording: camera picture on the top screen, level meter and timer on the bottom screen">
 
-> **Status of 2.6.0:** the app and recording from the jack work on a real 3DS. The gallery, the dates
+> **Status of 2.6.1:** the app and recording from the jack work on a real 3DS. The gallery, the dates
 > inside videos and sending to a phone are new and so far only tested in an emulator. **Recording outside the app is
 > experimental:** the parts that touch the real console (starting through Luma3DS, reading a game's
 > screens and the mic chip) have not been confirmed on hardware. It can freeze the console. Save your
@@ -42,8 +42,7 @@ nothing can be heard. Pulled out by one contact, about 3 mm, the mic contact get
 the ground contact gets its ring, so the RØDE's signal lies exactly between the two:
 
 1. Turn the **3DS volume all the way down**, and do not charge the receiver or the 3DS meanwhile.
-2. Press **B** until the top line says **Mic: jack, half plugged**. This uses the jack even if the
-   console notices no plug.
+2. Press **B** until the top line says **Mic: audio jack**.
 3. Speak, and pull the plug out slowly until the meter follows your voice. Fix it there with tape.
 
 This is worked out from the usual phone headset wiring and has not been confirmed on a console. A plug
@@ -52,10 +51,10 @@ does not have this problem.
 
 ### Which mic is recorded
 
-Left to itself, the 3DS only switches to the jack for sources that look like a phone headset. Moonglass
-therefore sets the choice in the sound chip: with something plugged in, the top line says
-**Mic: audio jack** and only the jack is recorded. **B** switches between the jack, the
-half-plugged mode and the 3DS's own mic. Plain headphones have no mic, so use the 3DS's own with them.
+Left to itself, the 3DS only switches to the jack for sources that look like a phone headset, and it does
+not notice every plug. Moonglass therefore sets the choice in the sound chip and never asks whether
+something is plugged in: with **Mic: audio jack**, only the jack is recorded, always. **B** switches between
+the jack and the 3DS's own mic. Use the 3DS's own if nothing or only headphones are plugged in.
 
 To check, scratch the 3DS next to its own mic hole, then speak into the RØDE: only the RØDE should move
 the meter. If the meter stays empty, the sound does not reach the console: check the cable (4 poles, the
@@ -70,7 +69,7 @@ the console reported is in `/3ds/moonglass/app.log`.
 | **L** | gallery |
 | **Y** | set the mic level for you: talk normally for 6 seconds |
 | D-pad | mic level up / down |
-| **B** | mic: audio jack / jack with a half-plugged 2-ring plug / the 3DS's own |
+| **B** | mic: audio jack / the 3DS's own |
 | **X** | back camera / selfie camera |
 | **R** | change picture size and frame rate |
 | **SELECT** | record outside the app |

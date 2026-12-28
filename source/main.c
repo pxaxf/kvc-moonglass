@@ -58,7 +58,7 @@ static void load_config(void)
 	settings_load(&t);
 	recorder_set_gain(t.gain);
 	if (t.mic >= 0 && t.mode >= 0 && t.mode < NMODES) mode_i = t.mode;   // 2.0 had other modes
-	mic_choice = t.mic > 0 ? (MicChoice)t.mic : MIC_JACK;
+	mic_choice = t.mic == MIC_OWN ? MIC_OWN : MIC_JACK;
 	front = t.front == 1;
 	source = t.source;
 	hotkey = t.hotkey;
@@ -167,6 +167,7 @@ int main(void)
 	u32 seen = 0;
 	bool page = false, outside_on = outside_running();
 	JackState jack = JACK_OFF, logged = JACK_OFF;
+	bool heard = false;
 	u64  next_jack = 0, quiet_since = osGetTime();
 	int  outside_job = 0;                  // 2: show "one moment", 1: do it
 
@@ -240,8 +241,7 @@ int main(void)
 		case BTN_GAIN_DOWN: recorder_set_gain(recorder_gain() - 2); break;
 		case BTN_AUTO:      recorder_autogain(); break;
 		case BTN_MIC:       if (!rec) {
-				// jack -> jack always -> the 3DS's own
-				mic_choice = mic_choice == MIC_JACK ? MIC_JACK_ALWAYS : mic_choice == MIC_JACK_ALWAYS ? MIC_OWN : MIC_JACK;
+				mic_choice = mic_choice == MIC_OWN ? MIC_JACK : MIC_OWN;
 				next_jack = 0; quiet_since = now; msg_until = 0;
 			} break;
 		case BTN_CAMERA:
@@ -299,17 +299,20 @@ int main(void)
 		was_saving = saving;
 
 		Level lv = recorder_level();
-		if (lv.hold > 60 || jack != JACK_ON) quiet_since = now;
+		// Until a voice was heard on the jack, noise does not count as sound.
+		if (jack != JACK_ON) heard = false;
+		else if (lv.hold > 1200) heard = true;
+		if (jack != JACK_ON || lv.hold > (heard ? 60 : 1200)) quiet_since = now;
 		bool dead = jack == JACK_ON && now - quiet_since > 4000;
 		UiState u = {
-			.want_jack = mic_choice != MIC_OWN, .jack_always = mic_choice == MIC_JACK_ALWAYS, .jack_on = jack == JACK_ON, .jack_failed = jack == JACK_FAILED, .mic_ok = mic_ok,
+			.want_jack = mic_choice != MIC_OWN, .jack_on = jack == JACK_ON, .jack_failed = jack == JACK_FAILED, .mic_ok = mic_ok,
 			.recording = rec, .saving = saving, .autogain = recorder_autogain_active(),
 			.front_camera = front, .gain = recorder_gain(), .peak = lv.peak, .hold = lv.hold,
 			.clip = lv.clip_ms > 0, .seconds = recorder_seconds(), .minutes_left = minutes_left(space),
 			.dropped_pct = recorder_repeated_pct(), .mode = modes[mode_i].name, .fps = modes[mode_i].fps,
-			.message = now < msg_until ? msg : !dead || page ? NULL : mic_choice == MIC_JACK_ALWAYS
-			         ? "No sound: move the plug slowly out, about 3 mm."
-			         : "No sound. 2-ring plug? Press B, pull it out 3 mm.",
+			.message = now < msg_until ? msg : !dead || page ? NULL : now / 5000 % 2
+			         ? "Nothing plugged in? B: the 3DS's own mic."
+			         : "Talk and pull the plug slowly out, up to 3 mm.",
 			.message_is_error = now < msg_until ? msg_err : true,
 			.outside_page = page, .outside_on = outside_on, .outside_busy = outside_job != 0,
 			.version = "Version " MG_VERSION, .source = sources[source], .hotkey = hotkeys[hotkey],
