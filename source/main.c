@@ -1,10 +1,14 @@
 // KvC Mooncast, the app: installs and switches the background module, shows the code
 // and the address. The streaming itself is in sysmod/.
 #include <3ds.h>
+#include <arpa/inet.h>
+#include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include "bg_bin.h"
 #include "config.h"
 #include "service.h"
@@ -63,20 +67,45 @@ static void toggle(bool on)
 	ui.on = service_running();
 }
 
-// What the module last wrote: its state and this console's address.
-static void live(void)
+// This console's address, whether streaming is switched on or not.
+static void address(void)
 {
 	static char ip[20];
-	int state = 0; unsigned long a = 0;
-	FILE *f = ui.on ? fopen(CAST_STATUS, "r") : NULL;
-	if (f) { if (fscanf(f, "%d %lu", &state, &a) != 2) state = 0, a = 0; fclose(f); }
+	static u32 *mem;
+	static bool up;
+	if (!mem) mem = memalign(0x1000, 0x40000);
+	if (!up && mem) up = R_SUCCEEDED(socInit(mem, 0x40000));
+	u32 a = up ? (u32)gethostid() : 0, wifi = 0;
+#ifdef CAST_APP_TEST
+	if (!a) a = htonl(0xC0A8B27B);                            // 192.168.178.123, to see that it fits
+#endif
+	if (a == htonl(INADDR_LOOPBACK)) a = 0;
+	if (a == 0xFFFFFFFFu) a = 0;
+	FILE *f = !a && ui.on ? fopen(CAST_STATUS, "r") : NULL;      // the module may know it already
+	if (f) { int s; unsigned long m; if (fscanf(f, "%d %lu", &s, &m) == 2) a = (u32)m; fclose(f); }
+	if (a) snprintf(ip, sizeof ip, "%lu.%lu.%lu.%lu", (unsigned long)(a & 255), (unsigned long)(a >> 8 & 255), (unsigned long)(a >> 16 & 255), (unsigned long)(a >> 24));
+	ui.ip = a ? ip : NULL;
+	ui.connecting = !a && R_SUCCEEDED(ACU_GetWifiStatus(&wifi)) && wifi;
+}
+
+static void live(void)
+{
+	int state = 0;
+	FILE *f = ui.on ? fopen(CAST_STATUS, "r") : NULL;    // written by the module
+	if (f) { if (fscanf(f, "%d", &state) != 1) state = 0; fclose(f); }
 	ui.watched = state == 2;
-	ui.ip = NULL;
-	if (a) { snprintf(ip, sizeof ip, "%lu.%lu.%lu.%lu", a & 255, a >> 8 & 255, a >> 16 & 255, a >> 24); ui.ip = ip; }
-	else if (!ui.on) {
-		u32 w = 0;
-		if (R_SUCCEEDED(ACU_GetWifiStatus(&w)) && w) ui.ip = "Turn on first";
-	}
+}
+
+static void restart(void)
+{
+	ui.restarting = true;
+	draw(GFX_BOTTOM);
+	svcSleepThread(1500000000);
+#ifndef CAST_APP_TEST
+	if (R_SUCCEEDED(ptmSysmInit())) { PTMSYSM_RebootAsync(0); ptmSysmExit(); svcSleepThread(3000000000LL); }
+	APT_HardwareResetAsync();
+	svcSleepThread(3000000000LL);
+#endif
 }
 
 int main(void)
@@ -88,8 +117,10 @@ int main(void)
 	load();
 	if (!ui.code) new_code();
 	ui.on = service_running();
+	ui.setup = luma_needs_option();
+	address();
 	draw(GFX_TOP);
-	if (turned_on) toggle(true);                      // also brings a newer version of the module in place
+	if (turned_on && !ui.setup) toggle(true);         // also brings a newer version of the module in place
 	u64 next = 0;
 	while (aptMainLoop()) {
 		hidScanInput();
@@ -97,13 +128,20 @@ int main(void)
 		Button b = BTN_NONE;
 		if (k & KEY_TOUCH) { touchPosition t; hidTouchRead(&t); b = ui_hit(t.px, t.py); }
 		if (k & KEY_START) break;
-		if (k & KEY_A || b == BTN_SWITCH) { turned_on = !ui.on; toggle(turned_on); save(); }
+		if (ui.setup && (k & KEY_A || b == BTN_SWITCH)) {
+			ui.busy = true;
+			draw(GFX_BOTTOM);
+			ui.message = luma_switch_on();
+			ui.busy = false;
+			if (!ui.message) { turned_on = true; save(); restart(); }
+		} else if (k & KEY_A || b == BTN_SWITCH) { turned_on = !ui.on; toggle(turned_on); save(); }
 		if (k & KEY_X || b == BTN_LIGHT) { ui.light = !ui.light; save(); }
 		if (k & KEY_Y || b == BTN_NEW) new_code();
 		if (k) next = 0;
-		if (osGetTime() >= next) { next = osGetTime() + 500; ui.on = service_running(); live(); draw(GFX_BOTTOM); }
+		if (osGetTime() >= next) { next = osGetTime() + 500; ui.on = service_running(); address(); live(); draw(GFX_BOTTOM); draw(GFX_TOP); }
 		else gspWaitForVBlank();
 	}
+	socExit();
 	acExit();
 	romfsExit();
 	gfxExit();

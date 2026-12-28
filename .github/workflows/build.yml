@@ -21,7 +21,7 @@ jobs:
           cmake -S /tmp/bt -B /tmp/bt/build -DCMAKE_BUILD_TYPE=Release && cmake --build /tmp/bt/build
           cp /tmp/ctr/makerom/bin/makerom /tmp/bt/build/bannertool /usr/local/bin/
       - name: Test the codec
-        run: make -C tests codec_test && tests/codec_test tests/fight.rgb
+        run: make -C tests codec_test ini_test && tests/codec_test tests/fight.rgb && tests/ini_test
       - name: Build
         run: make cia
       - uses: actions/upload-artifact@v4

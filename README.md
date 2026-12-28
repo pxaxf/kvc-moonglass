@@ -5,7 +5,7 @@ Made with an older (not "New") 3DS in mind, where the usual streaming programs d
 
 <img src="docs/pc.png" width="420" alt="The Windows program showing both screens of a 3DS"> <img src="docs/3ds.png" width="250" alt="The 3DS app: switch, code and address">
 
-> **Status of 1.0.0: new, and not yet tried on a real 3DS.** Both ends were tested together with the 3DS part running in
+> **Status of 1.0.1: new, and not yet tried on a real 3DS.** Both ends were tested together with the 3DS part running in
 > an emulator with stand-in screens and sound. The parts that touch the real console (starting through Luma3DS,
 > reading a game's screens and sound, Wi-Fi beside a running game) follow programs that are proven on consoles,
 > but have not been confirmed here. It could freeze the console: **save your game first**; if it happens, hold POWER
@@ -14,11 +14,15 @@ Made with an older (not "New") 3DS in mind, where the usual streaming programs d
 ## Install
 
 **3DS.** You need [Luma3DS](https://github.com/LumaTeam/Luma3DS) 13.2 or newer and [FBI](https://github.com/Steveice10/FBI).
-
-1. Once: hold **SELECT** while switching the 3DS on, turn on **Enable loading external FIRMs and modules**, save with **START**.
-2. In FBI choose **Remote Install**, then **Scan QR Code**:
+In FBI choose **Remote Install**, then **Scan QR Code**:
 
 <img src="docs/qr.png" width="260" alt="QR code that links to c.cia">
+
+The first time, the app offers **A  Switch on in Luma3DS**. This sets "Enable loading external FIRMs and modules", which
+streaming needs, and restarts the console; then open the app again. It changes one digit in `/luma/config.ini` and keeps
+a copy of the file as `/luma/config_before_mooncast.ini`. If old firmware files or unknown modules are in `/luma`, which
+this option would load as well, it changes nothing and names the file. By hand: hold **SELECT** while switching the
+3DS on, choose the option, save with **START**.
 
 **PC.** Download [KvC-Mooncast.exe](https://github.com/pxaxf/kvc-moonglass/raw/mooncast/download/KvC-Mooncast.exe) and start it.
 There is nothing to install. Windows 10 or 11, 64 bit. Windows may say "unknown publisher", because the program is
@@ -30,7 +34,7 @@ not signed: **More info**, then **Run anyway**.
 2. Start the program on the PC. It finds the 3DS by itself and asks for the code, the first time only.
 3. Press **START** on the 3DS and play. The picture follows from game to game and through the HOME Menu.
 
-After each power-on, open the app on the 3DS once. If the PC finds nothing, type in the address that the 3DS shows.
+After each power-on, open the app on the 3DS once. If the PC finds nothing, type in the IP address that the 3DS shows on both screens.
 The notification light is blue while the PC is watching.
 
 | On the PC | |

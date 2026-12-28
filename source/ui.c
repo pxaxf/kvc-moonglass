@@ -165,8 +165,12 @@ void ui_draw_bottom(Surface s, const UiState *u)
 
 	if (u->on) glass(s, R_SWITCH, 14, C_ICE, 30, 22); else glass(s, R_SWITCH, 14, C_WHITE, 24, 15);
 	knob(s, R_SWITCH.x + 27, R_SWITCH.y + 27, 14, u->on);
-	text(s, &font_mid, 62, 35, u->busy ? "One moment..." : u->on ? "A  Turn off" : "A  Turn on", C_TEXT);
-	text(s, &font_small, 62, 57, u->on ? "Ready in games and the HOME Menu" : "Stays on until the console is turned off", C_TEXT);
+	const char *big = u->on ? "A  Turn off" : "A  Turn on", *small = u->on ? "Ready in games and the HOME Menu" : "Stays on until the console is turned off";
+	if (u->setup) { big = "A  Switch on in Luma3DS"; small = "Changes one option, then restarts the 3DS"; }
+	if (u->busy) big = "One moment...";
+	if (u->restarting) { big = "Restarting..."; small = "Then open KvC Mooncast again"; }
+	text(s, &font_mid, 62, 35, big, C_TEXT);
+	text(s, &font_small, 62, 57, small, C_TEXT);
 
 	PANE(R_CODE);
 	centred(s, &font_small, (Rect){ R_CODE.x, R_CODE.y + 7, R_CODE.w, 18 }, "Code for the PC", C_DIM);
@@ -175,15 +179,15 @@ void ui_draw_bottom(Surface s, const UiState *u)
 	centred(s, &font_small, (Rect){ R_CODE.x, R_CODE.y + 61, R_CODE.w, 18 }, "Needed once", C_DIM);
 
 	PANE(R_INFO);
-	centred(s, &font_small, (Rect){ R_INFO.x, R_INFO.y + 7, R_INFO.w, 18 }, "Address of this 3DS", C_DIM);
-	centred(s, &font_mid, (Rect){ R_INFO.x, R_INFO.y + 30, R_INFO.w, 24 }, u->ip ? u->ip : "No Wi-Fi", u->ip ? C_TEXT : C_WINE);
+	centred(s, &font_small, (Rect){ R_INFO.x, R_INFO.y + 7, R_INFO.w, 18 }, "IP address", C_DIM);
+	centred(s, &font_mid, (Rect){ R_INFO.x, R_INFO.y + 30, R_INFO.w, 24 }, u->ip ? u->ip : u->connecting ? "Connecting..." : "No Wi-Fi", u->ip || u->connecting ? C_TEXT : C_WINE);
 	centred(s, &font_small, (Rect){ R_INFO.x, R_INFO.y + 61, R_INFO.w, 18 }, "If the PC cannot find it", C_DIM);
 
 	PANE(R_NEW);   centred(s, &font_small, R_NEW, "Y  New code", C_TEXT);
 	PANE(R_LIGHT); centred(s, &font_small, R_LIGHT, u->light ? "X  Light: on" : "X  Light: off", C_TEXT);
 
 	if (u->message) text(s, &font_small, 14, 219, u->message, C_WINE);
-	else { text(s, &font_small, 14, 219, u->watched ? "The PC is watching" : u->on ? "Waiting for the PC" : "", C_TEXT); right(s, &font_small, 306, 219, "START  Exit", C_TEXT); }
+	else { text(s, &font_small, 14, 219, u->watched ? "The PC is watching" : u->on ? "Waiting for the PC" : u->setup ? "Needed once for streaming" : "", C_TEXT); right(s, &font_small, 306, 219, "START  Exit", C_TEXT); }
 }
 
 void ui_draw_top(Surface s, const UiState *u)
@@ -195,7 +199,9 @@ void ui_draw_top(Surface s, const UiState *u)
 	}
 	logo(s, 82, 50, 26, C_DEEP);
 	text(s, &font_big, 122, 18, "KvC Mooncast", C_TEXT);
-	text(s, &font_small, 124, 59, "This 3DS on your PC, over Wi-Fi", C_DIM);
+	char t[40];
+	snprintf(t, sizeof t, "IP address:  %s", u->ip ? u->ip : u->connecting ? "connecting..." : "no Wi-Fi");
+	text(s, &font_mid, 124, 57, t, u->ip || u->connecting ? C_TEXT : C_WINE);
 	glass(s, (Rect){ 24, 98, 352, 116 }, 14, C_WHITE, 20, 12);
 	for (int i = 0; i < 3; i++) {
 		char n[2] = { (char)('1' + i), 0 };
@@ -203,7 +209,6 @@ void ui_draw_top(Surface s, const UiState *u)
 		centred(s, &font_small, (Rect){ 39, 113 + i * 32, 22, 22 }, n, C_WHITE);
 		text(s, &font_mid, 74, 124 + i * 32 - font_mid.h / 2, step[i], C_TEXT);
 	}
-	(void)u;
 }
 
 static bool in(Rect r, int x, int y) { return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; }

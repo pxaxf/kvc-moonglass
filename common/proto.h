@@ -5,7 +5,7 @@
 #pragma once
 #include <stdint.h>
 
-#define MC_VERSION   "1.0.0"
+#define MC_VERSION   "1.0.1"
 #define MC_PROTO     1
 #ifndef MC_PORT
 #define MC_PORT      8731

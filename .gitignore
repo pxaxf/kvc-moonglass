@@ -12,3 +12,4 @@ tests/viewer_test
 tests/viewer_slow
 tests/*.o
 *.map
+tests/ini_test

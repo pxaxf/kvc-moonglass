@@ -14,7 +14,7 @@ include $(DEVKITARM)/3ds_rules
 
 VERSION_MAJOR	:=	1
 VERSION_MINOR	:=	0
-VERSION_MICRO	:=	0
+VERSION_MICRO	:=	1
 
 TARGET		:=	mooncast
 BUILD		:=	build
@@ -41,7 +41,7 @@ CFLAGS	:=	-g -Wall -Wextra -O2 -std=gnu11 -mword-relocations \
 			-ffunction-sections -fdata-sections \
 			$(ARCH)
 
-CFLAGS	+=	$(INCLUDE) -D__3DS__
+CFLAGS	+=	$(INCLUDE) -D__3DS__ $(if $(APPTEST),-DCAST_APP_TEST)
 
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
 
