@@ -190,6 +190,7 @@ static volatile bool  auto_request;
 static AutoGain       agc;
 static Level          level;
 static LightLock      level_lock;
+static u64            level_mute;          // the meter shows nothing until then
 
 static bool put_chunk(u32 id, const void *data, u32 n, u32 reserve)
 {
@@ -368,7 +369,8 @@ static void media_thread(void *arg)
 		int n;
 		while ((n = mic_read(in, 8192)) > 0) {
 			LightLock_Lock(&level_lock);
-			level_feed(&level, in, n);
+			if (osGetTime() < level_mute) level = (Level){ 0 };
+			else level_feed(&level, in, n);
 			LightLock_Unlock(&level_lock);
 			if (auto_request) { auto_request = false; autogain_start(&agc); }
 			int g = autogain_step(&agc, in, n, gain);
@@ -485,6 +487,14 @@ int recorder_repeated_pct(void)
 u32         recorder_bytes_per_sec(void) { return last_rate; }
 RecError    recorder_error(void) { return write_failed ? REC_WRITE_ERROR : REC_OK; }
 const char *recorder_path(void) { return cur_path; }
+
+void recorder_mute_level(int ms)
+{
+	LightLock_Lock(&level_lock);
+	level_mute = osGetTime() + ms;
+	level = (Level){ 0 };
+	LightLock_Unlock(&level_lock);
+}
 
 Level recorder_level(void)
 {

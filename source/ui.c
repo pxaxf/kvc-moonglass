@@ -207,7 +207,7 @@ static void main_page(Surface s, const UiState *u)
 	PANE(R_STATUS);
 	const char *st = !u->mic_ok ? "No microphone"
 	               : u->jack_failed ? "Jack mic could not be set"
-	               : u->jack_on || u->want_jack ? "Mic: audio jack" : "Mic: 3DS";
+	               : u->jack_on || u->want_jack ? (u->jack_half ? "Mic: jack, half plugged" : "Mic: audio jack") : "Mic: 3DS";
 	text(s, &font_mid, 20, 30, st, u->mic_ok && !u->jack_failed ? C_TEXT : C_WINE);
 	right(s, &font_small, 300, 33, "B  Change", C_DIM);
 	meter(s, u);

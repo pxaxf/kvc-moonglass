@@ -38,6 +38,7 @@ const char *recorder_path(void);
 
 // The media thread also owns the meter and the AUTO gain.
 Level recorder_level(void);
+void  recorder_mute_level(int ms);         // while the mic changes: the other one is no sound from the jack
 int   recorder_gain(void);
 void  recorder_set_gain(int gain);
 void  recorder_autogain(void);
