@@ -1,0 +1,14 @@
+build/
+build-test/
+romfs/
+*.elf
+*.3dsx
+*.smdh
+/mooncast.cia
+/pc/mooncast.exe
+tests/codec_test
+tests/codec_arm*
+tests/viewer_test
+tests/viewer_slow
+tests/*.o
+*.map
