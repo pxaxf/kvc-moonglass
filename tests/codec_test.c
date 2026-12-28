@@ -45,7 +45,9 @@ int main(int argc, char **argv)
 	for (int a = 1; a < argc; a++) {
 		FILE *f = fopen(argv[a], "rb"); if (!f || fread(img, 1, sizeof img, f) != sizeof img) return 1; fclose(f);
 		for (int fmt = 0; fmt < 5; fmt++) for (int h = 0; h < 2; h++) { double p = run(img, fmt, h, 70, &n); printf("%s fmt %d %s: %5zu bytes, %.1f dB\n", argv[a], fmt, h ? "half" : "full", n, p); }
-		for (int q = 30; q <= 90; q += 20) { double p = run(img, 1, false, q, &n); printf("  quality %d: %zu bytes, %.1f dB\n", q, n, p); if (p < 24) bad = 1; }
+		for (int q = 30; q <= 90; q += 20) { double p = run(img, 1, false, q, &n); printf("  quality %d: %zu bytes, %.1f dB\n", q, n, p); 
+			// a reference JPEG of fight.rgb has 23.4, 24.5, 25.7 and 27.4 dB; its colours are smoothed, these here are not
+			static const double least[4] = { 22.5, 23.5, 24.5, 26.4 }; if (p < least[(q - 30) / 20]) bad = 1; }
 	}
 	for (size_t i = 0; i < sizeof img; i++) img[i] = (uint8_t)rand();              // the worst there is
 	double p = run(img, 1, false, 90, &n); printf("noise at 90: %zu bytes, %.1f dB\n", n, p);
