@@ -36,7 +36,7 @@ static inline float clampf(float v,float a,float b){return v<a?a:v>b?b:v;}
 static inline float mixf(float a,float b,float t){return a+(b-a)*t;}
 static inline float smooth(float t){t=clampf(t,0,1);return t*t*(3-2*t);}
 static inline float approach(float v,float to,float step){return v<to?MIN(v+step,to):MAX(v-step,to);}
-static inline float wrapa(float a){while(a>PI)a-=2*PI;while(a<-PI)a+=2*PI;return a;}
+static inline float wrapa(float a){for(int i=0;i<64&&a>PI;i++)a-=2*PI;for(int i=0;i<64&&a<-PI;i++)a+=2*PI;return a;}      // never loops forever
 static inline V3 dirv(float yaw){return v3(sinf(yaw),0,cosf(yaw));}
 static inline V3 fpt(const Fr*m,float x,float y,float z){return mad(mad(mad(m->p,m->r,x),m->u,y),m->f,z);}
 static inline Fr fid(V3 p){Fr m={{1,0,0},{0,1,0},{0,0,1},p};return m;}

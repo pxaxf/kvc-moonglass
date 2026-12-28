@@ -26,14 +26,16 @@ Longer drifts give a bigger boost and more blade energy. Perfect parries and com
 
 186 memes hide in the feed, on billboards, on trucks and in the boss attacks. How many jump at you is set in the options (OFF to NO LIMIT).
 
-The save file is `sdmc:/3ds/driftblade/save.bin`. The game never goes online and collects nothing.
+The save file is `sdmc:/3ds/driftblade/save.bin`. If the graphics chip ever stops answering, the game writes `freeze-<version>.txt` next to it, restarts the console and draws its models in a simpler way from then on; delete that file to go back. The game never goes online and collects nothing.
 
 ## Build
 devkitARM with libctru and citro3d, plus `makerom` and `bannertool`:
 
-    make assets   # models, pictures, music, voices: python3 with numpy, scipy, pillow, lz4, fast-simplification; espeak-ng; Noto Color Emoji and Noto Sans CJK
+    make assets   # models, pictures, music, voices: python3 with numpy, scipy, pillow, lz4, fast-simplification, meshoptimizer; espeak-ng; Noto Color Emoji and Noto Sans CJK
     make cia
 
 `host/` builds the same game for Linux with a small software renderer and a bot that plays the story (`./driftblade_host demo`).
 
 The characters, cars and scenery are modelled in code (`tools/modelkit.py`, `tools/gen_models.py`): 21 smooth models in two detail levels with shading baked in, moved by bones and lit by a material picture that the graphics chip can look up quickly.
+
+`tools/check_shader.py` runs with every build and stops it when a shader breaks a rule that freezes a real console (emulators do not mind). `CHECK=1 REC=1 ./driftblade_host demo` checks every frame for bad numbers, unflushed memory, wrong indices and too much work for the graphics chip.

@@ -437,12 +437,16 @@ def write(ms,path):
     import lz4.block; b=struct.pack('<I',len(ms)); 
     for x in ms: b+=x
     c=lz4.block.compress(b,mode='high_compression',compression=12,store_size=False); open(path,'wb').write(struct.pack('<II',len(b),len(c))+c); print(path,len(b),'->',len(c))
+FAR=dict(shard=1,coin=.6,npc=.6,moai=.5,vend=.35,bike=.6,taxi=.45,van=.5,truck=.4)
+import struct
 if __name__=='__main__':
     if not os.path.exists('/tmp/ao.so'): subprocess.check_call(['gcc','-O3','-march=native','-ffast-math','-fopenmp','-shared','-fPIC','-o','/tmp/ao.so',os.path.join(os.path.dirname(os.path.abspath(__file__)),'ao.c'),'-lm'])
     only=sys.argv[1:]; out=[]
     for n,f in ALL:
         for lod in(1.0,.36):
             c=f'/tmp/mdl_{n}_{lod}.bin'
-            if only and n not in only and os.path.exists(c): out.append(open(c,'rb').read()); continue
+            if (only and n not in only or os.environ.get('PACK')) and os.path.exists(c): out.append(open(c,'rb').read()); continue
             m=f(lod); m.name=n; b=m.build(ao=48 if lod==1 else 20,keep=KEEP.get(n,.62) if lod==1 else .42); print(n,lod,m.stat); open(c,'wb').write(b); out.append(b)
-    write(out,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','romfs','models.bin'))
+    import optmesh as O; fin=[]
+    for hi,cut in zip(out[::2],out[1::2]): nocut=hi[:3]==b'car' or hi[:4]==b'coin'; fin+=[O.tidy(hi,True),struct.pack('<16sIIII',hi[:16],0,0,0,0) if nocut else O.tidy(cut),O.far(hi,FAR.get(hi[:16].split(b'\0')[0].decode(),.36))]       # near, the closed one for cutting, distance
+    write(fin,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','romfs','models.bin'))

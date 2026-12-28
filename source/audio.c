@@ -41,3 +41,5 @@ void audio_mix(int16_t*out,int n){
 	}
 	for(int i=0;i<n*2;i++){ int s=mx[i]; if(s>24000)s=24000+((s-24000)>>2); if(s<-24000)s=-24000+((s+24000)>>2); out[i]=s>32767?32767:s<-32768?-32768:s; }
 }
+
+void audio_close(void){ if(mf)fclose(mf); mf=0; cur=want=M_NONE; }                       // before the files go away

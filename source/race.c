@@ -4,7 +4,7 @@
 static const col CGLOW[]={HEX(0x28e6ff),HEX(0xff8a30),HEX(0xff2f9a),HEX(0x50f0c0),HEX(0xb070ff),HEX(0xff2850)},CLITE[]={HEX(0xff3560),HEX(0xff3a24),HEX(0xff2f8a),HEX(0xff3030),HEX(0xc070ff),HEX(0xffdc48)};
 // body and wheels of any vehicle; J holds the wheel centres
 static void vehicle(int id,const Fr*m,float steer,float wh,float spec){
-	float d=len(sub(m->p,g_cam.eye)); const Model*md=d<(id<=MD_CAR5?17:24)*(g_detail==2?1:g_detail==1?.5f:.3f)?&g_md[id]:&g_mdlo[id]; Fr b[5]; b[0]=*m; int n=MIN(4,md->nj/3); for(int i=0;i<n;i++){ V3 c=v3(md->J[i*3],md->J[i*3+1],md->J[i*3+2]); Fr w=mov(*m,c.x,c.y,c.z); if(c.z>0&&steer)w=rotY(w,steer); w=rotX(w,-wh); b[1+i]=bind_fix(w,c); } draw_model(md,b,1+n,0,0,spec); }
+	float d=len(sub(m->p,g_cam.eye)); const Model*md=d<(id==MD_CAR0?9.f:8.f)*(g_detail==2?1:g_detail==1?.75f:0)?&g_md[id]:&g_mdlo[id]; Fr b[5]; b[0]=*m; int n=MIN(4,md->nj/3); for(int i=0;i<n;i++){ V3 c=v3(md->J[i*3],md->J[i*3+1],md->J[i*3+2]); Fr w=mov(*m,c.x,c.y,c.z); if(c.z>0&&steer)w=rotY(w,steer); w=rotX(w,-wh); b[1+i]=bind_fix(w,c); } draw_model(md,b,1+n,0,0,spec); }
 void car_draw(const Fr*m0,int st,float steer,float wh,float brake,float sl){
 	Fr m=*m0; col g=CGLOW[st],L=CLITE[st]; float lamp=.85f+.55f*fmaxf(0,sinf(m.p.z*.15f+m.p.x*.15f)); vehicle(MD_CAR0+st,&m,steer*.45f,wh,lamp);      // passing street lamps sweep over the paint
 	V3 c=fpt(&m,0,.06f,0),r=mul(m.r,2.5f),f=mul(m.f,3.6f); quad3(B_ADD,TEX_FX,add(sub(c,r),f),add(add(c,r),f),sub(add(c,r),f),sub(sub(c,r),f),fx_uv(FX_GLOW),calpha(g,.55f));
@@ -88,7 +88,7 @@ static void step_player(float dt){
 static void spawn_car(void){
 	for(int i=0;i<NC;i++)if(!car[i].on){ Car*c=&car[i]; memset(c,0,sizeof*c); c->on=1; c->s=P.s+150+frnd()*50; if(c->s>track_len()-90){c->on=0;return;} int bikes=0; for(int j=0;j<NC;j++)bikes+=car[j].on&&car[j].kind==V_BIKE; c->kind=irnd(100)<(bikes<2?30:0)?V_BIKE:irnd(3); c->d=((int[]){-1,0,1}[irnd(3)])*ct->hw*.58f; c->v=c->kind==V_BIKE?30:13+frnd()*7; c->hue=irnd(4); c->meme=irnd(MEMES); return; } }
 static void launch(Car*c,int st){ Samp t=track_at(c->s); c->state=st; c->t=0; c->p=add(mad(t.p,t.r,c->d),v3(0,1,0)); c->a=t.yaw; c->b=0; V3 d=dirv(P.vyaw); c->vel=add(add(mul(d,P.v*(st==1?1.15f:.55f)),v3(0,st==1?9+frnd()*5:5,0)),mul(t.r,(c->d>P.d?1:-1)*(3+frnd()*5))); c->wa=srnd()*6; c->wb=3+frnd()*6;
-	if(st==2){ static const uint8_t VM[]={MD_VAN,MD_TAXI,MD_TRUCK,MD_BIKE}; const Model*md=&g_mdlo[VM[c->kind]]; Fr b[5]; Fr m=yawf(mad(t.p,t.r,c->d),t.yaw); for(int i=0;i<5;i++)b[i]=m; Piece*p=piece_from_model(md,b,0); if(p){ p->vel=c->vel; V3 q=fpt(&p->m,p->mid.x,p->mid.y,p->mid.z); V3 n=norm(add(add(v3(0,1,0),mul(t.r,srnd()*.9f)),mul(t.f,srnd()*.4f))); pieces_cut(n,dot(n,q),4.5f); n=norm(add(add(mul(t.r,1),v3(0,srnd()*.6f,0)),mul(t.f,srnd()*.5f))); pieces_cut(n,dot(n,q),3.f); } c->on=0; } }
+	if(st==2){ static const uint8_t VM[]={MD_VAN,MD_TAXI,MD_TRUCK,MD_BIKE}; const Model*md=&g_mdcut[VM[c->kind]]; Fr b[5]; Fr m=yawf(mad(t.p,t.r,c->d),t.yaw); for(int i=0;i<5;i++)b[i]=m; Piece*p=piece_from_model(md,b,0); if(p){ p->vel=c->vel; V3 q=fpt(&p->m,p->mid.x,p->mid.y,p->mid.z); V3 n=norm(add(add(v3(0,1,0),mul(t.r,srnd()*.9f)),mul(t.f,srnd()*.4f))); pieces_cut(n,dot(n,q),4.5f); n=norm(add(add(mul(t.r,1),v3(0,srnd()*.6f,0)),mul(t.f,srnd()*.5f))); pieces_cut(n,dot(n,q),3.f); } c->on=0; } }
 static void step_traffic(float dt){
 	if(phase==1&&(spawn-=dt)<=0){ spawn_car(); spawn=1.1f+frnd()*1.2f; }
 	for(int i=0;i<NC;i++){ Car*c=&car[i]; if(!c->on)continue; c->t+=dt;

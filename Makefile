@@ -10,7 +10,7 @@ P       := $(DEVKITARM)/bin/arm-none-eabi-
 export PATH := $(DEVKITPRO)/tools/bin:$(DEVKITARM)/bin:$(PATH)
 VMAJOR := 1
 VMINOR := 0
-VMICRO := 2
+VMICRO := 3
 TITLE  := KvC Driftblade
 DESC   := Slice. Drift. Deliver noodles.
 AUTHOR := K-Vibecoded
@@ -25,6 +25,7 @@ cia: driftblade.cia
 build:
 	@mkdir -p build
 build/%_shbin.h build/%_shbin.o: source/%.v.pica | build
+	python3 tools/check_shader.py $<
 	picasso -o build/$*.shbin $<
 	bin2s -a 4 -H build/$*_shbin.h build/$*.shbin > build/$*_shbin.s
 	$(P)gcc $(ARCH) -c build/$*_shbin.s -o build/$*_shbin.o

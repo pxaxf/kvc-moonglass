@@ -21,6 +21,7 @@
 	mov r0.w, c0.yyyy
 	mul r1.xy, c0.wwww, inbone
 	mova a0.xy, r1.xyyy
+	mul r6, c0.zzzz, inbone.zzzz
 	; world position and normal, first bone
 	dp4 r2.x, bones[a0.x+0], r0
 	dp4 r2.y, bones[a0.x+1], r0
@@ -35,7 +36,6 @@
 	dp3 r5.x, bones[a0.y+0], innrm
 	dp3 r5.y, bones[a0.y+1], innrm
 	dp3 r5.z, bones[a0.y+2], innrm
-	mul r6, c0.zzzz, inbone.zzzz
 	add r4, r4, -r2
 	add r5, r5, -r3
 	mad r2, r4, r6, r2
@@ -51,6 +51,7 @@
 	dp3 r5.y, view[1], r3
 	dp3 r5.z, view[2], r3
 	dp3 r6.x, r5, r5
+	max r6.x, c0.zzzz, r6.xxxx
 	rsq r6.x, r6.x
 	mul r5.xyz, r5.xyz, r6.xxx
 	; cell of the material sheet: 4 x 2
@@ -62,13 +63,16 @@
 	add r7.y, c2.zzzz, r7.y
 	mul r8.x, c2.xxxx, r5.x
 	mul r8.y, c2.yyyy, -r5.y
-	add outtc0.xy, r7.xy, r8.xy
+	mov r8.zw, c0.xyxy
+	mov r7.zw, c0.xxxx
+	add outtc0, r7, r8                     ; all four parts, exactly once: the chip freezes otherwise
 	; mirrored view direction, for the reflections
 	add r9.xyz, -eye.xyz, r2.xyz
 	dp3 r10.x, view[0], r9
 	dp3 r10.y, view[1], r9
 	dp3 r10.z, view[2], r9
 	dp3 r6.x, r10, r10
+	max r6.x, c0.zzzz, r6.xxxx
 	rsq r6.x, r6.x
 	mul r10.xyz, r10.xyz, r6.xxx
 	dp3 r6.x, r10, r5
@@ -76,11 +80,12 @@
 	mad r10.xyz, r5.xyz, -r6.xxx, r10.xyz
 	add r10.z, -c0.yyyy, r10.z
 	dp3 r6.x, r10, r10
+	max r6.x, c0.zzzz, r6.xxxx
 	rsq r6.x, r6.x
 	mul r10.xyz, r10.xyz, r6.xxx
 	mul r8.x, c2.xxxx, r10.x
 	mul r8.y, c2.yyyy, -r10.y
-	add outtc1.xy, r7.xy, r8.xy
+	add outtc1, r7, r8
 	; colour: tint, white flash, distance
 	mul r4, c0.zzzz, incol
 	mul r4.xyz, tint.xyz, r4.xyz

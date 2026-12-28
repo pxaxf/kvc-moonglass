@@ -57,12 +57,32 @@ static void draw_models(float s){
 	int lb=-1; for(int i=0;i<g_nmc;i++){ MCmd*c=&g_mc[i]; if(c->bone0!=lb){ lb=c->bone0; u=C3D_FVUnifWritePtr(GPU_VERTEX_SHADER,m_bones,c->nb*3); for(int k=0;k<c->nb;k++){ const Fr*f=&g_bn[c->bone0+k]; u[k*3]=FVec4_New(f->r.x,f->u.x,f->f.x,f->p.x); u[k*3+1]=FVec4_New(f->r.y,f->u.y,f->f.y,f->p.y); u[k*3+2]=FVec4_New(f->r.z,f->u.z,f->f.z,f->p.z); } C3D_FVUnifSet(GPU_VERTEX_SHADER,m_tint,(c->tint&255)/255.f,((c->tint>>8)&255)/255.f,((c->tint>>16)&255)/255.f,clampf(c->flash,0,1));
 			int sp=clampf(c->spec,0,1)*255; e=C3D_GetTexEnv(1); C3D_TexEnvInit(e); C3D_TexEnvSrc(e,C3D_RGB,GPU_TEXTURE1,GPU_CONSTANT,GPU_PREVIOUS); C3D_TexEnvFunc(e,C3D_RGB,GPU_MULTIPLY_ADD); C3D_TexEnvColor(e,RGBA(sp,sp,sp,255)); }
 		C3D_BufInfo*bi=C3D_GetBufInfo(); BufInfo_Init(bi); BufInfo_Add(bi,c->v,sizeof(MV),4,0x3210); C3D_SetBufInfo(bi); if(c->idx)C3D_DrawElements(GPU_TRIANGLES,c->n,C3D_UNSIGNED_SHORT,c->idx); else C3D_DrawArrays(GPU_TRIANGLES,0,c->n); }
-	C3D_CullFace(GPU_CULL_NONE); C3D_BindProgram(&prog); C3D_SetAttrInfo(&ai[0]); C3D_TexEnvInit(C3D_GetTexEnv(2)); set3d(s); }
+	C3D_CullFace(GPU_CULL_NONE); C3D_BindProgram(&prog); C3D_SetAttrInfo(&ai[0]); C3D_TexEnvInit(C3D_GetTexEnv(2)); lasttex=-1; set3d(s); }
+// ---------------------------------------------------------------- watchdog and the simple way of drawing
+#define VERS "1.0.3"
+#define FREEZE "sdmc:/3ds/driftblade/freeze-" VERS ".txt"
+static volatile int wd_stage,wd_beat; static volatile bool wd_run; static bool simple; static Thread wthr; int dbg_state(void);        // stage 1: waiting for the graphics chip, 2: the game itself
+static void wd_log(const char*why){ mkdir("sdmc:/3ds",0777); mkdir("sdmc:/3ds/driftblade",0777); FILE*f=fopen(FREEZE,"w"); if(!f)return; bool n3=false; APT_CheckNew3DS(&n3); fprintf(f,"KvC Driftblade " VERS "\n%s\nscene %d, frame %d, %s 3DS, detail %d, simple %d\nmodels %d, bones %d, pieces %d, command buffer %.2f\nfree: linear %d K, vram %d K\n",why,dbg_state(),wd_beat,n3?"New":"old",g_detail,simple,g_nmc,g_nbn,g_npc,C3D_GetCmdBufUsage(),(int)linearSpaceFree()/1024,(int)vramSpaceFree()/1024); fclose(f); }
+static void wd_thread(void*u){ (void)u; int last=-1,n=0; while(wd_run){ svcSleepThread(250000000LL); if(wd_beat!=last||!wd_stage){ last=wd_beat; n=0; continue; } n++;
+		if(wd_stage==1&&n==32){ wd_log("graphics chip stopped answering"); if(R_SUCCEEDED(ptmSysmInit())){ PTMSYSM_RebootAsync(0); ptmSysmExit(); } } if(wd_stage==2&&n==160)wd_log("game loop stopped"); } }
+static Vtx*sv[2]; static int svn; static u16*sidx; static int sfirst[MAXMC];
+#define SVMAX 21000
+static bool simple_start(void){ for(int i=0;i<2;i++)if(!sv[i])sv[i]=linearAlloc(SVMAX*sizeof(Vtx)); if(!sidx){ sidx=linearAlloc(SVMAX*2); if(sidx){ for(int i=0;i<SVMAX;i++)sidx[i]=i; GSPGPU_FlushDataCache(sidx,SVMAX*2); } } return sv[0]&&sv[1]&&sidx; }
+static void simple_build(void){ svn=0; Vtx*o=sv[flip]; for(int i=0;i<g_nmc;i++){ MCmd*c=&g_mc[i]; sfirst[i]=-1; int nv=c->idx?c->nv:c->n; if(svn+nv>SVMAX)continue; sfirst[i]=svn; const Fr*B=&g_bn[c->bone0]; float fl=clampf(c->flash,0,1); int tr=c->tint&255,tg=(c->tint>>8)&255,tb=(c->tint>>16)&255; int sp=clampf(c->spec,0,1)*255;
+		for(int k=0;k<nv;k++){ const MV*v=&c->v[k]; const Fr*a=&B[v->b0]; V3 p=fpt(a,v->x,v->y,v->z),n=add(add(mul(a->r,v->nx),mul(a->u,v->ny)),mul(a->f,v->nz)); if(v->w){ float w=v->w/255.f; const Fr*b=&B[v->b1]; p=mix3(p,fpt(b,v->x,v->y,v->z),w); n=mix3(n,add(add(mul(b->r,v->nx),mul(b->u,v->ny)),mul(b->f,v->nz)),w); }
+			n=norm(n); int mx=(v->mat&3)*64+32+(int)(dot(n,g_cam.r)*29),my=(v->mat>>2)*64+32-(int)(dot(n,g_cam.u)*29); u32 d=g_matd[(my&127)*256+(mx&255)],q=g_mats[(my&127)*256+(mx&255)]; int C[3]={v->r*tr/255,v->g*tg/255,v->b*tb/255}; for(int j=0;j<3;j++){ C[j]+=(255-C[j])*fl; C[j]=C[j]*(int)((d>>(j*8))&255)/255+(int)((q>>(j*8))&255)*sp/255; if(C[j]>255)C[j]=255; }
+			o[svn+k]=(Vtx){p.x,p.y,p.z,UV_SOLID.u0,UV_SOLID.v0,RGBA(C[0],C[1],C[2],255)}; } svn+=nv; } GSPGPU_FlushDataCache(o,svn*sizeof(Vtx)); }
+static void simple_draw(void){ if(!svn)return; state(B_OPQ); C3D_TexBind(0,&tex[TEX_CITY]); C3D_CullFace(MODEL_CULL); for(int i=0;i<g_nmc;i++){ if(sfirst[i]<0)continue; MCmd*c=&g_mc[i]; C3D_BufInfo*bi=C3D_GetBufInfo(); BufInfo_Init(bi); BufInfo_Add(bi,sv[flip]+sfirst[i],sizeof(Vtx),3,0x210); C3D_SetBufInfo(bi); C3D_DrawElements(GPU_TRIANGLES,c->n,C3D_UNSIGNED_SHORT,c->idx?c->idx:sidx); } C3D_CullFace(GPU_CULL_NONE); }
 static void render(float depth){
+	if(simple)simple_build();
 	upload_materials();
 	for(int i=0;i<B_N;i++)if(g_b[i].n)GSPGPU_FlushDataCache(g_b[i].v,g_b[i].n*4*sizeof(Vtx));
-	C3D_FrameBegin(C3D_FRAME_SYNCDRAW); u32 k=g_cam.clear; u32 cl=(k&255)<<24|((k>>8)&255)<<16|((k>>16)&255)<<8|255;
-	for(int e=0;e<(depth>0?2:1);e++){ C3D_RenderTargetClear(top[e],C3D_CLEAR_ALL,cl,0); C3D_FrameDrawOn(top[e]); float s=(e?1:-1)*depth; set3d(s); for(int b=B_SKY;b<=B_ADD;b++){ draw(b); if(b==B_OPQ)draw_models(s); } set2d(400,s); draw(B_HUD); }
+	wd_beat++; wd_stage=1;
+#ifdef HANGTEST
+	if(!simple&&wd_beat>300)for(;;)svcSleepThread(1000000);
+#endif
+	C3D_FrameBegin(C3D_FRAME_SYNCDRAW); wd_beat++; wd_stage=2; u32 k=g_cam.clear; u32 cl=(k&255)<<24|((k>>8)&255)<<16|((k>>16)&255)<<8|255;
+	for(int e=0;e<(depth>0?2:1);e++){ C3D_RenderTargetClear(top[e],C3D_CLEAR_ALL,cl,0); C3D_FrameDrawOn(top[e]); float s=(e?1:-1)*depth; set3d(s); for(int b=B_SKY;b<=B_ADD;b++){ draw(b); if(b==B_OPQ){ if(simple)simple_draw(); else draw_models(s); } } set2d(400,s); draw(B_HUD); }
 	C3D_RenderTargetClear(bot,C3D_CLEAR_COLOR,0x000000FF,0); C3D_FrameDrawOn(bot); set2d(320,0); draw(B_BOT); C3D_FrameEnd(0); flip^=1; }
 // ---------------------------------------------------------------- sound: DSP, or CSND when the console has no DSP firmware dump
 #define AF 1024
@@ -79,7 +99,7 @@ static void audio_start(void){
 static void audio_stop(void){ if(!amode)return; arun=false; LightEvent_Signal(&aev); threadJoin(athr,U64_MAX); threadFree(athr); if(amode==1)ndspExit(); else { CSND_SetPlayState(8,0); CSND_SetPlayState(9,0); csndExecCmds(false); csndExit(); } }
 
 int main(void){
-	osSetSpeedupEnable(true); gfxInitDefault(); gfxSet3D(true); romfsInit(); model_load(); bool ok=g_md[0].nv&&track_reserve()&&pieces_reset(); if(ok)gfx_start(); ok=ok&&load_tex(TEX_UI); if(ok&&dyn[1])for(int i=0,k=1;i<TEX_N&&ok;i++){ if(i==TEX_UI)continue; begin_record(); boot_draw(k++/(float)TEX_N); render(0); ok&=load_tex(i); } if(!ok||!dyn[1]){
+	osSetSpeedupEnable(true); gfxInitDefault(); gfxSet3D(true); romfsInit(); model_load(); bool ok=g_md[0].nv&&track_reserve()&&pieces_reset(); if(ok)gfx_start(); if(ok){ FILE*ff=fopen(FREEZE,"r"); if(ff){ fclose(ff); simple=simple_start(); g_detail=0; } wd_run=true; s32 pr=0x30; svcGetThreadPriority(&pr,CUR_THREAD_HANDLE); wthr=threadCreate(wd_thread,0,16*1024,pr-3,-2,false); } ok=ok&&load_tex(TEX_UI); if(ok&&dyn[1])for(int i=0,k=1;i<TEX_N&&ok;i++){ if(i==TEX_UI)continue; begin_record(); boot_draw(k++/(float)TEX_N); render(0); ok&=load_tex(i); } if(!ok||!dyn[1]){
 #ifdef DEMO
 		FILE*lf=fopen("sdmc:/3ds/driftblade_test.txt","w"); if(lf){ fprintf(lf,"LOAD FAILED models %d linear free %d\n",g_md[0].nv,(int)linearSpaceFree()); for(int i=0;i<TEX_N;i++)fprintf(lf,"%d %p\n",i,tex[i].data); fclose(lf); }
 #endif
@@ -92,18 +112,29 @@ int main(void){
 #ifdef DEMO
 	double wsum=0; float wmax=0; int wn=0; int fr=0; u64 t00=last,t0f=last; mkdir("sdmc:/3ds",0777); FILE*lg=fopen("sdmc:/3ds/driftblade_test.txt","w");
 #endif
-	while(aptMainLoop()&&!g_quit){
+	while(wd_stage=0,aptMainLoop()&&!g_quit){ wd_beat++; wd_stage=2;
+#ifdef EXITTEST
+		if(wd_beat>1500)g_quit=true;
+#endif
 		hidScanInput(); u32 h=hidKeysHeld(),d=hidKeysDown(); circlePosition cp; hidCircleRead(&cp); touchPosition tp; hidTouchRead(&tp); static const u32 mp[][2]={{KEY_A,K_A},{KEY_B,K_B},{KEY_X,K_X},{KEY_Y,K_Y},{KEY_L|KEY_ZL,K_L},{KEY_R|KEY_ZR,K_R},{KEY_DUP,K_UP},{KEY_DDOWN,K_DOWN},{KEY_DLEFT,K_LEFT},{KEY_DRIGHT,K_RIGHT},{KEY_START,K_START},{KEY_SELECT,K_SELECT},{KEY_TOUCH,K_TOUCH}};
 		uint32_t H=0,D=0; for(int i=0;i<LEN(mp);i++){ if(h&mp[i][0])H|=mp[i][1]; if(d&mp[i][0])D|=mp[i][1]; } in.up=in.held&~H; in.held=H; in.down=D; float x=cp.dx/148.f,y=cp.dy/148.f; if(fabsf(x)<.10f)x=0; if(fabsf(y)<.10f)y=0; in.x=clampf(x,-1,1); in.y=clampf(y,-1,1); if(H&K_TOUCH){ in.tx=tp.px; in.ty=tp.py; }
 		u64 now=svcGetSystemTick(); float dt=(now-last)*(60.f/SYSCLOCK_ARM11); last=now; if(dt>8)dt=1; acc+=dt; int n=(int)(acc+.5f); acc-=n; if(n<1)n=1; if(n>4){n=4;acc=0;}
-		slow+=((dt>2.6f)-slow)*.02f; if(slow>.5f&&g_detail>0){ g_detail--; slow=0; }
+		slow+=((dt>1.5f)-slow)*.015f; if(slow>.5f&&g_detail>0){ g_detail--; slow=0; }
 		Input keep=in; for(int i=0;i<n;i++){ in=keep; if(i)in.down=0; game_step(); } in=keep;
 		begin_record(); game_draw();
 #ifdef DEMO
-		{ float w=(svcGetSystemTick()-now)*1000.f/SYSCLOCK_ARM11; wsum+=w; wmax=MAX(wmax,w); fr++; if(++wn==300){ int q[6]; for(int b=0;b<6;b++){ q[b]=0; for(int i=0;i<g_b[b].nc;i++)q[b]+=g_b[b].cmd[i].count; } extern int dbg_state(void); fprintf(lg,"%4.0fs state %2d cpu avg %.1f ms max %.1f ms, %.1f fps, detail %d, quads %d %d %d %d %d %d, linear free %d K\n",(now-t00)/(double)SYSCLOCK_ARM11,dbg_state(),wsum/wn,wmax,wn*(double)SYSCLOCK_ARM11/(double)(now-t0f),g_detail,q[0],q[1],q[2],q[3],q[4],q[5],(int)linearSpaceFree()/1024); fflush(lg); t0f=now; wsum=0;wmax=0;wn=0; } }
+		{ float w=(svcGetSystemTick()-now)*1000.f/SYSCLOCK_ARM11; wsum+=w; wmax=MAX(wmax,w); fr++; if(++wn==300){ int q[6]; for(int b=0;b<6;b++){ q[b]=0; for(int i=0;i<g_b[b].nc;i++)q[b]+=g_b[b].cmd[i].count; } extern int dbg_state(void); fprintf(lg,"cmd %.2f simple %d gpu %.1f ",C3D_GetCmdBufUsage(),simple,C3D_GetDrawingTime()); fprintf(lg,"%4.0fs state %2d cpu avg %.1f ms max %.1f ms, %.1f fps, detail %d, quads %d %d %d %d %d %d, linear free %d K\n",(now-t00)/(double)SYSCLOCK_ARM11,dbg_state(),wsum/wn,wmax,wn*(double)SYSCLOCK_ARM11/(double)(now-t0f),g_detail,q[0],q[1],q[2],q[3],q[4],q[5],(int)linearSpaceFree()/1024); fflush(lg); t0f=now; wsum=0;wmax=0;wn=0; } }
 #endif
 		float sl=flat?0:osGet3DSliderState(); if(sl<.03f)sl=0; render(sl*plat_depth());
 	}
-	audio_stop();
-end:	C3D_Fini(); romfsExit(); gfxExit(); return 0;
+#ifdef DEMO
+	fclose(lg);
+#endif
+	wd_stage=0; audio_stop();
+end:	wd_stage=0; wd_run=false; if(wthr){ threadJoin(wthr,U64_MAX); threadFree(wthr); }
+	audio_close();
+#ifdef DEMO
+	{ FILE*lf=fopen("sdmc:/3ds/driftblade_end.txt","w"); if(lf){ fputs("clean end\n",lf); fclose(lf); } }
+#endif
+	C3D_Fini(); romfsExit(); gfxExit(); return 0;
 }
