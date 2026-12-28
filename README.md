@@ -31,7 +31,9 @@ The save file is `sdmc:/3ds/driftblade/save.bin`. The game never goes online and
 ## Build
 devkitARM with libctru and citro3d, plus `makerom` and `bannertool`:
 
-    make assets   # pictures, music, voices: python3 with numpy, scipy, pillow, lz4; espeak-ng; Noto Color Emoji and Noto Sans CJK
+    make assets   # models, pictures, music, voices: python3 with numpy, scipy, pillow, lz4, fast-simplification; espeak-ng; Noto Color Emoji and Noto Sans CJK
     make cia
 
 `host/` builds the same game for Linux with a small software renderer and a bot that plays the story (`./driftblade_host demo`).
+
+The characters, cars and scenery are modelled in code (`tools/modelkit.py`, `tools/gen_models.py`): 21 smooth models in two detail levels with shading baked in, moved by bones and lit by a material picture that the graphics chip can look up quickly.

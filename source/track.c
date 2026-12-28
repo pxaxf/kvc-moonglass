@@ -17,9 +17,9 @@ Samp *T; int T_n;
 typedef struct { V3 p; float s; col c; uint8_t kind; } Lamp;
 typedef struct { Mesh m[5]; V3 c; Lamp lamp[14]; int nl; } Chunk;             // m: city, add, meme sheets 1-3
 static Chunk ch[76]; static int nch; static Vtx *arena, *ap; static Vtx *tmp[5]; static int tn[5];
-#define ARENA_Q 18000
+#define ARENA_Q 35200
 #define TMAX 880
-#define TMPQ 1600
+#define TMPQ 2400
 static const int mt[5]={TEX_CITY,TEX_FX,TEX_MEME,TEX_MEME2,TEX_MEME3};
 static Chunk *C; static const City *cy; static uint32_t sd;
 static float R(void){ sd=sd*1664525u+1013904223u; return (sd>>8)/16777216.f; }
@@ -34,13 +34,23 @@ static UV vsign(int i){ return city_uv((i&15)*64,384,64,128); }
 static UV hsign(int i){ return city_uv((i&7)*128,512+((i>>3)&1)*64,128,64); }
 static void lamp(V3 p,float s,col c,int kind){ if(C->nl<14)C->lamp[C->nl++]=(Lamp){p,s,c,kind}; }
 static bool clear_of_road(V3 p,float d){ for(int j=0;j<T_n;j+=2){ float dx=p.x-T[j].p.x,dz=p.z-T[j].p.z,dy=p.y-T[j].p.y; if(dx*dx+dz*dz<d*d&&fabsf(dy)<40) return false; } return true; }
-static void flush_chunk(void){ for(int i=0;i<5;i++){ int n=tn[i]; if(ap+4*n>arena+4*ARENA_Q)n=0; memcpy(ap,tmp[i],n*4*sizeof(Vtx)); C->m[i]=(Mesh){ap,n,mt[i]}; ap+=4*n; tn[i]=0; } }
+bool track_reserve(void){ if(!arena)arena=plat_alloc(ARENA_Q*4*sizeof(Vtx)); return arena!=0; }                                    // early, while the memory is still in one piece
+static void flush_chunk(void){ for(int i=0;i<5;i++){ int n=tn[i]; if(ap+4*n>arena+4*ARENA_Q){ printf("TRACK TOO BIG\n"); n=0; } memcpy(ap,tmp[i],n*4*sizeof(Vtx)); C->m[i]=(Mesh){ap,n,mt[i]}; ap+=4*n; tn[i]=0; } }
 static void begin_mesh(void){
-	if(!arena)arena=plat_alloc(ARENA_Q*4*sizeof(Vtx)); ap=arena; nch=0;
+	track_reserve(); ap=arena; nch=0;
 	for(int i=0;i<5;i++){ tmp[i]=malloc(TMPQ*4*sizeof(Vtx)); tn[i]=0; }
 }
 static void end_mesh(void){ for(int i=0;i<5;i++){ free(tmp[i]); tmp[i]=0; } plat_flush(arena,(char*)ap-(char*)arena); }
 
+// a rail or pole with a rounded section: n sides between two points, brighter on top
+static void rod(V3 a,V3 b,float r,int n,col hi,col lo){ V3 d=norm(sub(b,a)),x=norm(cross(d,fabsf(d.y)>.9f?v3(1,0,0):v3(0,1,0))),y=cross(d,x); for(int i=0;i<n;i++){ float p=i*2*PI/n,q=(i+1)*2*PI/n; V3 u=add(mul(x,cosf(p)*r),mul(y,sinf(p)*r)),v=add(mul(x,cosf(q)*r),mul(y,sinf(q)*r)); col ku=cmix(lo,hi,.5f+.5f*u.y/r),kv=cmix(lo,hi,.5f+.5f*v.y/r); if(fabsf(d.y)>.9f){ ku=cmix(lo,hi,.5f+.5f*cosf(p));kv=cmix(lo,hi,.5f+.5f*cosf(q)); } Q4(0,add(a,u),add(a,v),add(b,v),add(b,u),UV_SOLID,ku,kv,kv,ku); } }
+// guard rail between two road points: pressed steel profile with a glowing tube on top
+static void guard(V3 a,V3 b,V3 ra,V3 rb,col nk){                                         // ra, rb: outwards
+	static const float P[5][2]={{.08f,.16f},{.0f,.40f},{.13f,.54f},{.0f,.68f},{.08f,.86f}}; static const col K[5]={HEX(0x3a3658),HEX(0xc0bce4),HEX(0x4a4670),HEX(0xdcd8fa),HEX(0x6a6494)};
+	for(int i=0;i<4;i++) Q4(0,add(mad(b,rb,P[i+1][0]),v3(0,P[i+1][1],0)),add(mad(a,ra,P[i+1][0]),v3(0,P[i+1][1],0)),add(mad(a,ra,P[i][0]),v3(0,P[i][1],0)),add(mad(b,rb,P[i][0]),v3(0,P[i][1],0)),UV_SOLID,K[i+1],K[i+1],K[i],K[i]);
+	col w=cmix(nk,WHITE,.65f),m=cmix(nk,WHITE,.15f),d=cmul(nk,.55f); static const float T[4][2]={{.02f,.86f},{-.01f,.95f},{.06f,1.0f},{.15f,.90f}}; col C5[4]={d,w,w,m}; for(int i=0;i<3;i++) Q4(0,add(mad(b,rb,T[i+1][0]),v3(0,T[i+1][1],0)),add(mad(a,ra,T[i+1][0]),v3(0,T[i+1][1],0)),add(mad(a,ra,T[i][0]),v3(0,T[i][1],0)),add(mad(b,rb,T[i][0]),v3(0,T[i][1],0)),UV_SOLID,C5[i+1],C5[i+1],C5[i],C5[i]); }
+// layered fir with drooping skirts
+static void fir(V3 p,float h){ int L=3,n=5; float tw=R()*3; rod(add(p,v3(0,-.6f,0)),add(p,v3(0,h*.3f,0)),.16f,4,HEX(0x4a4458),HEX(0x201c30)); for(int l=0;l<L;l++){ float y0=h*(.14f+.26f*l),y1=y0+h*(.42f-.05f*l),r=h*(.27f-.07f*l); col lo=cmul(HEX(0x2c7a74),.55f+.14f*l),hi=cmul(HEX(0x6ad0b0),.42f+.13f*l); for(int i=0;i<n;i++){ float a=tw+l*.5f+i*2*PI/n,b=a+2*PI/n,m=a+PI/n; V3 A=add(p,v3(sinf(a)*r,y0,cosf(a)*r)),B=add(p,v3(sinf(b)*r,y0,cosf(b)*r)),M=add(p,v3(sinf(m)*r*1.10f,y0-h*.035f,cosf(m)*r*1.10f)),T=add(p,v3(0,y1,0)); float li=.72f+.42f*sinf(m+.8f); Q4(0,T,B,M,A,UV_SOLID,cmul(hi,li),cmul(lo,li*1.1f),cmul(lo,li*.7f),cmul(lo,li*.9f)); } } }
 // a picture on a post, facing back along the road
 static void billboard(V3 base,V3 right,float w,float h,float lift,int id,col rim){
 	int t; UV u=meme_uv(id,&t); V3 up=v3(0,1,0),a=add(mad(base,right,-w/2),mul(up,lift)),b=mad(a,right,w),c=mad(b,up,h),d=mad(a,up,h);
@@ -61,6 +71,12 @@ static void building(V3 p,V3 r,V3 f,int side,float w,float dep,float h,int fac,c
 		if(na||lv==0||h<30) Qv(0,add(add(a,bk),t),add(a,t),add(a,l),add(add(a,bk),l),s,s1,s0);
 		if(!na||lv==0||h<30) Qv(0,add(b,t),add(add(b,bk),t),add(add(b,bk),l),add(b,l),s,s1,s0);
 		y+=hh; lv++; }
+	V3 toR=mul(r,-(float)side); col lt=cmix(tint,WHITE,.35f),dk=HEX(0x1a1730);                    // ledges, awning, neon edges, roof
+	for(float ly=shop>=0?5.f:9.f;ly<MIN(h,46);ly+=shop>=0?h:11.f){ V3 o=mad(v3(0,ly,0),toR,.55f),u0=v3(0,ly-.28f,0),u1=v3(0,ly+.22f,0); Qv(0,add(a,u1),add(b,u1),add(b,o),add(a,o),UV_SOLID,HEX(0x4a4570),HEX(0x8a84b8)); Qv(0,add(a,o),add(b,o),add(b,u0),add(a,u0),UV_SOLID,cmix(tint,dk,.35f),dk); }
+	if(shop>=0){ int n=6; for(int k=0;k<n;k++){ V3 p0=mix3(a,b,k/(float)n),p1=mix3(a,b,(k+1)/(float)n); col k0=k&1?HEX(0xf0ecff):tint; Qv(0,add(p0,v3(0,3.62f,0)),add(p1,v3(0,3.62f,0)),add(mad(p1,toR,1.25f),v3(0,3.05f,0)),add(mad(p0,toR,1.25f),v3(0,3.05f,0)),UV_SOLID,cmul(k0,.55f),cmul(k0,.95f)); Q(0,add(mad(p0,toR,1.25f),v3(0,3.05f,0)),add(mad(p1,toR,1.25f),v3(0,3.05f,0)),add(mad(p1,toR,1.25f),v3(0,2.84f,0)),add(mad(p0,toR,1.25f),v3(0,2.84f,0)),UV_SOLID,cmul(k0,.7f)); } }
+	if(h>16&&R()<.6f){ V3 E=side<0?a:b; E=mad(E,toR,.06f); V3 g=mad(E,f,side<0?.0f:.0f); rod(add(g,v3(0,shop>=0?5.4f:1,0)),add(g,v3(0,h,0)),.10f,3,lt,tint); }
+	if(h<44){ float w2=w*(.45f+R()*.25f),h2=2.5f+R()*4.5f; V3 c=mad(mad(p,bk,.45f/1.f*(1/MAX(.01f,1.f))*.9f),f,(R()-.5f)*(w-w2)*.8f); V3 a2=mad(c,f,w2*.5f*side),b2=mad(c,f,-w2*.5f*side),t0=v3(0,h,0),t1=v3(0,h+h2,0); UV z=u; z.v0=u.v1-(u.v1-u.v0)*h2/22; Qv(0,add(a2,t1),add(b2,t1),add(b2,t0),add(a2,t0),z,cmul(WHITE,.6f),cmul(WHITE,.75f)); V3 en=side<0?a2:b2; Qv(0,add(add(en,mul(bk,.4f)),t1),add(en,t1),add(en,t0),add(add(en,mul(bk,.4f)),t0),UV_SOLID,HEX(0x2a2648),HEX(0x3a3560));
+		if(R()<.5f){ V3 q=add(mix3(a2,b2,R()),v3(0,h+h2,0)); rod(q,add(q,v3(0,3+R()*5,0)),.07f,3,HEX(0xb0acd8),HEX(0x3a3658)); } else { V3 q=add(mad(mix3(a,b,.2f+.6f*R()),bk,.25f),v3(0,h,0)); rod(add(q,v3(0,.8f,0)),add(q,v3(0,2.9f,0)),1.0f,7,HEX(0x9a7a68),HEX(0x3a2a34)); for(int k=0;k<7;k++){ float x0=k*2*PI/7,x1=(k+1)*2*PI/7; V3 ap=add(q,v3(0,3.7f,0)); Q4(0,ap,ap,add(q,v3(cosf(x1)*1.15f,2.85f,sinf(x1)*1.15f)),add(q,v3(cosf(x0)*1.15f,2.85f,sinf(x0)*1.15f)),UV_SOLID,HEX(0x8a6a70),HEX(0x8a6a70),HEX(0x4a3a48),HEX(0x4a3a48)); } } }
 	if(R()<.5f){ V3 t=v3(0,h,0); Q(0,add(a,add(t,v3(0,.5f,0))),add(b,add(t,v3(0,.5f,0))),add(b,t),add(a,t),UV_SOLID,tint); }
 }
 static float lot[2];
@@ -74,8 +90,7 @@ static void scenery(int i,int side){
 		if(i+2>=T_n) return; Samp*q=&T[i+2]; V3 a=e,b=mad(q->p,q->r,side*(hw+2.6f));
 		if(rock){ float h=9+R()*8; V3 o=mul(r,side*(3+R()*3)),o2=mul(o,2.4f); UV u=cell(12); if(!clear_of_road(add(e,o2),hw+4)) return;
 			Qv(0,add(add(a,o),v3(0,h*.5f,0)),add(add(b,o),v3(0,h*.5f,0)),b,a,u,HEX(0xb0b8d8),HEX(0xf0f0ff)); Qv(0,add(add(a,o2),v3(0,h,0)),add(add(b,o2),v3(0,h,0)),add(add(b,o),v3(0,h*.5f,0)),add(add(a,o),v3(0,h*.5f,0)),u,HEX(0x6a7298),HEX(0xb0b8d8)); }
-		for(int k=0;k<(rock?1:3);k++){ V3 t=mad(mad(e,r,side*(rock?9+R()*3:1.5f+R()*10)),f,R()*12); if(!clear_of_road(t,hw+3.5f)) continue; float h=5+R()*5,w=h*.36f; t.y+=rock?9:-1.5f-R()*2; V3 x=mul(r,w),z=mul(f,w),up=v3(0,h,0); UV u=cell(13); UV c=u; c.u0=c.u1=(u.u0+u.u1)/2;
-			for(int m=0;m<2;m++){ V3 d=m?z:x; Vtx*v; if(tn[0]>=TMPQ)break; v=tmp[0]+4*tn[0]++; col hi=HEX(0xc0ffe8),lo=HEX(0x507080); v[0]=(Vtx){t.x+up.x,t.y+up.y,t.z,(u.u0+u.u1)/2,u.v0,hi}; v[1]=v[0]; v[2]=(Vtx){t.x+d.x,t.y,t.z+d.z,u.u1,u.v1,lo}; v[3]=(Vtx){t.x-d.x,t.y,t.z-d.z,u.u0,u.v1,lo}; } }
+		for(int k=0;k<(rock?1:2);k++){ V3 t=mad(mad(e,r,side*(rock?9+R()*3:1.5f+R()*10)),f,R()*12); if(!clear_of_road(t,hw+3.5f)) continue; float h=5+R()*5,w=h*.36f; t.y+=rock?9:-1.5f-R()*2; (void)w; fir(t,h*1.15f); }
 		if(i%26==side+1){ V3 t=mad(e,r,side*1.2f); billboard(t,r,5.5f,5.5f,2.2f,RI(MEMES),R()<.5f?n1:n2); }
 		return;
 	}
@@ -102,8 +117,7 @@ static void ground(int i){
 		Q(0,w1,mad(w1,b->r,s*.35f),mad(w0,a->r,s*.35f),w0,UV_SOLID,(i&1)?HEX(0xd8d8e8):HEX(0xc02040));
 		Q(0,mad(w1,b->r,s*.35f),o1,o0,mad(w0,a->r,s*.35f),cell(19),tun?HEX(0xd0a890):HEX(0xb0a8d0));
 		V3 r0=mad(e0,a->r,s*.95f),r1=mad(e1,b->r,s*.95f); V3 h0=v3(0,.35f,0),h1=v3(0,.95f,0),h2=v3(0,1.07f,0);
-		Qv(0,add(r1,h1),add(r0,h1),add(r0,h0),add(r1,h0),city_uv(128,896,128,128),HEX(0xe0e0ff),HEX(0x8078a8));
-		Q(0,add(r1,h2),add(r0,h2),add(r0,h1),add(r1,h1),UV_SOLID,cmix(nk,WHITE,.35f));
+		(void)h0;(void)h1;(void)h2; { bool st=fabsf(a->k)<.005f&&fabsf(b->k)<.005f&&(i&~1)+2<T_n&&fabsf(T[(i&~1)+1].k)<.005f&&fabsf(T[i&~1].k)<.005f; if(!st)guard(r0,r1,mul(a->r,s),mul(b->r,s),nk); else if(!(i&1)){ Samp*c=&T[i+2]; guard(r0,mad(c->p,c->r,s*(hw+.95f)),mul(a->r,s),mul(c->r,s),nk); } } if(i%3==0)rod(mad(r0,a->r,s*.17f),add(mad(r0,a->r,s*.17f),v3(0,.84f,0)),.05f,4,HEX(0x9a94c0),HEX(0x2a2640));
 		{ UV g=fx_uv(FX_STREAK); g.v0=g.v1=(g.v0+g.v1)/2; V3 up=v3(0,.05f,0); Q(1,add(mad(e1,b->r,s*1.5f),up),add(mad(e1,b->r,-s*4),up),add(mad(e0,a->r,-s*4),up),add(mad(e0,a->r,s*1.5f),up),g,calpha(nk,cy->rain?.42f:.26f)); }
 		if(tun){ V3 t0=mad(e0,a->r,s*2.7f),t1=mad(e1,b->r,s*2.7f),H=v3(0,6.6f,0); Qv(0,add(t1,H),add(t0,H),t0,t1,cell(58),HEX(0xffe0c0),HEX(0xc09080)); }
 	}
@@ -115,8 +129,7 @@ static void ground(int i){
 }
 static void furniture(int i){
 	Samp*s=&T[i]; float hw=cy->hw; bool tun=s->flag&SEG_TUNNEL; V3 up=v3(0,1,0); if(tun) return;
-	if(i%7==3&&cy->theme!=2){ int sd2=(i/7)&1?1:-1; V3 p=mad(s->p,s->r,sd2*(hw+1.8f)); float h=7.5f; V3 x=mul(s->r,.13f); Q(0,add(sub(p,x),v3(0,h,0)),add(add(p,x),v3(0,h,0)),add(p,x),sub(p,x),UV_SOLID,HEX(0x383458)); V3 q=add(p,mul(up,h)),t=mad(q,s->r,-sd2*3.2f); Q(0,add(q,v3(0,.2f,0)),add(t,v3(0,.35f,0)),add(t,v3(0,.15f,0)),q,UV_SOLID,HEX(0x383458));
-		col c=(i/7)&2?cy->n1:HEX(0xffe8c8); lamp(t,2.6f,calpha(c,.75f),1); V3 g=add(mad(s->p,s->r,-sd2*0.f+sd2*(hw-3)),v3(0,.06f,0)); Q(1,add(sub(g,mul(s->r,6)),mul(s->f,7)),add(add(g,mul(s->r,6)),mul(s->f,7)),sub(add(g,mul(s->r,6)),mul(s->f,7)),sub(sub(g,mul(s->r,6)),mul(s->f,7)),fx_uv(FX_GLOW),calpha(c,.30f)); }
+	if(i%7==3&&cy->theme!=2){ int sd2=(i/7)&1?1:-1; V3 p=mad(s->p,s->r,sd2*(hw+1.8f)); float h=7.5f; V3 q=add(p,mul(up,h)),t=mad(q,s->r,-sd2*3.2f); { col hi=HEX(0x8a86b4),lo=HEX(0x24203c); rod(p,add(p,v3(0,.7f,0)),.17f,6,hi,lo); rod(p,add(p,v3(0,h-1.4f,0)),.085f,6,hi,lo); V3 e0=add(p,v3(0,h-1.4f,0)); for(int k=0;k<4;k++){ float x=(k+1)/4.f*PI/2; V3 e1=add(mad(p,s->r,-sd2*1.5f*(1-cosf(x))),v3(0,h-1.4f+1.55f*sinf(x),0)); rod(e0,e1,.07f,4,hi,lo); e0=e1; } V3 hd=add(t,v3(0,.12f,0)); rod(e0,hd,.06f,4,hi,lo); V3 z=mul(s->f,.22f),w=mul(s->r,.62f); Q(0,add(add(hd,w),z),add(sub(hd,w),z),sub(sub(hd,w),z),sub(add(hd,w),z),UV_SOLID,HEX(0xfff6e0)); V3 u2=v3(0,.16f,0); for(int q2=-1;q2<=1;q2+=2)Q4(0,add(add(hd,mul(w,.7f)),u2),add(sub(hd,mul(w,.7f)),u2),add(sub(hd,w),mul(z,q2)),add(add(hd,w),mul(z,q2)),UV_SOLID,hi,hi,lo,lo); } col c=(i/7)&2?cy->n1:HEX(0xffe8c8); lamp(t,2.6f,calpha(c,.75f),1); V3 g=add(mad(s->p,s->r,-sd2*0.f+sd2*(hw-3)),v3(0,.06f,0)); Q(1,add(sub(g,mul(s->r,6)),mul(s->f,7)),add(add(g,mul(s->r,6)),mul(s->f,7)),sub(add(g,mul(s->r,6)),mul(s->f,7)),sub(sub(g,mul(s->r,6)),mul(s->f,7)),fx_uv(FX_GLOW),calpha(c,.30f)); }
 	float k=0; for(int j=0;j<5&&i+j<T_n;j++)k+=T[i+j].k; k/=5;
 	if(fabsf(k)>.012f&&i%2==0){ float o=k>0?-1:1; V3 p=add(mad(s->p,s->r,o*(hw+1.2f)),v3(0,1.2f,0)); V3 d=mul(norm(mad(s->f,s->r,-o*.8f)),1.5f); d=mul(s->r,1.5f); d=norm(mad(mul(s->r,1),s->f,o*.9f)); UV u=cell(21); if(k<0){ float t=u.u0;u.u0=u.u1;u.u1=t; }
 		Q(0,add(mad(p,d,-1.3f),v3(0,1.6f,0)),add(mad(p,d,1.3f),v3(0,1.6f,0)),mad(p,d,1.3f),mad(p,d,-1.3f),u,WHITE); }
@@ -162,7 +175,7 @@ void arena_build(int c){
 	cy=&g_city[c]; sd=2766+c*31; begin_mesh(); C=&ch[nch++]; C->nl=0; C->c=v3(0,0,0); float R0=ARENA_R; UV hx=cell(22);
 	for(int x=-4;x<4;x++) for(int z=-4;z<4;z++){ float q=6; V3 a=v3(x*q,0,z*q); float d=hypotf((x+.5f)*q,(z+.5f)*q); if(d>R0+9)continue; col k=cmix(WHITE,cy->n1,clampf(d/30,0,.6f)); Q(0,add(a,v3(0,0,q)),add(a,v3(q,0,q)),add(a,v3(q,0,0)),a,hx,k); }
 	int N=28; for(int i=0;i<N;i++){ float a=i*2*PI/N,b=(i+1)*2*PI/N; V3 p=v3(sinf(a),0,cosf(a)),q=v3(sinf(b),0,cosf(b)); col nk=i&1?cy->n1:cy->n2; V3 A=mul(p,R0+.6f),B=mul(q,R0+.6f),h=v3(0,1.1f,0),h2=v3(0,1.3f,0);
-		Qv(0,add(A,h),add(B,h),B,A,city_uv(128,896,128,128),HEX(0xe0e0ff),HEX(0x8078a8)); Q(0,add(A,h2),add(B,h2),add(B,h),add(A,h),UV_SOLID,cmix(nk,WHITE,.4f));
+		(void)h;(void)h2; { V3 a0=A,b0=B; for(int z=0;z<2;z++){ V3 m0=mix3(a0,b0,z*.5f),m1=mix3(a0,b0,z*.5f+.5f); m0=mul(norm(m0),R0+.6f); m1=mul(norm(m1),R0+.6f); guard(m0,m1,norm(m0),norm(m1),nk); if(z)rod(mul(norm(m0),R0+.8f),add(mul(norm(m0),R0+.8f),v3(0,.84f,0)),.06f,4,HEX(0x9a94c0),HEX(0x2a2640)); } }
 		UV g=fx_uv(FX_STREAK); g.v0=g.v1=(g.v0+g.v1)/2; if(tn[1]>=TMPQ)break; Vtx*v=tmp[1]+4*tn[1]++; for(int j=0;j<4;j++){ float rr=j==0||j==3?1:-1; V3 w=(j==0||j==1)?p:q; float rad=R0+rr*4; v[j]=(Vtx){w.x*rad,.04f,w.z*rad,rr>0?g.u1:g.u0,g.v0,calpha(nk,.5f)}; }
 		// outside: buildings and boards
 		float bw=10.5f; V3 r=p,f=v3(-p.z,0,p.x); V3 bp=mul(p,R0+7+R()*4); int th=cy->theme;

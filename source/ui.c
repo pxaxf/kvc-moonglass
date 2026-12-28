@@ -1,7 +1,7 @@
 // Shouted words, meme slams, the fake social feed, and small widgets.
 #include "state.h"
 const col PC[5]={WHITE,HEX(0xFF4898),HEX(0x40EAFF),HEX(0xFFD23C),HEX(0xFF4050)};
-float g_shake,g_flash; float g_popscale=1; col g_flashc=WHITE;
+float g_shake,g_flash; float g_popscale=1,g_popy=88; col g_flashc=WHITE;
 static struct { char t[48]; int st; float big,life; } pops[4]; static struct { int id; float t,x,y,r,sz; } slam[5];
 void shake(float a){ if(g_sv.shake)g_shake=MAX(g_shake,a); }
 void add_energy(float e){ g_energy=clampf(g_energy+e,0,100); }
@@ -17,7 +17,7 @@ void ui_step(void){ const float dt=1/60.f; for(int i=0;i<4;i++)if(pops[i].life>0
 void ui_draw_pops(void){
 	float dep=g_2dz; if(g_flash>0){ g_2dz=0; rect(B_HUD,-12,0,424,240,calpha(g_flashc,g_flash*.6f)); }
 	for(int i=0;i<5;i++)if(slam[i].t>0){ float a=1.7f-slam[i].t,k=a<.12f?1+(1-a/.12f)*1.6f:slam[i].t<.18f?slam[i].t/.18f:1+.02f*sinf(a*22); g_2dz=11; float s=slam[i].sz*k; col al=calpha(WHITE,a<.06f?.5f:1); imgrot(B_HUD,TEX_UI,slam[i].x+3,slam[i].y+4,s+8,s+8,slam[i].r,UV_SOLID,RGBA(0,0,0,130)); imgrot(B_HUD,TEX_UI,slam[i].x,slam[i].y,s+6,s+6,slam[i].r,UV_SOLID,al); int tx; UV u=meme_uv(slam[i].id,&tx); imgrot(B_HUD,tx,slam[i].x,slam[i].y,s,s,slam[i].r,u,al); }
-	float y=g_popscale<1?74:88; int shown=0; for(int q=0;q<4;q++){ int i=0; float best=-1; static bool used[4]; if(!q)memset(used,0,sizeof used); for(int k=0;k<4;k++)if(!used[k]&&pops[k].life>best){best=pops[k].life;i=k;} used[i]=true; if(pops[i].life<=0||shown++>=(g_popscale<1?2:3))continue; float T=1.25f+.25f*pops[i].big,a=T-pops[i].life,k=a<.1f?1.7f-a*7:1; g_2dz=6+4*pops[i].big; float sc=pops[i].big*k*g_popscale; float w=textw(F_BIG,sc,pops[i].t); if(w>380)sc*=380/w; textrot(B_HUD,F_BIG,200,y-a*8,sc,-.05f+.02f*(i&1),calpha(PC[pops[i].st],MIN(1,pops[i].life*4)),pops[i].t); y+=(30*pops[i].big+2)*g_popscale; }
+	float y=g_popy; int shown=0; for(int q=0;q<4;q++){ int i=0; float best=-1; static bool used[4]; if(!q)memset(used,0,sizeof used); for(int k=0;k<4;k++)if(!used[k]&&pops[k].life>best){best=pops[k].life;i=k;} used[i]=true; if(pops[i].life<=0||shown++>=(g_popscale<1?2:3))continue; float T=1.25f+.25f*pops[i].big,a=T-pops[i].life,k=a<.1f?1.7f-a*7:1; g_2dz=6+4*pops[i].big; float sc=pops[i].big*k*g_popscale; float w=textw(F_BIG,sc,pops[i].t); if(w>380)sc*=380/w; textrot(B_HUD,F_BIG,200,y-a*8,sc,-.05f+.02f*(i&1),calpha(PC[pops[i].st],MIN(1,pops[i].life*4)),pops[i].t); y+=(30*pops[i].big+2)*g_popscale; }
 	g_2dz=dep;
 }
 void bar(int s,float x,float y,float w,float h,float v,col a,col b){ rect(s,x-1,y-1,w+2,h+2,RGBA(0,0,0,190)); rect(s,x,y,w,h,RGBA(60,50,90,200)); v=clampf(v,0,1); if(v>0){ rectlr(s,x,y,w*v,h,a,cmix(a,b,v)); rect(s,x,y,w*v,1,RGBA(255,255,255,110)); } }

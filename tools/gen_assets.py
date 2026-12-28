@@ -142,6 +142,13 @@ def fx():
     c[7]=np.clip(1-r,0,1)**3+.7*np.exp(-(y*30)**2)*np.clip(1-abs(x),0,1)**1.5
     for i,v in enumerate(c): out[(i//4)*256:(i//4)*256+256,(i%4)*256:(i%4)*256+256,3]=np.clip(v,0,1)
     out[-8:,-8:,3]=1; return Image.fromarray(np.uint8(out*255)).resize((256,256),Image.BOX)
+def rendered(i):                                                     # portraits made from the 3D models (host/driftblade_host portraits)
+    p=os.path.join(ROOT,'assets','portraits','p%d.png'%i)
+    if not os.path.exists(p): return None
+    T=[((40,130,210),(26,10,70)),0,((200,80,30),(60,12,20)),((30,150,190),(20,10,70)),((190,130,20),(60,24,10)),((130,50,200),(28,8,60)),((190,10,50),(30,0,14))][i]; im=Image.new('RGBA',(512,512)); d=ImageDraw.Draw(im)
+    for y in range(512): d.line((0,y,512,y),fill=tuple(int(T[0][k]*(1-y/512)+T[1][k]*y/512) for k in range(3))+(255,))
+    for k in range(7): d.polygon([(-200+k*130,512),(-140+k*130,512),(160+k*130,0),(100+k*130,0)],fill=tuple(min(255,int(v*.78)) for v in T[0])+(255,)) if k%2 else None
+    im=im.filter(ImageFilter.GaussianBlur(3)); im.alpha_composite(Image.open(p).convert('RGBA').resize((512,512),Image.LANCZOS)); return im.convert('RGB').resize((128,128),Image.LANCZOS)
 def portrait(i):                                                     # 128x128 codec faces
     im=Image.new('RGB',(512,512)); d=ImageDraw.Draw(im); T=[((20,60,110),(8,8,30)),((110,50,120),(20,8,40)),((120,40,20),(30,6,8)),((20,100,110),(4,14,30)),((100,60,10),(20,10,4)),((90,20,90),(16,4,24)),((110,0,30),(8,0,8)),((40,90,40),(6,16,10))][i]
     for y in range(512): d.line((0,y,512,y),fill=tuple(int(T[0][k]*(1-y/512)+T[1][k]*y/512) for k in range(3)))
@@ -181,7 +188,7 @@ def ui():
             A.paste(Image.fromarray(np.uint8(np.clip(q,0,255)),'RGBA'),(x,y)); g.append((x,y,w,h,ox,oy,adv)); x+=w+1; rowh=max(rowh,h)
         out.append(g)
     print('font rows used',y+rowh); assert y+rowh<760
-    for i in range(8): A.paste(portrait(i),(i*128,768))
+    for i in range(8): A.paste((rendered(i) if i<7 else None) or portrait(i),(i*128,768))
     # logo, 512x112
     L=Image.new('RGBA',(2048,448)); t='DRIFTBLADE'; f=ft('Orbitron-Black.ttf',268); m=Image.new('L',L.size); w=f.getlength(t); ImageDraw.Draw(m).text((1024,224),t,font=f,fill=255,anchor='mm'); m=m.transform(m.size,Image.AFFINE,(1,.22,-50,0,1,0),Image.BICUBIC)
     st=m.filter(ImageFilter.MaxFilter(25)); g=np.zeros((448,2048,3)); yy=np.linspace(0,1,448)[:,None]; xx=np.linspace(0,1,2048)[None]; 

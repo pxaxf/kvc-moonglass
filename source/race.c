@@ -1,27 +1,15 @@
 // Street racing: arcade drift physics on the track's centre line, traffic, bikers, a rival, meme chips.
 #include "state.h"
-typedef struct { float z,hw,y0,y1,tw; } St;                                    // body cross-section
-static void loft(const Fr*m,const St*s,int n,col k,float gl){
-	for(int i=0;i+1<n;i++){ const St*a=s+i,*b=s+i+1; V3 A[4]={fpt(m,-a->hw,a->y0,a->z),fpt(m,-a->tw,a->y1,a->z),fpt(m,a->tw,a->y1,a->z),fpt(m,a->hw,a->y0,a->z)},B[4]={fpt(m,-b->hw,b->y0,b->z),fpt(m,-b->tw,b->y1,b->z),fpt(m,b->tw,b->y1,b->z),fpt(m,b->hw,b->y0,b->z)};
-		float dy=(b->y1-a->y1)/(b->z-a->z+1e-4f); V3 nt=norm(mad(m->u,m->f,-dy)); col t=shade(nt,k,gl),r=shade(norm(mad(m->r,m->u,.3f)),k,gl),l=shade(norm(mad(mul(m->r,-1),m->u,.3f)),k,gl);
-		quad3(B_OPQ,TEX_CITY,A[1],A[2],B[2],B[1],UV_SOLID,t); quad3c(B_OPQ,TEX_CITY,A[1],B[1],B[0],A[0],UV_SOLID,l,l,cmul(l,.45f),cmul(l,.45f)); quad3c(B_OPQ,TEX_CITY,B[2],A[2],A[3],B[3],UV_SOLID,r,r,cmul(r,.45f),cmul(r,.45f)); }
-	const St*e[2]={s,s+n-1}; for(int i=0;i<2;i++){ const St*a=e[i]; col q=shade(mul(m->f,i?1:-1),k,gl); quad3c(B_OPQ,TEX_CITY,fpt(m,-a->tw,a->y1,a->z),fpt(m,a->tw,a->y1,a->z),fpt(m,a->hw,a->y0,a->z),fpt(m,-a->hw,a->y0,a->z),UV_SOLID,q,q,cmul(q,.5f),cmul(q,.5f)); }
-}
-static void strip(const Fr*m,float x0,float x1,float y0,float y1,float z,col k){ quad3(B_OPQ,TEX_CITY,fpt(m,x0,y1,z),fpt(m,x1,y1,z),fpt(m,x1,y0,z),fpt(m,x0,y0,z),UV_SOLID,k); }
-static const struct { col body,trim,glow,light; } CS[]={ {HEX(0x5a2ad0),HEX(0xff2888),HEX(0x28e6ff),HEX(0xff3060)},{HEX(0xd85020),HEX(0xffd23c),HEX(0xff7a28),HEX(0xff3020)},{HEX(0xe8f4ff),HEX(0x28e6ff),HEX(0xff2888),HEX(0xff2888)},{HEX(0xd8b020),HEX(0x201820),HEX(0x50f0c0),HEX(0xff3030)},{HEX(0x181828),HEX(0xa050ff),HEX(0xa050ff),HEX(0xb060ff)},{HEX(0x200008),HEX(0xff2850),HEX(0xff2850),HEX(0xffe040)} };
+#include "model.h"
+static const col CGLOW[]={HEX(0x28e6ff),HEX(0xff8a30),HEX(0xff2f9a),HEX(0x50f0c0),HEX(0xb070ff),HEX(0xff2850)},CLITE[]={HEX(0xff3560),HEX(0xff3a24),HEX(0xff2f8a),HEX(0xff3030),HEX(0xc070ff),HEX(0xffdc48)};
+// body and wheels of any vehicle; J holds the wheel centres
+static void vehicle(int id,const Fr*m,float steer,float wh,float spec){
+	float d=len(sub(m->p,g_cam.eye)); const Model*md=d<(id<=MD_CAR5?17:24)*(g_detail==2?1:g_detail==1?.5f:.3f)?&g_md[id]:&g_mdlo[id]; Fr b[5]; b[0]=*m; int n=MIN(4,md->nj/3); for(int i=0;i<n;i++){ V3 c=v3(md->J[i*3],md->J[i*3+1],md->J[i*3+2]); Fr w=mov(*m,c.x,c.y,c.z); if(c.z>0&&steer)w=rotY(w,steer); w=rotX(w,-wh); b[1+i]=bind_fix(w,c); } draw_model(md,b,1+n,0,0,spec); }
 void car_draw(const Fr*m0,int st,float steer,float wh,float brake,float sl){
-	Fr m=*m0; col b=CS[st].body,t=CS[st].trim,g=CS[st].glow,L=CS[st].light;
-	static const St body[]={{-2.1f,.86f,.34f,.88f,.80f},{-1.75f,.93f,.26f,.94f,.84f},{-.4f,.93f,.24f,.86f,.86f},{.75f,.93f,.24f,.82f,.84f},{1.75f,.90f,.26f,.66f,.78f},{2.12f,.80f,.32f,.54f,.68f}};
-	static const St cab[]={{-1.7f,.80f,.90f,.93f,.72f},{-.95f,.80f,.86f,1.30f,.60f},{-.05f,.80f,.84f,1.34f,.60f},{.85f,.80f,.80f,.84f,.72f}};
-	loft(&m,body,6,b,.04f); loft(&m,cab,4,HEX(0x141430),.12f);
-	strip(&m,-.80f,.80f,.74f,.84f,-2.115f,brake>.1f?cmix(L,WHITE,.55f):L); strip(&m,-.55f,.55f,.42f,.58f,-2.12f,HEX(0x181420)); strip(&m,-.70f,-.38f,.50f,.60f,2.13f,WHITE); strip(&m,.38f,.70f,.50f,.60f,2.13f,WHITE);
-	for(int s=-1;s<=1;s+=2){ quad3(B_OPQ,TEX_CITY,fpt(&m,s*.94f,.50f,-1.9f),fpt(&m,s*.94f,.50f,1.8f),fpt(&m,s*.945f,.42f,1.8f),fpt(&m,s*.945f,.42f,-1.9f),UV_SOLID,t);
-		Fr w=mov(m,s*.80f,1.06f,-1.92f); (void)w; Fr p=mov(m,s*.72f,1.0f,-1.95f); box(&p,v3(.04f,.13f,.10f),1,1,t,.2f);
-		for(int f=-1;f<=1;f+=2){ Fr q=mov(m,s*.84f,.33f,f*1.28f); if(f>0)q=rotY(q,steer*.45f); q=rotX(q,-wh); box(&q,v3(.13f,.24f,.33f),1,1,HEX(0x15131f),0); Fr q2=rotX(q,PI/4); box(&q2,v3(.125f,.24f,.33f),1,1,HEX(0x15131f),0); Fr h=mov(q,s*.10f,0,0); box(&h,v3(.05f,.15f,.15f),1,1,g,.75f); } }
-	Fr sp=mov(m,0,1.16f,-1.98f); box(&sp,v3(.92f,.03f,.17f),1,.8f,t,.25f);
+	Fr m=*m0; col g=CGLOW[st],L=CLITE[st]; float lamp=.85f+.55f*fmaxf(0,sinf(m.p.z*.15f+m.p.x*.15f)); vehicle(MD_CAR0+st,&m,steer*.45f,wh,lamp);      // passing street lamps sweep over the paint
 	V3 c=fpt(&m,0,.06f,0),r=mul(m.r,2.5f),f=mul(m.f,3.6f); quad3(B_ADD,TEX_FX,add(sub(c,r),f),add(add(c,r),f),sub(add(c,r),f),sub(sub(c,r),f),fx_uv(FX_GLOW),calpha(g,.55f));
 	c=fpt(&m,0,.05f,9); r=mul(m.r,3.6f); f=mul(m.f,7.5f); quad3(B_ADD,TEX_FX,add(sub(c,r),f),add(add(c,r),f),sub(add(c,r),f),sub(sub(c,r),f),fx_uv(FX_GLOW),RGBA(255,240,210,70));
-	for(int s=-1;s<=1;s+=2) sprite(fpt(&m,s*.6f,.79f,-2.2f),.75f+brake*.5f,FX_GLOW,calpha(L,.55f+.3f*brake));
+	for(int s=-1;s<=1;s+=2) sprite(fpt(&m,s*.55f,.80f,-2.25f),.62f+brake*.7f,FX_GLOW,calpha(L,.32f+.4f*brake));
 	if(sl>0){ float a=(1-sl)*3.4f-1.7f; V3 h=fpt(&m,0,1.25f,.2f);                       // diagonal swing: a glowing fan behind the blade
 		#define SW(x,R) add(h,add(add(mul(m.r,sinf(x)*(R)),mul(m.f,cosf(x)*(R)*.8f)),mul(m.u,(.55f-.75f*sinf(x))*(R)*.33f)))
 		for(int i=0;i<9;i++){ float x=a-i*.17f,y=a-(i+1)*.17f; if(y<-1.9f)break; float k=1-i/9.f,k2=1-(i+1)/9.f; col c=cmix(C_CYAN,WHITE,k*.6f); quad3c(B_ADD,TEX_FX,SW(x,4.4f),SW(y,4.4f),SW(y,1.5f),SW(x,1.5f),UV_SOLID,calpha(c,k*.95f),calpha(c,k2*.95f),calpha(C_CYAN,0),calpha(C_CYAN,.15f*k)); beam(SW(x,4.4f),SW(y,4.4f),.10f,calpha(WHITE,k),calpha(WHITE,k2)); }
@@ -49,7 +37,7 @@ void race_start(int c){
 	Samp q=track_at(30); P.p=mad(q.p,q.r,2.6f); P.yaw=P.vyaw=q.yaw; P.s=30; P.d=2.6f; Rv.s=33; Rv.d=-2.6f; Rv.v=0; Rv.slip=0;
 	limit=ct->limit; tm=0; count=3.6f; cam_yaw=q.yaw; cam_y=q.p.y; cam_roll=0; bestdrift=0; score=walls=coins=0; likes0=g_sv.stat[ST_LIKES]; phase=0; endt=0; spawn=4; lastplace=2; autos=0; g_energy=MAX(g_energy,30);
 	ncoin=0; float L=track_len(); for(float s=130;s<L-120&&ncoin<NCOIN-8;){ float d=srnd()*(ct->hw-2.6f),d2=srnd()*(ct->hw-2.6f); int n=5+irnd(3); bool gold=frnd()<.28f; for(int i=0;i<n&&ncoin<NCOIN;i++){ coin[ncoin].s=s+i*5.5f; coin[ncoin].d=mixf(d,d2,smooth(i/(float)(n-1))); coin[ncoin].kind=gold&&i==n-1; coin[ncoin++].got=0; } s+=70+frnd()*60; }
-	ui_reset(); music(ct->music); engine_sound(.6f,.4f,0);
+	ui_reset(); music(ct->music); engine_sound(.6f,.4f,0); pieces_reset(); mat_build(ct->n1,ct->n2,ct->amb,ct->skyb);
 }
 static float vmax(void){ return 47.f+g_sv.up[UP_ENGINE]*2.2f; }
 static int place(void){ return Rv.s>P.s?2:1; }
@@ -91,7 +79,7 @@ static void step_player(float dt){
 	P.p.y=t.p.y; if(P.hitcd>0)P.hitcd-=dt;
 	// tyre marks and smoke
 	if(P.dr||(brk&&P.v>20)){ Fr m=yawf(P.p,P.yaw); V3 w[2]={fpt(&m,-.8f,.04f,-1.3f),fpt(&m,.8f,.04f,-1.3f)}; if(sking&&len(sub(w[0],lastsk[0]))>1.6f){ for(int i=0;i<2;i++){ skid[skn].a=lastsk[i];skid[skn].b=w[i];skid[skn].t=2.2f; skn=(skn+1)%LEN(skid);lastsk[i]=w[i]; } } if(!sking){lastsk[0]=w[0];lastsk[1]=w[1];sking=true;}
-		if(frnd()<.5f){ int i=irnd(2); puff(w[i],add(mul(dirv(P.vyaw),P.v*.25f),v3(srnd(),1+frnd(),srnd())),.6f,.5f+frnd()*.4f,calpha(cmix(WHITE,P.drd>120?C_GOLD:P.drd>60?C_PINK:C_CYAN,.55f),.34f),FX_SMOKE); } } else sking=false;
+		if(frnd()<.5f){ int i=irnd(2); puff(add(w[i],v3(0,.42f,0)),add(mul(dirv(P.vyaw),P.v*.25f),v3(srnd(),1.4f+frnd(),srnd())),.6f,.38f+frnd()*.3f,calpha(cmix(WHITE,P.drd>120?C_GOLD:P.drd>60?C_PINK:C_CYAN,.55f),.34f),FX_SMOKE); } } else sking=false;
 	if(nit||P.boost>0){ Fr m=yawf(P.p,P.yaw); for(int i=-1;i<=1;i+=2)puff(fpt(&m,i*.45f,.4f,-2.3f),add(mul(dirv(P.vyaw),P.v*.7f),v3(srnd()*.6f,srnd()*.4f,srnd()*.6f)),.16f,.42f,nit?RGBA(60,200,255,230):RGBA(255,150,60,220),FX_GLOW); }
 	// sword out of the window
 	if(P.slash>0)P.slash-=dt*3.6f; if(P.slashcd>0)P.slashcd-=dt; if((in.down&K_X)&&P.slashcd<=0&&phase==1){ P.slash=1;P.slashcd=.42f; sfx(S_SLASH1+irnd(3),.8f,0,1); }
@@ -99,7 +87,8 @@ static void step_player(float dt){
 }
 static void spawn_car(void){
 	for(int i=0;i<NC;i++)if(!car[i].on){ Car*c=&car[i]; memset(c,0,sizeof*c); c->on=1; c->s=P.s+150+frnd()*50; if(c->s>track_len()-90){c->on=0;return;} int bikes=0; for(int j=0;j<NC;j++)bikes+=car[j].on&&car[j].kind==V_BIKE; c->kind=irnd(100)<(bikes<2?30:0)?V_BIKE:irnd(3); c->d=((int[]){-1,0,1}[irnd(3)])*ct->hw*.58f; c->v=c->kind==V_BIKE?30:13+frnd()*7; c->hue=irnd(4); c->meme=irnd(MEMES); return; } }
-static void launch(Car*c,int st){ Samp t=track_at(c->s); c->state=st; c->t=0; c->p=add(mad(t.p,t.r,c->d),v3(0,1,0)); c->a=t.yaw; c->b=0; V3 d=dirv(P.vyaw); c->vel=add(add(mul(d,P.v*(st==1?1.15f:.55f)),v3(0,st==1?9+frnd()*5:5,0)),mul(t.r,(c->d>P.d?1:-1)*(3+frnd()*5))); c->wa=srnd()*6; c->wb=3+frnd()*6; }
+static void launch(Car*c,int st){ Samp t=track_at(c->s); c->state=st; c->t=0; c->p=add(mad(t.p,t.r,c->d),v3(0,1,0)); c->a=t.yaw; c->b=0; V3 d=dirv(P.vyaw); c->vel=add(add(mul(d,P.v*(st==1?1.15f:.55f)),v3(0,st==1?9+frnd()*5:5,0)),mul(t.r,(c->d>P.d?1:-1)*(3+frnd()*5))); c->wa=srnd()*6; c->wb=3+frnd()*6;
+	if(st==2){ static const uint8_t VM[]={MD_VAN,MD_TAXI,MD_TRUCK,MD_BIKE}; const Model*md=&g_mdlo[VM[c->kind]]; Fr b[5]; Fr m=yawf(mad(t.p,t.r,c->d),t.yaw); for(int i=0;i<5;i++)b[i]=m; Piece*p=piece_from_model(md,b,0); if(p){ p->vel=c->vel; V3 q=fpt(&p->m,p->mid.x,p->mid.y,p->mid.z); V3 n=norm(add(add(v3(0,1,0),mul(t.r,srnd()*.9f)),mul(t.f,srnd()*.4f))); pieces_cut(n,dot(n,q),4.5f); n=norm(add(add(mul(t.r,1),v3(0,srnd()*.6f,0)),mul(t.f,srnd()*.5f))); pieces_cut(n,dot(n,q),3.f); } c->on=0; } }
 static void step_traffic(float dt){
 	if(phase==1&&(spawn-=dt)<=0){ spawn_car(); spawn=1.1f+frnd()*1.2f; }
 	for(int i=0;i<NC;i++){ Car*c=&car[i]; if(!c->on)continue; c->t+=dt;
@@ -109,7 +98,7 @@ static void step_traffic(float dt){
 			if(fabsf(dsd)<4){ c->b+=dt; if(c->b>1.5f){ if(fabsf(c->d-P.d)<3.6f&&P.hitcd<=0){ P.hitcd=.6f; P.v*=.72f; g_energy=MAX(0,g_energy-12); shake(.6f); sfx(S_HIT2,1,0,1); pop("HE HIT YOU WITH A PIPE",P_RED,.7f); } c->b=-1.2f; } } else c->b=0; }
 		c->s+=c->v*dt;
 		float lo=c->kind==V_TRUCK?5.2f:c->kind==V_BIKE?3.2f:4.4f; dsd=c->s-P.s; float dd=c->d-P.d;
-		if(P.slash>.35f&&dsd>-3.5f&&dsd<7&&fabsf(dd)<4.4f){ launch(c,2); score+=c->kind==V_BIKE?1500:700; add_energy(c->kind==V_BIKE?22:10); sfx(S_SLICE,1,dd*.2f,1); sfx(S_HIT2,.7f,0,1); pop(J(J_SLASH),P_PINK,.9f); shake(.25f); Samp t=track_at(c->s); sparks(add(mad(t.p,t.r,c->d),v3(0,1,0)),18,RGBA(255,170,60,255)); random_meme(.3f); continue; }
+		if(P.slash>.35f&&dsd>-3.5f&&dsd<7&&fabsf(dd)<4.4f){ launch(c,2); score+=c->kind==V_BIKE?1500:700; add_energy(c->kind==V_BIKE?22:10); sfx(S_SLICE,1,dd*.2f,1); sfx(S_HIT2,.7f,0,1); pop(J(J_SLASH),P_PINK,.9f); shake(.25f); Samp t=track_at(P.s+dsd); { V3 sp=add(mad(t.p,t.r,c->d),v3(0,1,0)); sparks(sp,18,RGBA(255,170,60,255)); } random_meme(.3f); continue; }
 		if(fabsf(dsd)<lo&&fabsf(dd)<1.75f&&phase==1){ bool strong=(in.held&K_L&&g_energy>1)||P.boost>0||P.v-c->v>26; launch(c,1); sfx(S_CRASH,1,0,1); shake(strong?.5f:.8f); g_sv.stat[ST_YEET]++; if(g_sv.stat[ST_YEET]>=30)ach(7); if(strong){ score+=900; pop(J(J_YEET),P_GOLD,1); if(irnd(2))sfx(S_V_YEET,.9f,0,1); P.v*=.93f; } else { P.v*=.62f; drift_end(true); pop(J(J_CRASH),P_RED,.8f); } Samp t=track_at(c->s); sparks(add(mad(t.p,t.r,c->d),v3(0,1,0)),16,RGBA(255,200,90,255)); random_meme(.35f); continue; }
 		if(c->kind!=V_BIKE&&c->a==0&&dsd<0&&dsd>-4){ c->a=1; if(fabsf(dd)<3.1f&&P.v-c->v>10){ score+=300; add_energy(5); sfx(S_WHOOSH,.9f,dd*.3f,1); pop(J(J_NEAR),P_WHITE,.6f); } }
 	}
@@ -119,7 +108,7 @@ static void step_rival(float dt){ if(phase==0)return; Samp t=track_at(Rv.s+Rv.v*
 int race_step(void){
 	const float dt=1/60.f; if(g_demo){ demo_input(); if(dumb()){ in.held&=~K_L; in.down&=~K_X; if(!P.dr&&frnd()<.5f)in.held&=~K_R; in.x=clampf(in.x+sinf(g_time*2.3f)*.25f,-1,1); } } tm+=phase==1?dt:0;
 	if(phase==0){ float a=count; count-=dt; if((int)a!=(int)count&&count>0&&count<3)sfx(S_BEEP,.9f,0,1); if(count<=0){ phase=1; sfx(S_GO,1,0,1); sfx(S_AIRHORN,.5f,0,1); pop("SEND IT",P_GOLD,1.2f); P.boost=in.held&K_A?.6f:0; } }
-	step_player(dt); step_traffic(dt); step_rival(dt);
+	pieces_step(dt); step_player(dt); step_traffic(dt); step_rival(dt);
 	for(int i=0;i<ncoin;i++)if(!coin[i].got&&fabsf(coin[i].s-P.s)<2.4f&&fabsf(coin[i].d-P.d)<1.8f){ coin[i].got=1; if(coin[i].kind){ int id=irnd(MEMES); for(int k=0;k<MEMES&&(g_sv.meme[id>>3]>>(id&7)&1);k++)id=(id+1)%MEMES; meme_get(id); pop_meme(id); score+=1000; add_energy(12); sfx(S_WIN,.6f,0,1.2f); } else { coins++; score+=50; add_energy(1.5f); sfx(S_COIN,.45f,0,1+.02f*(coins%12)); } }
 	for(int i=0;i<NP;i++){ Part*q=&part[i]; if(q->t>=q->life)continue; q->t+=dt; q->p=mad(q->p,q->v,dt); if(q->fx==FX_SPARK)q->v.y-=16*dt; } for(int i=0;i<LEN(skid);i++)if(skid[i].t>0)skid[i].t-=dt;
 	if(phase==1){ int p=place(); if(p!=lastplace&&tm>4){ if(p==1){ pop("OVERTAKE. HE'S HIM.",P_GOLD,.8f); sfx(S_AIRHORN,.5f,0,1); } else pop("L + OVERTAKEN",P_RED,.8f); } lastplace=p;
@@ -134,18 +123,15 @@ int race_step(void){
 static void draw_vehicle(Car*c){
 	Samp t=track_at(c->s); Fr m; if(c->state){ m=yawf(c->p,c->a); m=rotX(m,c->b); m=mov(m,0,-1,0); } else m=yawf(mad(t.p,t.r,c->d),t.yaw); if(!cam_sees(m.p,6))return; float far=dot(sub(m.p,g_cam.eye),g_cam.f);
 	static const col vc[]={HEX(0xc84878),HEX(0x3890b0),HEX(0xb08830),HEX(0x7860c0)}; col b=vc[c->hue]; int nh=c->state==2?2:1;
-	for(int h=0;h<nh;h++){ Fr q=m; float ys=1,yo=0; if(nh==2){ ys=.5f; yo=h?1:0; q=mov(rotZ(m,(h?1:-1)*c->t*2.2f),(h?1:-1)*c->t*3,h*c->t*2,0); }
-		#define BX(X,Y,Z,HX,HY,HZ,TX,TZ,K,G) do{ Fr z=mov(q,X,(Y)*ys+yo,Z); box(&z,v3(HX,(HY)*ys,HZ),TX,TZ,K,G); }while(0)
-		if(c->kind==V_BIKE){ BX(0,.55f,0,.16f,.22f,.95f,.7f,.8f,HEX(0x302848),0); for(int s=-1;s<=1;s+=2){ BX(0,.32f,s*.85f,.08f,.32f,.32f,1,1,HEX(0x15131f),0); BX(0,.32f,s*.85f,.09f,.16f,.16f,1,1,C_RED,.8f); } BX(0,1.05f,-.1f,.24f,.34f,.18f,1.1f,1,HEX(0x4a2038),.05f); BX(0,1.55f,.05f,.16f,.17f,.17f,.9f,.9f,HEX(0x181828),.1f);
-			if(!c->state){ sprite(fpt(&m,0,1.57f,-.15f),.35f,FX_GLOW,C_RED); float sw=clampf(c->b*2-1,0,2)*.9f; float sd=P.d>c->d?1:-1; V3 h0=fpt(&m,sd*.3f,1.2f,.1f),h1=fpt(&m,sd*(.5f+sw*.7f),2.3f-sw*.9f,.2f); beam(h0,h1,.08f,WHITE,C_RED); if(c->b>.7f)sprite(h1,.8f,FX_FLARE,C_GOLD); } }
-		else { float L=c->kind==V_TRUCK?3.1f:2.2f,H=c->kind==V_TAXI?.42f:c->kind==V_VAN?.85f:1.45f; col k=c->kind==V_TAXI?HEX(0xd8b020):b; BX(0,.5f+(c->kind==V_TAXI?.12f:0),0,.95f,.34f,L,.96f,.98f,k,.05f); if(c->kind==V_TAXI)BX(0,1.25f,-.2f,.82f,.30f,1.1f,.8f,.7f,HEX(0x181830),.1f); else if(c->kind==V_VAN)BX(0,1.45f,-.15f,.93f,.62f,L-.25f,.92f,.88f,k,.05f); else { BX(0,.95f+H*.9f,-.5f,1.12f,H,L-.6f,1,1,HEX(0x50486c),.02f); BX(0,1.4f,L-.4f,.95f,.75f,.5f,.95f,.8f,k,.05f); }
-			for(int s=-1;s<=1;s+=2)for(int f=-1;f<=1;f+=2)BX(s*.9f,.32f,f*(L-.75f),.12f,.32f,.32f,1,1,HEX(0x15131f),0); BX(0,.72f,-L-.02f,.85f,.07f,.03f,1,1,C_RED,1);
-			if(c->kind!=V_TAXI&&!nh==0&&nh==1&&far<120){ int tx; UV u=meme_uv(c->meme,&tx); float w=c->kind==V_TRUCK?1.08f:.62f,y0=c->kind==V_TRUCK?.95f:.95f,z=c->kind==V_TRUCK?-L+.08f:-L+.02f; quad3(B_OPQ,tx,fpt(&q,-w,y0+2*w,z-.12f),fpt(&q,w,y0+2*w,z-.12f),fpt(&q,w,y0,z-.12f),fpt(&q,-w,y0,z-.12f),u,WHITE); } } }
-	if(c->state!=1||1){ if(c->kind!=V_BIKE&&!c->state) for(int s=-1;s<=1;s+=2)sprite(fpt(&m,s*.7f,.75f,c->kind==V_TRUCK?-3.3f:-2.4f),.6f,FX_GLOW,RGBA(255,50,60,150)); }
+	static const uint8_t VM[]={MD_VAN,MD_TAXI,MD_TRUCK,MD_BIKE}; (void)b; (void)nh;
+	if(c->state!=2){ if(c->kind!=V_TAXI&&c->kind!=V_BIKE)g_tint=cmix(vc[c->hue],WHITE,.45f); Fr q=m; if(c->kind==V_BIKE&&!c->state)q=rotZ(m,.06f*sinf(g_time*3+c->hue)); vehicle(VM[c->kind],&q,0,c->s*3,1); g_tint=WHITE;
+		if(c->kind==V_BIKE&&!c->state){ float sw=clampf(c->b*2-1,0,2)*.9f; float sd=P.d>c->d?1:-1; V3 h0=fpt(&m,sd*.32f,1.15f,.3f),h1=fpt(&m,sd*(.55f+sw*.7f),2.3f-sw*.9f,.3f); beam(h0,h1,.08f,WHITE,C_RED); if(c->b>.7f)sprite(h1,.8f,FX_FLARE,C_GOLD); }
+		if((c->kind==V_VAN||c->kind==V_TRUCK)&&far<120){ int tx; UV u=meme_uv(c->meme,&tx); float w=c->kind==V_TRUCK?.98f:.60f,y0=c->kind==V_TRUCK?1.04f:.62f,z=c->kind==V_TRUCK?-3.245f:-2.145f; quad3(B_OPQ,tx,fpt(&m,-w,y0+2*w,z),fpt(&m,w,y0+2*w,z),fpt(&m,w,y0,z),fpt(&m,-w,y0,z),u,WHITE); } }
+	if(c->state!=1||1){ if(c->kind!=V_BIKE&&!c->state) for(int s=-1;s<=1;s+=2)sprite(fpt(&m,s*.7f,.75f,c->kind==V_TRUCK?-3.35f:-2.3f),.6f,FX_GLOW,RGBA(255,50,60,150)); }
 }
 void race_draw(void){
 	Samp t=track_at(P.s); float sp=P.v/vmax(); g_cam.fog=ct->fog; g_cam.clear=ct->skyb; g_cam.fog0=ct->fog0; g_cam.fog1=ct->fog1*(g_detail==2?1:g_detail==1?.8f:.62f);
-	V3 cp=P.p; cp.y=cam_y; float cy_=cam_yaw,dist=6.5f+sp*.7f,hi=2.35f; if(phase==0){ float k=smooth(count/3.6f); cy_+=k*2.6f; dist+=k*1.5f; hi-=k*.9f; } if(phase==2){ float k=smooth(endt/1.6f); cy_+=k*2.4f; hi-=k*1.1f; }
+	V3 cp=P.p; cp.y=cam_y; float cy_=cam_yaw,dist=5.7f+sp*.7f,hi=2.1f; if(phase==0){ float k=smooth(count/3.6f); cy_+=k*2.6f; dist+=k*1.5f; hi-=k*.9f; } if(phase==2){ float k=smooth(endt/1.6f); cy_+=k*2.4f; hi-=k*1.1f; }
 	V3 d=dirv(cy_); V3 eye=add(mad(cp,d,-dist),v3(0,hi,0)); V3 at=add(mad(cp,d,7),v3(0,phase==1?.95f:1.f,0)); if(phase!=1)at=add(mad(cp,d,phase==0?mixf(7,0,smooth(count/3.6f)):7-7*smooth(endt)),v3(0,1,0)); eye=add(eye,v3(srnd()*g_shake*.22f,srnd()*g_shake*.16f,srnd()*g_shake*.22f));
 	float e2=dot(sub(eye,t.p),t.r),lm=ct->hw+1.2f; if(fabsf(e2)>lm&&(t.flag&SEG_TUNNEL||ct->theme==2)) eye=mad(eye,t.r,(e2>0?lm:-lm)-e2);
 	cam_look(eye,at,58+sp*14+(P.boost>0||((in.held&K_L)&&g_energy>1&&phase==1)?7:0),8,cam_roll);
@@ -153,7 +139,8 @@ void race_draw(void){
 	Fr m=yawf(P.p,P.yaw); m=rotZ(m,-P.steer*.03f+(P.dr?P.slip*.07f:0)); m=rotX(m,P.brake?-.015f:.008f); car_draw(&m,0,P.dr?-P.slip*1.1f:P.steer,P.wheel,P.brake,MAX(0,P.slash));
 	{ Samp q=track_at(Rv.s); Fr r=yawf(mad(q.p,q.r,Rv.d),q.yaw+Rv.slip); if(cam_sees(r.p,4)&&Rv.s>P.s-14){ car_draw(&r,1+(int)(ct-g_city),-Rv.slip,Rv.wheel,0,0); if(fabsf(Rv.slip)>.25f&&frnd()<.4f)puff(fpt(&r,srnd()*.8f,.2f,-1.6f),v3(srnd(),1,srnd()),.5f,.6f,RGBA(255,255,255,60),FX_SMOKE); } }
 	for(int i=0;i<NC;i++)if(car[i].on)draw_vehicle(&car[i]);
-	for(int i=0;i<ncoin;i++)if(!coin[i].got&&coin[i].s>P.s-8&&coin[i].s<P.s+110){ Samp q=track_at(coin[i].s); V3 p=add(mad(q.p,q.r,coin[i].d),v3(0,1.f+.12f*sinf(g_time*4+i),0)); if(!cam_sees(p,1))continue; if(coin[i].kind){ int tx; UV u=meme_uv(i*7,&tx); sprite2(B_OPQ,p,.75f,.75f,.15f*sinf(g_time*3),tx,u,WHITE); sprite(p,1.7f,FX_GLOW,calpha(C_GOLD,.6f)); } else { float w=fabsf(cosf(g_time*5+i*.4f)); Fr f=yawf(p,g_time*5+i*.4f); (void)w; box(&f,v3(.28f,.28f,.05f),1,1,C_GOLD,.75f); sprite(p,.6f,FX_GLOW,calpha(C_GOLD,.35f)); } }
+	pieces_draw();
+	for(int i=0;i<ncoin;i++)if(!coin[i].got&&coin[i].s>P.s-8&&coin[i].s<P.s+110){ Samp q=track_at(coin[i].s); V3 p=add(mad(q.p,q.r,coin[i].d),v3(0,1.f+.12f*sinf(g_time*4+i),0)); if(!cam_sees(p,1))continue; if(coin[i].kind){ int tx; UV u=meme_uv(i*7,&tx); sprite2(B_OPQ,p,.75f,.75f,.15f*sinf(g_time*3),tx,u,WHITE); sprite(p,1.7f,FX_GLOW,calpha(C_GOLD,.6f)); } else { float w=fabsf(cosf(g_time*5+i*.4f)); Fr f=yawf(p,g_time*3.4f+i*.4f); (void)w; draw_model(coin[i].s<P.s+30?&g_md[MD_COIN]:&g_mdlo[MD_COIN],&f,1,0,0,1.3f); sprite(p,.62f,FX_GLOW,calpha(C_GOLD,.28f)); } }
 	for(int i=0;i<LEN(skid);i++)if(skid[i].t>0){ V3 a=skid[i].a,b=skid[i].b; V3 s=mul(norm(cross(v3(0,1,0),sub(b,a))),.16f); col k=calpha(HEX(0x08060c),MIN(1,skid[i].t)*.6f); quad3(B_ALPHA,TEX_FX,sub(a,s),add(a,s),add(b,s),sub(b,s),UV_SOLID,k); }
 	for(int i=0;i<NP;i++){ Part*q=&part[i]; if(q->t>=q->life)continue; float k=q->t/q->life; if(q->fx==FX_SMOKE)sprite2(B_ALPHA,q->p,q->size*(1+k*2.4f),q->size*(1+k*2.4f),i,TEX_FX,fx_uv(FX_SMOKE),calpha(q->c,(q->c>>24)/255.f*(1-k))); else if(q->fx==FX_SPARK)beam(q->p,mad(q->p,q->v,.045f),q->size*.5f,q->c,calpha(q->c,0)); else sprite(q->p,q->size*(1-k*.6f),q->fx,calpha(q->c,(q->c>>24)/255.f*(1-k))); }
 	if(ct->rain&&!(t.flag&SEG_TUNNEL)) for(int i=0;i<46;i++){ float z=1.5f+(i%12)*1.1f; float ph=fmodf(i*.377f+g_time*2.6f,1.f); V3 p=mad(mad(mad(g_cam.eye,g_cam.f,z),g_cam.r,(fmodf(i*.618f,1.f)*2-1)*z*1.3f),g_cam.u,(1-ph*2)*z*.8f); V3 v=add(v3(.05f,-.55f,0),mul(dirv(P.vyaw),-P.v*.012f)); beam(p,add(p,v),.012f+z*.0012f,RGBA(170,200,255,70),RGBA(170,200,255,10)); }

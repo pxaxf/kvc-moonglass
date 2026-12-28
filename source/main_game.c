@@ -1,5 +1,6 @@
 // Menus, story, garage, gallery, saving, and the order in which everything happens.
 #include "state.h"
+#include "model.h"
 Save g_sv; int g_ch; float g_energy=40,g_time; bool g_story,g_quit,g_demo; int g_detail=2;
 enum { Z_TITLE, Z_MENU, Z_LOAD, Z_TALK, Z_RACE, Z_RRES, Z_FIGHT, Z_FRES, Z_PICK, Z_GARAGE, Z_GALLERY, Z_ACH, Z_OPT, Z_END, Z_PAUSE };
 static int st,next,sel,pickmode,talkn,talkset,scroll,loadst,ret; static float zt,talkt; static const char*tip; static bool newrank; static int tipm;
@@ -27,7 +28,7 @@ static void vol(void){ g_musvol=g_sv.mus*.095f; g_sfxvol=g_sv.sfx*.10f; }
 static void go(int s){ st=s; zt=0; sel=0; }
 static void load_into(int s){ next=s; st=Z_LOAD; zt=0; loadst=0; tip=J(J_TIPS); tipm=irnd(MEMES); music_speed(1); engine_sound(1,0,0); }
 static void talk(int set,int nx){ talkset=set; talkn=0; talkt=0; ret=nx; st=Z_TALK; zt=0; ui_reset(); music(set==0?M_GARAGE:set==1?M_TITLE:M_GARAGE); }
-void game_init(void){ if(!(plat_loadsave(&g_sv,sizeof g_sv)==sizeof g_sv&&g_sv.magic==0x4B564442&&g_sv.size==sizeof g_sv))defaults(); vol(); T_n=0; arena_build(1); go(Z_TITLE); music(M_TITLE); if(g_demo){ g_story=true; g_ch=0; } }
+void game_init(void){ model_load(); mat_build(g_city[1].n1,g_city[1].n2,g_city[1].amb,g_city[1].skyb); if(!(plat_loadsave(&g_sv,sizeof g_sv)==sizeof g_sv&&g_sv.magic==0x4B564442&&g_sv.size==sizeof g_sv))defaults(); vol(); T_n=0; arena_build(1); go(Z_TITLE); music(M_TITLE); if(g_demo){ g_story=true; g_ch=0; } }
 static int menu(int n){ if(in.down&K_DOWN){sel=(sel+1)%n;sfx(S_UIMOVE,.8f,0,1);} if(in.down&K_UP){sel=(sel+n-1)%n;sfx(S_UIMOVE,.8f,0,1);} static int rep; if(fabsf(in.y)>.6f){ if(rep==0||(rep>22&&rep%7==0)){ sel=(sel+(in.y<0?1:n-1))%n; sfx(S_UIMOVE,.8f,0,1); } rep++; } else rep=0; if(in.down&K_A){sfx(S_UIOK,.9f,0,1);return sel;} return -1; }
 static const char*const MN[]={"STORY","FREE RACE","BOSS RUSH","GARAGE","MEME VAULT","ACHIEVEMENTS","OPTIONS"};
 static const char*const MS[]={"deliver order 67","any city you reached","rematch the unhinged","spend aura on numbers","all pictures, no context","proof that you were here","how much brain rot?"};
@@ -56,7 +57,7 @@ void game_step(void){
 	}
 }
 // ================================================================ drawing
-static void backdrop(float a,float d,float h,V3 at,int c){ g_cam.fog=g_city[c].fog; g_cam.clear=g_city[c].skyb; g_cam.fog0=30; g_cam.fog1=110; V3 e=add(at,v3(sinf(a)*d,h,cosf(a)*d)); cam_look(e,at,52,d*.92f,0); set_lights(&g_city[c]); sky_draw(&g_city[c],g_time); arena_draw(g_time); }
+static void backdrop(float a,float d,float h,V3 at,int c){ g_cam.fog=g_city[c].fog; g_cam.clear=g_city[c].skyb; g_cam.fog0=30; g_cam.fog1=110; V3 e=add(at,v3(sinf(a)*d,h,cosf(a)*d)); cam_look(e,at,52,d*.92f,0); set_lights(&g_city[c]); mat_build(g_city[c].n1,g_city[c].n2,g_city[c].amb,g_city[c].skyb); sky_draw(&g_city[c],g_time); arena_draw(g_time); }
 static void shade_bg(col a,col b){ rectg(B_HUD,-14,0,428,240,a,b); }
 static void bottom_bg(const char*t,col k){ int Z=B_BOT; rectg(Z,0,0,320,240,HEX(0x140a2a),HEX(0x070412)); for(int i=0;i<9;i++)slant(Z,-40+i*44+fmodf(g_time*8,44),0,14,240,40,RGBA(120,50,200,14),RGBA(120,50,200,14)); rectlr(Z,0,0,320,20,HEX(0x6018a0),k); text(Z,F_MD,8,0,.9f,WHITE,t); }
 static void results(bool fight){
@@ -85,7 +86,7 @@ void game_draw(void){
 	case Z_OPT: { backdrop(2+g_time*.1f,9,2.5f,v3(0,1.5f,0),1); shade_bg(RGBA(5,2,20,190),RGBA(5,2,20,230)); g_2dz=5; text(S,F_TITLE,14,8,.95f,C_PINK,"OPTIONS"); static const char*const C4[]={"OFF (why)","SOME","LOTS","NO LIMIT"}; const char*n[]={"meme level","3D depth","music","sounds","steering help","screen shake","delete save"}; for(int i=0;i<7;i++){ bool on=i==sel; g_2dz=on?6:2; float y=42+i*26; if(on)slant(S,4,y,380,23,8,C_PINK,RGBA(255,40,136,20)); text(S,F_MD,20,y,.95f,WHITE,n[i]); int v[]={g_sv.chaos,g_sv.depth,g_sv.mus,g_sv.sfx,g_sv.assist,g_sv.shake}; if(i==0)snprintf(b,96,"%s",C4[v[0]]); else if(i<4)snprintf(b,96,"%d",v[i]); else if(i<6)snprintf(b,96,"%s",v[i]?"on":"off"); else snprintf(b,96,"press X"); textr(S,F_MD,372,y,.95f,C_CYAN,b); } bottom_bg("OPTIONS",C_PINK); textwrap(Z,F_MD,14,34,292,.9f,19,WHITE,sel==0?"How many pictures jump in your face while you play. Factory setting: NO LIMIT.":sel==1?"Strength of the 3D effect on top of the 3D slider. 10 is normal, 15 is medically unwise.":sel==4?"Helps the car follow the road. Turn it off if you are him.":sel==6?"Press X to delete everything. The memes will remember you.":"Left and Right to change. B to save and go back.",-1); } break;
 	case Z_END: { backdrop(g_time*.2f,7,1.8f,v3(0,1.2f,0),4); Fr m=yawf(v3(-1,0,0),g_time*.6f); car_draw(&m,0,.4f,g_time*8,0,0); fight_showcase(-1,g_time); shade_bg(RGBA(5,2,20,120),RGBA(5,2,20,190)); static const char*const E[]={"ORDER 67: DELIVERED","The feed went quiet for eleven seconds.","Someone looked out of a window. It was fine.","Then the cat came back. It always comes back.","KAI  now drifts legally (lie)","GRANDMA  lap record: still hers","THE HORSE  is still in the walls","THE DUCK  was the secret","","made by K VIBECODED","thank you for playing. go drink water."}; for(int i=0;i<LEN(E);i++){ float y=230+i*30-zt*24; if(y<-20||y>240)continue; g_2dz=i==0?9:4; if(i==0)textc(S,F_TITLE,200,y,1.1f,C_GOLD,E[i]); else textc(S,F_MD,200,y,.95f,WHITE,E[i]); } feed_draw(0,320); } break;
 	}
-	g_popscale=st==Z_RACE?.72f:1; if(st!=Z_LOAD)ui_draw_pops();
+	{ int b=st==Z_FIGHT?fight_blade():0; g_popscale=st==Z_RACE?.72f:b?.62f:1; g_popy=st==Z_RACE?74:b==2?46:b?64:88; } if(st!=Z_LOAD)ui_draw_pops();
 }
 
 #ifdef HOST

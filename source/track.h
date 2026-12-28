@@ -11,6 +11,7 @@ typedef struct { const char *name, *sub; const Seg *seg; int nseg; int theme, ro
 extern const City g_city[CITIES];
 extern Samp *T; extern int T_n;
 void track_build(int city);                       // also makes the scenery
+bool track_reserve(void);
 void track_draw(int si, int ahead);               // sample the camera is at, view distance in samples
 void sky_draw(const City *c, float t);
 Samp track_at(float s);                           // interpolated, s in metres

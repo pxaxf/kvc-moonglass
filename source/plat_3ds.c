@@ -4,7 +4,10 @@
 #include <sys/stat.h>
 #include "game.h"
 #include "tex.h"
+#include "model.h"
+#include "track.h"
 #include "vshader_shbin.h"
+#include "mshader_shbin.h"
 Input in;
 void *plat_alloc(size_t n){ return linearAlloc(n); } void plat_free(void*p){ linearFree(p); }
 void plat_flush(void*p,size_t n){ GSPGPU_FlushDataCache(p,n); }
@@ -14,20 +17,27 @@ void*plat_load(const char*n,int*s){ FILE*f=plat_open(n); if(!f)return 0; fseek(f
 bool plat_save(const void*d,int n){ mkdir("sdmc:/3ds",0777); mkdir("sdmc:/3ds/driftblade",0777); FILE*f=fopen(SAVE ".new","wb"); if(!f)return false; bool ok=fwrite(d,1,n,f)==(size_t)n; ok&=fclose(f)==0; if(ok){ remove(SAVE); ok=rename(SAVE ".new",SAVE)==0; } return ok; }
 int plat_loadsave(void*d,int n){ FILE*f=fopen(SAVE,"rb"); if(!f)f=fopen(SAVE ".new","rb"); if(!f)return 0; n=fread(d,1,n,f); fclose(f); return n; }
 
-static C3D_Tex tex[TEX_N]; static C3D_RenderTarget*top[2],*bot; static DVLB_s*dvlb; static shaderProgram_s prog; static int u_mvp,u_fog; static u16*idx; static Vtx*dyn[2]; static int flip; static int lasttex;
-static bool load_tex(int i){
-	int n; uint8_t*f=plat_load(tex_files[i],&n); TexFile t; if(!f||!tex_info(f,&t))return false; uint8_t*d=linearAlloc(t.size); if(!d||!tex_unpack(f,d,t.size))return false; free(f); GSPGPU_FlushDataCache(d,t.size);
-	C3D_TexInitParams p={ t.w,t.h,t.levels-1,(GPU_TEXCOLOR)t.fmt,GPU_TEX_2D,i==TEX_CITY }; if(!C3D_TexInitWithParams(&tex[i],NULL,p)){ p.onVram=false; if(!C3D_TexInitWithParams(&tex[i],NULL,p))return false; }
-	int o=0,bpp=t.fmt==0?4:2; for(int l=0;l<t.levels;l++){ C3D_TexLoadImage(&tex[i],d+o,GPU_TEXFACE_2D,l); o+=(t.w>>l)*(t.h>>l)*bpp; } C3D_TexFlush(&tex[i]); linearFree(d);
+int lz4_unpack_file(const char*n,uint8_t**o){ int z; uint8_t*f=plat_load(n,&z); if(!f)return 0; int u; memcpy(&u,f,4); *o=linearAlloc(u); int r=*o?lz4_block(f+8,z-8,*o,u):0; free(f); return r; }
+#define MODEL_CULL GPU_CULL_FRONT_CCW
+static C3D_Tex tex[TEX_N],mtex[2]; static shaderProgram_s mprog; static C3D_AttrInfo ai[2]; static int m_mvp,m_view,m_eye,m_fog,m_tint,m_bones; static C3D_RenderTarget*top[2],*bot; static DVLB_s*dvlb; static shaderProgram_s prog; static int u_mvp,u_fog; static u16*idx; static Vtx*dyn[2]; static int flip; static int lasttex;
+static bool load_tex(int i){                                                                 // unpacks straight into the texture, only the one in video memory needs a copy
+	int n; uint8_t*f=plat_load(tex_files[i],&n); TexFile t; if(!f||!tex_info(f,&t))return false; C3D_Tex*x=&tex[i];
+	C3D_TexInitParams p={ t.w,t.h,t.levels-1,(GPU_TEXCOLOR)t.fmt,GPU_TEX_2D,i==TEX_CITY }; uint8_t*d=NULL; bool vr=false; if(p.onVram){ d=linearAlloc(t.size); vr=d&&C3D_TexInitWithParams(x,NULL,p); if(!vr&&d){ linearFree(d); d=NULL; } }
+	if(!vr){ p.onVram=false; if(!C3D_TexInitWithParams(x,NULL,p))return false; } uint8_t*o=vr?d:C3D_Tex2DGetImagePtr(x,0,NULL); bool ok=tex_unpack(f,o,t.size); free(f); if(!ok)return false;
+	if(vr){ GSPGPU_FlushDataCache(d,t.size); int q=0,bpp=t.fmt==0?4:2; for(int l=0;l<t.levels;l++){ C3D_TexLoadImage(x,d+q,GPU_TEXFACE_2D,l); q+=(t.w>>l)*(t.h>>l)*bpp; } linearFree(d); } C3D_TexFlush(x);
 	C3D_TexSetFilter(&tex[i],GPU_LINEAR,GPU_LINEAR); if(t.levels>1)C3D_TexSetFilterMipmap(&tex[i],GPU_LINEAR); C3D_TexSetWrap(&tex[i],GPU_CLAMP_TO_EDGE,GPU_CLAMP_TO_EDGE); return true; }
 static void gfx_start(void){
 	C3D_Init(C3D_DEFAULT_CMDBUF_SIZE*2); u32 tf=GX_TRANSFER_FLIP_VERT(0)|GX_TRANSFER_OUT_TILED(0)|GX_TRANSFER_RAW_COPY(0)|GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8)|GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGB8)|GX_TRANSFER_SCALING(GX_TRANSFER_SCALE_NO);
 	for(int i=0;i<2;i++){ top[i]=C3D_RenderTargetCreate(240,400,GPU_RB_RGBA8,GPU_RB_DEPTH24_STENCIL8); C3D_RenderTargetSetOutput(top[i],GFX_TOP,i?GFX_RIGHT:GFX_LEFT,tf); } bot=C3D_RenderTargetCreate(240,320,GPU_RB_RGBA8,-1); C3D_RenderTargetSetOutput(bot,GFX_BOTTOM,GFX_LEFT,tf);
 	dvlb=DVLB_ParseFile((u32*)vshader_shbin,vshader_shbin_size); shaderProgramInit(&prog); shaderProgramSetVsh(&prog,&dvlb->DVLE[0]); C3D_BindProgram(&prog); u_mvp=shaderInstanceGetUniformLocation(prog.vertexShader,"mvp"); u_fog=shaderInstanceGetUniformLocation(prog.vertexShader,"fogp");
-	C3D_AttrInfo*a=C3D_GetAttrInfo(); AttrInfo_Init(a); AttrInfo_AddLoader(a,0,GPU_FLOAT,3); AttrInfo_AddLoader(a,1,GPU_FLOAT,2); AttrInfo_AddLoader(a,2,GPU_UNSIGNED_BYTE,4);
+	C3D_AttrInfo*a=&ai[0]; AttrInfo_Init(a); AttrInfo_AddLoader(a,0,GPU_FLOAT,3); AttrInfo_AddLoader(a,1,GPU_FLOAT,2); AttrInfo_AddLoader(a,2,GPU_UNSIGNED_BYTE,4); C3D_SetAttrInfo(a);
+	a=&ai[1]; AttrInfo_Init(a); AttrInfo_AddLoader(a,0,GPU_FLOAT,3); AttrInfo_AddLoader(a,1,GPU_BYTE,4); AttrInfo_AddLoader(a,2,GPU_UNSIGNED_BYTE,4); AttrInfo_AddLoader(a,3,GPU_UNSIGNED_BYTE,4);
+	DVLB_s*md=DVLB_ParseFile((u32*)mshader_shbin,mshader_shbin_size); shaderProgramInit(&mprog); shaderProgramSetVsh(&mprog,&md->DVLE[0]);
+#define UL(n) shaderInstanceGetUniformLocation(mprog.vertexShader,n)
+	m_mvp=UL("mvp");m_view=UL("view");m_eye=UL("eye");m_fog=UL("fogp");m_tint=UL("tint");m_bones=UL("bones"); for(int i=0;i<2;i++){ C3D_TexInit(&mtex[i],256,128,GPU_RGBA8); C3D_TexSetFilter(&mtex[i],GPU_LINEAR,GPU_LINEAR); C3D_TexSetWrap(&mtex[i],GPU_CLAMP_TO_EDGE,GPU_CLAMP_TO_EDGE); }
 	int mq=0,tot=0; for(int i=0;i<B_N;i++){ mq=MAX(mq,g_cap[i]); tot+=g_cap[i]; } idx=linearAlloc(mq*12); for(int i=0;i<mq;i++){ static const u8 q[6]={0,1,2,0,2,3}; for(int k=0;k<6;k++)idx[i*6+k]=i*4+q[k]; } GSPGPU_FlushDataCache(idx,mq*12); for(int i=0;i<2;i++)dyn[i]=linearAlloc(tot*4*sizeof(Vtx)); C3D_CullFace(GPU_CULL_NONE);
 }
-static void begin_record(void){ Vtx*v=dyn[flip]; for(int i=0;i<B_N;i++){ g_b[i].v=v; g_b[i].cap=g_cap[i]; v+=g_cap[i]*4; } gfx_reset(); }
+static void begin_record(void){ Vtx*v=dyn[flip]; for(int i=0;i<B_N;i++){ g_b[i].v=v; g_b[i].cap=g_cap[i]; v+=g_cap[i]*4; } gfx_reset(); models_reset(); }
 static void state(int b){
 	C3D_TexEnv*e=C3D_GetTexEnv(0); C3D_TexEnvInit(e); C3D_TexEnvSrc(e,C3D_Both,GPU_TEXTURE0,GPU_PRIMARY_COLOR,0); C3D_TexEnvFunc(e,C3D_Both,GPU_MODULATE); e=C3D_GetTexEnv(1); C3D_TexEnvInit(e);
 	if(b==B_OPQ){ C3D_TexEnvSrc(e,C3D_RGB,GPU_PREVIOUS,GPU_CONSTANT,GPU_PRIMARY_COLOR); C3D_TexEnvOpRgb(e,GPU_TEVOP_RGB_SRC_COLOR,GPU_TEVOP_RGB_SRC_COLOR,GPU_TEVOP_RGB_SRC_ALPHA); C3D_TexEnvFunc(e,C3D_RGB,GPU_INTERPOLATE); C3D_TexEnvColor(e,g_cam.fog); }
@@ -37,10 +47,22 @@ static void state(int b){
 static void draw(int b){ if(!g_b[b].nc)return; state(b); for(int i=0;i<g_b[b].nc;i++){ Cmd*c=&g_b[b].cmd[i]; if(c->tex!=lasttex){ C3D_TexBind(0,&tex[c->tex]); lasttex=c->tex; } const Vtx*v=c->mesh?c->mesh->v:g_b[b].v+c->first*4; C3D_BufInfo*bi=C3D_GetBufInfo(); BufInfo_Init(bi); BufInfo_Add(bi,v,sizeof(Vtx),3,0x210); C3D_SetBufInfo(bi); C3D_DrawElements(GPU_TRIANGLES,c->count*6,C3D_UNSIGNED_SHORT,idx); } }
 static void set2d(float w,float eye){ C3D_Mtx t; Mtx_Zeros(&t); t.r[0].y=-1/120.f; t.r[0].w=1; t.r[1].x=-2/w; t.r[1].z=2/w*eye*.6f; t.r[1].w=1; t.r[2].w=-.5f; t.r[3].w=1; C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,u_mvp,&t); }
 static void set3d(float eye){ float m[4][4]; eye_matrix(&g_cam,eye,m); C3D_Mtx t; for(int i=0;i<4;i++){ C3D_FVec*r=&t.r[i]; const float*s=i==0?m[1]:i==1?m[0]:m[i]; float g=i==1?-1:1; r->x=s[0]*g; r->y=s[1]*g; r->z=s[2]*g; r->w=s[3]*g; } C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,u_mvp,&t); }
+static void upload_materials(void){ if(!g_matnew)return; g_matnew=false; for(int t=0;t<2;t++){ u32*o=mtex[t].data; const uint32_t*src=t?g_mats:g_matd; for(int y=0;y<128;y++)for(int x=0;x<256;x++){ int yy=127-y,m=0; for(int b=0;b<3;b++)m|=((x>>b)&1)<<(2*b)|((yy>>b)&1)<<(2*b+1); o[((yy>>3)*32+(x>>3))*64+m]=__builtin_bswap32(src[y*256+x]); } C3D_TexFlush(&mtex[t]); } }
+static void draw_models(float s){
+	if(!g_nmc)return; C3D_BindProgram(&mprog); C3D_SetAttrInfo(&ai[1]); C3D_TexBind(0,&mtex[0]); C3D_TexBind(1,&mtex[1]); C3D_DepthTest(true,GPU_GREATER,GPU_WRITE_ALL); C3D_AlphaBlend(GPU_BLEND_ADD,GPU_BLEND_ADD,GPU_ONE,GPU_ZERO,GPU_ONE,GPU_ZERO); C3D_CullFace(MODEL_CULL);
+	float m[4][4]; eye_matrix(&g_cam,s,m); C3D_FVec*u=C3D_FVUnifWritePtr(GPU_VERTEX_SHADER,m_mvp,4); for(int i=0;i<4;i++){ const float*q=i==0?m[1]:i==1?m[0]:m[i]; float g=i==1?-1:1; u[i]=FVec4_New(q[0]*g,q[1]*g,q[2]*g,q[3]*g); }
+	C3D_FVUnifSet(GPU_VERTEX_SHADER,m_view,g_cam.r.x,g_cam.r.y,g_cam.r.z,0); C3D_FVUnifSet(GPU_VERTEX_SHADER,m_view+1,g_cam.u.x,g_cam.u.y,g_cam.u.z,0); C3D_FVUnifSet(GPU_VERTEX_SHADER,m_view+2,g_cam.f.x,g_cam.f.y,g_cam.f.z,0); C3D_FVUnifSet(GPU_VERTEX_SHADER,m_eye,g_cam.eye.x,g_cam.eye.y,g_cam.eye.z,1); C3D_FVUnifSet(GPU_VERTEX_SHADER,m_fog,g_cam.fog0,1.f/(g_cam.fog1-g_cam.fog0),0,0);
+	C3D_TexEnv*e=C3D_GetTexEnv(0); C3D_TexEnvInit(e); C3D_TexEnvSrc(e,C3D_RGB,GPU_TEXTURE0,GPU_PRIMARY_COLOR,0); C3D_TexEnvFunc(e,C3D_RGB,GPU_MODULATE);
+	e=C3D_GetTexEnv(2); C3D_TexEnvInit(e); C3D_TexEnvSrc(e,C3D_RGB,GPU_PREVIOUS,GPU_CONSTANT,GPU_PRIMARY_COLOR); C3D_TexEnvOpRgb(e,GPU_TEVOP_RGB_SRC_COLOR,GPU_TEVOP_RGB_SRC_COLOR,GPU_TEVOP_RGB_SRC_ALPHA); C3D_TexEnvFunc(e,C3D_RGB,GPU_INTERPOLATE); C3D_TexEnvColor(e,g_cam.fog);
+	int lb=-1; for(int i=0;i<g_nmc;i++){ MCmd*c=&g_mc[i]; if(c->bone0!=lb){ lb=c->bone0; u=C3D_FVUnifWritePtr(GPU_VERTEX_SHADER,m_bones,c->nb*3); for(int k=0;k<c->nb;k++){ const Fr*f=&g_bn[c->bone0+k]; u[k*3]=FVec4_New(f->r.x,f->u.x,f->f.x,f->p.x); u[k*3+1]=FVec4_New(f->r.y,f->u.y,f->f.y,f->p.y); u[k*3+2]=FVec4_New(f->r.z,f->u.z,f->f.z,f->p.z); } C3D_FVUnifSet(GPU_VERTEX_SHADER,m_tint,(c->tint&255)/255.f,((c->tint>>8)&255)/255.f,((c->tint>>16)&255)/255.f,clampf(c->flash,0,1));
+			int sp=clampf(c->spec,0,1)*255; e=C3D_GetTexEnv(1); C3D_TexEnvInit(e); C3D_TexEnvSrc(e,C3D_RGB,GPU_TEXTURE1,GPU_CONSTANT,GPU_PREVIOUS); C3D_TexEnvFunc(e,C3D_RGB,GPU_MULTIPLY_ADD); C3D_TexEnvColor(e,RGBA(sp,sp,sp,255)); }
+		C3D_BufInfo*bi=C3D_GetBufInfo(); BufInfo_Init(bi); BufInfo_Add(bi,c->v,sizeof(MV),4,0x3210); C3D_SetBufInfo(bi); if(c->idx)C3D_DrawElements(GPU_TRIANGLES,c->n,C3D_UNSIGNED_SHORT,c->idx); else C3D_DrawArrays(GPU_TRIANGLES,0,c->n); }
+	C3D_CullFace(GPU_CULL_NONE); C3D_BindProgram(&prog); C3D_SetAttrInfo(&ai[0]); C3D_TexEnvInit(C3D_GetTexEnv(2)); set3d(s); }
 static void render(float depth){
+	upload_materials();
 	for(int i=0;i<B_N;i++)if(g_b[i].n)GSPGPU_FlushDataCache(g_b[i].v,g_b[i].n*4*sizeof(Vtx));
 	C3D_FrameBegin(C3D_FRAME_SYNCDRAW); u32 k=g_cam.clear; u32 cl=(k&255)<<24|((k>>8)&255)<<16|((k>>16)&255)<<8|255;
-	for(int e=0;e<(depth>0?2:1);e++){ C3D_RenderTargetClear(top[e],C3D_CLEAR_ALL,cl,0); C3D_FrameDrawOn(top[e]); float s=(e?1:-1)*depth; set3d(s); for(int b=B_SKY;b<=B_ADD;b++)draw(b); set2d(400,s); draw(B_HUD); }
+	for(int e=0;e<(depth>0?2:1);e++){ C3D_RenderTargetClear(top[e],C3D_CLEAR_ALL,cl,0); C3D_FrameDrawOn(top[e]); float s=(e?1:-1)*depth; set3d(s); for(int b=B_SKY;b<=B_ADD;b++){ draw(b); if(b==B_OPQ)draw_models(s); } set2d(400,s); draw(B_HUD); }
 	C3D_RenderTargetClear(bot,C3D_CLEAR_COLOR,0x000000FF,0); C3D_FrameDrawOn(bot); set2d(320,0); draw(B_BOT); C3D_FrameEnd(0); flip^=1; }
 // ---------------------------------------------------------------- sound: DSP, or CSND when the console has no DSP firmware dump
 #define AF 1024
@@ -57,7 +79,11 @@ static void audio_start(void){
 static void audio_stop(void){ if(!amode)return; arun=false; LightEvent_Signal(&aev); threadJoin(athr,U64_MAX); threadFree(athr); if(amode==1)ndspExit(); else { CSND_SetPlayState(8,0); CSND_SetPlayState(9,0); csndExecCmds(false); csndExit(); } }
 
 int main(void){
-	osSetSpeedupEnable(true); gfxInitDefault(); gfxSet3D(true); romfsInit(); gfx_start(); bool ok=load_tex(TEX_UI); if(ok&&dyn[1])for(int i=0,k=1;i<TEX_N&&ok;i++){ if(i==TEX_UI)continue; begin_record(); boot_draw(k++/(float)TEX_N); render(0); ok&=load_tex(i); } if(!ok||!dyn[1]){ errorConf e; errorInit(&e,ERROR_TEXT_WORD_WRAP,CFG_LANGUAGE_EN); errorText(&e,"Not enough memory for the memes. Restart the console and try again."); errorDisp(&e); goto end; }
+	osSetSpeedupEnable(true); gfxInitDefault(); gfxSet3D(true); romfsInit(); model_load(); bool ok=g_md[0].nv&&track_reserve()&&pieces_reset(); if(ok)gfx_start(); ok=ok&&load_tex(TEX_UI); if(ok&&dyn[1])for(int i=0,k=1;i<TEX_N&&ok;i++){ if(i==TEX_UI)continue; begin_record(); boot_draw(k++/(float)TEX_N); render(0); ok&=load_tex(i); } if(!ok||!dyn[1]){
+#ifdef DEMO
+		FILE*lf=fopen("sdmc:/3ds/driftblade_test.txt","w"); if(lf){ fprintf(lf,"LOAD FAILED models %d linear free %d\n",g_md[0].nv,(int)linearSpaceFree()); for(int i=0;i<TEX_N;i++)fprintf(lf,"%d %p\n",i,tex[i].data); fclose(lf); }
+#endif
+		errorConf e; errorInit(&e,ERROR_TEXT_WORD_WRAP,CFG_LANGUAGE_EN); errorText(&e,"Not enough memory for the memes. Restart the console and try again."); errorDisp(&e); goto end; }
 	u8 model=0; if(R_SUCCEEDED(cfguInit())){ CFGU_GetSystemModel(&model); cfguExit(); } bool flat=model==3||model==5;                 // the 2DS models have no 3D screen
 #ifdef DEMO
 	g_demo=true;

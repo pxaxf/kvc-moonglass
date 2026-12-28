@@ -27,7 +27,7 @@ void feed_step(bool active); void feed_draw(float x, float w);     // doomscroll
 void bar(int s,float x,float y,float w,float h,float v,col a,col b);
 void panel(int s,float x,float y,float w,float h,col rim);
 void key_hint(int s,float x,float y,const char *k,const char *t);
-void shake(float a); extern float g_shake, g_popscale; extern float g_flash; extern col g_flashc;
+void shake(float a); extern float g_shake, g_popscale, g_popy; extern float g_flash; extern col g_flashc;
 extern const col PC[5];
 #define C_PINK HEX(0xFF2888)
 #define C_CYAN HEX(0x28E6FF)
@@ -38,7 +38,7 @@ extern const col PC[5];
 // modes: step returns nonzero when finished
 enum { R_RUN, R_WON, R_LOST, R_QUIT };
 void race_start(int city); int race_step(void); void race_draw(void);
-void fight_start(int boss); int fight_step(void); void fight_draw(void); void fight_showcase(int boss,float t);
+void fight_start(int boss); int fight_step(void); void fight_draw(void); int fight_blade(void); void fight_showcase(int boss,float t);
 typedef struct { int score, drift, walls, place, likes; float time; char rank; bool win; } Result;
 extern Result g_res;
 void car_draw(const Fr *m, int style, float steer, float wheel, float brake, float slashT);
