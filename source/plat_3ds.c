@@ -14,7 +14,14 @@ void plat_flush(void*p,size_t n){ GSPGPU_FlushDataCache(p,n); }
 FILE*plat_open(const char*n){ char b[64]; snprintf(b,64,"romfs:/%s",n); return fopen(b,"rb"); }
 void*plat_load(const char*n,int*s){ FILE*f=plat_open(n); if(!f)return 0; fseek(f,0,SEEK_END); int z=ftell(f); rewind(f); void*d=malloc(z); if(d)*s=fread(d,1,z,f); fclose(f); return d; }
 #define SAVE "sdmc:/3ds/driftblade/save.bin"
-bool plat_save(const void*d,int n){ mkdir("sdmc:/3ds",0777); mkdir("sdmc:/3ds/driftblade",0777); FILE*f=fopen(SAVE ".new","wb"); if(!f)return false; bool ok=fwrite(d,1,n,f)==(size_t)n; ok&=fclose(f)==0; if(ok){ remove(SAVE); ok=rename(SAVE ".new",SAVE)==0; } return ok; }
+static bool save_now_(const void*d,int n){ mkdir("sdmc:/3ds",0777); mkdir("sdmc:/3ds/driftblade",0777); FILE*f=fopen(SAVE ".new","wb"); if(!f)return false; bool ok=fwrite(d,1,n,f)==(size_t)n; ok&=fclose(f)==0; if(ok){ remove(SAVE); ok=rename(SAVE ".new",SAVE)==0; } return ok; }
+const char*plat_music(void){ return "sdmc:/3ds/driftblade/music"; }
+#define SVB 8192
+static uint8_t svbuf[SVB],svwork[SVB]; static volatile int svlen; static LightLock svlock; static LightEvent svev; static Thread svthr; static volatile bool svrun;
+void plat_save(const void*d,int n){ if(n>SVB)return; if(!svthr){ save_now_(d,n); return; } LightLock_Lock(&svlock); memcpy(svbuf,d,n); svlen=n; LightLock_Unlock(&svlock); LightEvent_Signal(&svev); }
+static void svthread(void*u){ (void)u; for(;;){ bool stop=!svrun; LightLock_Lock(&svlock); int n=svlen; if(n)memcpy(svwork,svbuf,n); svlen=0; LightLock_Unlock(&svlock); if(n){ save_now_(svwork,n); continue; } if(stop)return; LightEvent_Wait(&svev); } }
+static void save_start(void){ mkdir("sdmc:/3ds",0777); mkdir("sdmc:/3ds/driftblade",0777); mkdir(plat_music(),0777); LightLock_Init(&svlock); LightEvent_Init(&svev,RESET_ONESHOT); svrun=true; s32 pr=0x30; svcGetThreadPriority(&pr,CUR_THREAD_HANDLE); svthr=threadCreate(svthread,0,16*1024,pr+4,-2,false); }
+void plat_save_wait(void){ if(!svthr)return; svrun=false; LightEvent_Signal(&svev); threadJoin(svthr,U64_MAX); threadFree(svthr); svthr=0; }
 int plat_loadsave(void*d,int n){ FILE*f=fopen(SAVE,"rb"); if(!f)f=fopen(SAVE ".new","rb"); if(!f)return 0; n=fread(d,1,n,f); fclose(f); return n; }
 
 int lz4_unpack_file(const char*n,uint8_t**o){ int z; uint8_t*f=plat_load(n,&z); if(!f)return 0; int u; memcpy(&u,f,4); *o=linearAlloc(u); int r=*o?lz4_block(f+8,z-8,*o,u):0; free(f); return r; }
@@ -38,13 +45,16 @@ static void gfx_start(void){
 	int mq=0,tot=0; for(int i=0;i<B_N;i++){ mq=MAX(mq,g_cap[i]); tot+=g_cap[i]; } idx=linearAlloc(mq*12); for(int i=0;i<mq;i++){ static const u8 q[6]={0,1,2,0,2,3}; for(int k=0;k<6;k++)idx[i*6+k]=i*4+q[k]; } GSPGPU_FlushDataCache(idx,mq*12); for(int i=0;i<2;i++)dyn[i]=linearAlloc(tot*4*sizeof(Vtx)); C3D_CullFace(GPU_CULL_NONE);
 }
 static void begin_record(void){ Vtx*v=dyn[flip]; for(int i=0;i<B_N;i++){ g_b[i].v=v; g_b[i].cap=g_cap[i]; v+=g_cap[i]*4; } gfx_reset(); models_reset(); }
+static int daymode;
+// stage 1: daylight on the city (picture x daylight + picture x lamps), and weaker neon glow by day
+static void daylight(int b,const Cmd*c){ int m=c->mesh?b==B_OPQ&&c->tex==TEX_CITY?1:b==B_ADD?2:0:0; if(m==daymode)return; daymode=m; C3D_TexEnv*e=C3D_GetTexEnv(1); C3D_TexEnvInit(e); if(m==1){ C3D_TexEnvSrc(e,C3D_RGB,GPU_TEXTURE0,GPU_CONSTANT,GPU_PREVIOUS); C3D_TexEnvFunc(e,C3D_RGB,GPU_MULTIPLY_ADD); C3D_TexEnvColor(e,RGBA((int)(clampf(g_day[0],0,1)*255),(int)(clampf(g_day[1],0,1)*255),(int)(clampf(g_day[2],0,1)*255),255)); } if(m==2){ C3D_TexEnvSrc(e,C3D_Alpha,GPU_PREVIOUS,GPU_CONSTANT,0); C3D_TexEnvFunc(e,C3D_Alpha,GPU_MODULATE); C3D_TexEnvColor(e,RGBA(255,255,255,(int)(clampf(g_day[3],0,1)*255))); } }
 static void state(int b){
-	C3D_TexEnv*e=C3D_GetTexEnv(0); C3D_TexEnvInit(e); C3D_TexEnvSrc(e,C3D_Both,GPU_TEXTURE0,GPU_PRIMARY_COLOR,0); C3D_TexEnvFunc(e,C3D_Both,GPU_MODULATE); e=C3D_GetTexEnv(1); C3D_TexEnvInit(e);
-	if(b==B_OPQ){ C3D_TexEnvSrc(e,C3D_RGB,GPU_PREVIOUS,GPU_CONSTANT,GPU_PRIMARY_COLOR); C3D_TexEnvOpRgb(e,GPU_TEVOP_RGB_SRC_COLOR,GPU_TEVOP_RGB_SRC_COLOR,GPU_TEVOP_RGB_SRC_ALPHA); C3D_TexEnvFunc(e,C3D_RGB,GPU_INTERPOLATE); C3D_TexEnvColor(e,g_cam.fog); }
+	C3D_TexEnv*e=C3D_GetTexEnv(0); C3D_TexEnvInit(e); C3D_TexEnvSrc(e,C3D_Both,GPU_TEXTURE0,GPU_PRIMARY_COLOR,0); C3D_TexEnvFunc(e,C3D_Both,GPU_MODULATE); C3D_TexEnvInit(C3D_GetTexEnv(1)); C3D_TexEnvInit(C3D_GetTexEnv(2));
+	daymode=-1; if(b==B_OPQ){ e=C3D_GetTexEnv(2); C3D_TexEnvInit(e); C3D_TexEnvSrc(e,C3D_RGB,GPU_PREVIOUS,GPU_CONSTANT,GPU_PRIMARY_COLOR); C3D_TexEnvOpRgb(e,GPU_TEVOP_RGB_SRC_COLOR,GPU_TEVOP_RGB_SRC_COLOR,GPU_TEVOP_RGB_SRC_ALPHA); C3D_TexEnvFunc(e,C3D_RGB,GPU_INTERPOLATE); C3D_TexEnvColor(e,g_cam.fog); }
 	bool world=b>=B_OPQ&&b<=B_ADD; C3D_DepthTest(world,GPU_GREATER,b==B_OPQ?GPU_WRITE_ALL:GPU_WRITE_COLOR);
 	if(b==B_OPQ)C3D_AlphaBlend(GPU_BLEND_ADD,GPU_BLEND_ADD,GPU_ONE,GPU_ZERO,GPU_ONE,GPU_ZERO); else C3D_AlphaBlend(GPU_BLEND_ADD,GPU_BLEND_ADD,GPU_SRC_ALPHA,b==B_ADD?GPU_ONE:GPU_ONE_MINUS_SRC_ALPHA,GPU_ONE,GPU_ZERO);
 	float iv=1.f/(g_cam.fog1-g_cam.fog0); C3D_FVUnifSet(GPU_VERTEX_SHADER,u_fog,g_cam.fog0,world?iv:0,b==B_ADD?1:0,b==B_OPQ||b==B_ALPHA?1:0); lasttex=-1; }
-static void draw(int b){ if(!g_b[b].nc)return; state(b); for(int i=0;i<g_b[b].nc;i++){ Cmd*c=&g_b[b].cmd[i]; if(c->tex!=lasttex){ C3D_TexBind(0,&tex[c->tex]); lasttex=c->tex; } const Vtx*v=c->mesh?c->mesh->v:g_b[b].v+c->first*4; C3D_BufInfo*bi=C3D_GetBufInfo(); BufInfo_Init(bi); BufInfo_Add(bi,v,sizeof(Vtx),3,0x210); C3D_SetBufInfo(bi); C3D_DrawElements(GPU_TRIANGLES,c->count*6,C3D_UNSIGNED_SHORT,idx); } }
+static void draw(int b){ if(!g_b[b].nc)return; state(b); for(int i=0;i<g_b[b].nc;i++){ Cmd*c=&g_b[b].cmd[i]; daylight(b,c); if(c->tex!=lasttex){ C3D_TexBind(0,&tex[c->tex]); lasttex=c->tex; } const Vtx*v=c->mesh?c->mesh->v:g_b[b].v+c->first*4; C3D_BufInfo*bi=C3D_GetBufInfo(); BufInfo_Init(bi); BufInfo_Add(bi,v,sizeof(Vtx),3,0x210); C3D_SetBufInfo(bi); C3D_DrawElements(GPU_TRIANGLES,c->count*6,C3D_UNSIGNED_SHORT,idx); } }
 static void set2d(float w,float eye){ C3D_Mtx t; Mtx_Zeros(&t); t.r[0].y=-1/120.f; t.r[0].w=1; t.r[1].x=-2/w; t.r[1].z=2/w*eye*.6f; t.r[1].w=1; t.r[2].w=-.5f; t.r[3].w=1; C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,u_mvp,&t); }
 static void set3d(float eye){ float m[4][4]; eye_matrix(&g_cam,eye,m); C3D_Mtx t; for(int i=0;i<4;i++){ C3D_FVec*r=&t.r[i]; const float*s=i==0?m[1]:i==1?m[0]:m[i]; float g=i==1?-1:1; r->x=s[0]*g; r->y=s[1]*g; r->z=s[2]*g; r->w=s[3]*g; } C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER,u_mvp,&t); }
 static void upload_materials(void){ if(!g_matnew)return; g_matnew=false; for(int t=0;t<2;t++){ u32*o=mtex[t].data; const uint32_t*src=t?g_mats:g_matd; for(int y=0;y<128;y++)for(int x=0;x<256;x++){ int yy=127-y,m=0; for(int b=0;b<3;b++)m|=((x>>b)&1)<<(2*b)|((yy>>b)&1)<<(2*b+1); o[((yy>>3)*32+(x>>3))*64+m]=__builtin_bswap32(src[y*256+x]); } C3D_TexFlush(&mtex[t]); } }
@@ -59,7 +69,7 @@ static void draw_models(float s){
 		C3D_BufInfo*bi=C3D_GetBufInfo(); BufInfo_Init(bi); BufInfo_Add(bi,c->v,sizeof(MV),4,0x3210); C3D_SetBufInfo(bi); if(c->idx)C3D_DrawElements(GPU_TRIANGLES,c->n,C3D_UNSIGNED_SHORT,c->idx); else C3D_DrawArrays(GPU_TRIANGLES,0,c->n); }
 	C3D_CullFace(GPU_CULL_NONE); C3D_BindProgram(&prog); C3D_SetAttrInfo(&ai[0]); C3D_TexEnvInit(C3D_GetTexEnv(2)); lasttex=-1; set3d(s); }
 // ---------------------------------------------------------------- watchdog and the simple way of drawing
-#define VERS "1.0.3"
+#define VERS "1.1.0"
 #define FREEZE "sdmc:/3ds/driftblade/freeze-" VERS ".txt"
 static volatile int wd_stage,wd_beat; static volatile bool wd_run; static bool simple; static Thread wthr; int dbg_state(void);        // stage 1: waiting for the graphics chip, 2: the game itself
 static void wd_log(const char*why){ mkdir("sdmc:/3ds",0777); mkdir("sdmc:/3ds/driftblade",0777); FILE*f=fopen(FREEZE,"w"); if(!f)return; bool n3=false; APT_CheckNew3DS(&n3); fprintf(f,"KvC Driftblade " VERS "\n%s\nscene %d, frame %d, %s 3DS, detail %d, simple %d\nmodels %d, bones %d, pieces %d, command buffer %.2f\nfree: linear %d K, vram %d K\n",why,dbg_state(),wd_beat,n3?"New":"old",g_detail,simple,g_nmc,g_nbn,g_npc,C3D_GetCmdBufUsage(),(int)linearSpaceFree()/1024,(int)vramSpaceFree()/1024); fclose(f); }
@@ -92,11 +102,13 @@ static void acb(void*u){ (void)u; LightEvent_Signal(&aev); }
 static void athread(void*u){ (void)u; static s16 t[512*2];
 	while(arun){ if(amode==1){ for(int i=0;i<3;i++)if(wb[i].status==NDSP_WBUF_DONE||wb[i].status==NDSP_WBUF_FREE){ s16*b=abuf+i*AF*2; audio_mix(b,AF); DSP_FlushDataCache(b,AF*4); ndspChnWaveBufAdd(0,&wb[i]); } LightEvent_Wait(&aev); }
 		else { u32 play=(u32)((svcGetSystemTick()-csnd0)*(67027964.0/(int)(67027964.0/MIX_RATE))/SYSCLOCK_ARM11)&(RING-1); u32 fill=(rpos-play)&(RING-1); while(fill<2560){ audio_mix(t,512); for(int i=0;i<512;i++){ u32 q=(rpos+i)&(RING-1); ringL[q]=t[i*2]; ringR[q]=t[i*2+1]; } GSPGPU_FlushDataCache(ringL+rpos,1024); GSPGPU_FlushDataCache(ringR+rpos,1024); rpos=(rpos+512)&(RING-1); fill+=512; } svcSleepThread(8000000); } } }
+static void mthread(void*u); static Thread mthr; static volatile bool mrun;
 static void audio_start(void){
 	audio_init(); LightEvent_Init(&aev,RESET_ONESHOT); if(R_SUCCEEDED(ndspInit())){ amode=1; ndspSetOutputMode(NDSP_OUTPUT_STEREO); ndspChnReset(0); ndspChnSetInterp(0,NDSP_INTERP_LINEAR); ndspChnSetRate(0,MIX_RATE); ndspChnSetFormat(0,NDSP_FORMAT_STEREO_PCM16); float m[12]={0}; m[0]=m[1]=1; ndspChnSetMix(0,m); abuf=linearAlloc(AF*4*3); memset(abuf,0,AF*4*3); for(int i=0;i<3;i++){ wb[i].data_vaddr=abuf+i*AF*2; wb[i].nsamples=AF; wb[i].status=NDSP_WBUF_FREE; } ndspSetCallback(acb,0); }
 	else if(R_SUCCEEDED(csndInit())){ amode=2; ringL=linearAlloc(RING*2); ringR=linearAlloc(RING*2); memset(ringL,0,RING*2); memset(ringR,0,RING*2); GSPGPU_FlushDataCache(ringL,RING*2); GSPGPU_FlushDataCache(ringR,RING*2); csndPlaySound(8,SOUND_REPEAT|SOUND_FORMAT_16BIT,MIX_RATE,1,-1,ringL,ringL,RING*2); csndPlaySound(9,SOUND_REPEAT|SOUND_FORMAT_16BIT,MIX_RATE,1,1,ringR,ringR,RING*2); csndExecCmds(true); csnd0=svcGetSystemTick(); rpos=1024; }
-	if(amode){ arun=true; s32 pr=0x30; svcGetThreadPriority(&pr,CUR_THREAD_HANDLE); athr=threadCreate(athread,0,32*1024,pr-2,-2,false); } }
-static void audio_stop(void){ if(!amode)return; arun=false; LightEvent_Signal(&aev); threadJoin(athr,U64_MAX); threadFree(athr); if(amode==1)ndspExit(); else { CSND_SetPlayState(8,0); CSND_SetPlayState(9,0); csndExecCmds(false); csndExit(); } }
+	if(amode){ arun=true; s32 pr=0x30; svcGetThreadPriority(&pr,CUR_THREAD_HANDLE); athr=threadCreate(athread,0,32*1024,pr-2,-2,false); mrun=true; mthr=threadCreate(mthread,0,64*1024,pr-1,-2,false); } }
+static Thread mthr; static volatile bool mrun; static void mthread(void*u){ (void)u; while(mrun)svcSleepThread(music_pump()?1000000:12000000); }
+static void audio_stop(void){ if(mthr){ mrun=false; threadJoin(mthr,U64_MAX); threadFree(mthr); mthr=0; } if(!amode)return; arun=false; LightEvent_Signal(&aev); threadJoin(athr,U64_MAX); threadFree(athr); if(amode==1)ndspExit(); else { CSND_SetPlayState(8,0); CSND_SetPlayState(9,0); csndExecCmds(false); csndExit(); } }
 
 int main(void){
 	osSetSpeedupEnable(true); gfxInitDefault(); gfxSet3D(true); romfsInit(); model_load(); bool ok=g_md[0].nv&&track_reserve()&&pieces_reset(); if(ok)gfx_start(); if(ok){ FILE*ff=fopen(FREEZE,"r"); if(ff){ fclose(ff); simple=simple_start(); g_detail=0; } wd_run=true; s32 pr=0x30; svcGetThreadPriority(&pr,CUR_THREAD_HANDLE); wthr=threadCreate(wd_thread,0,16*1024,pr-3,-2,false); } ok=ok&&load_tex(TEX_UI); if(ok&&dyn[1])for(int i=0,k=1;i<TEX_N&&ok;i++){ if(i==TEX_UI)continue; begin_record(); boot_draw(k++/(float)TEX_N); render(0); ok&=load_tex(i); } if(!ok||!dyn[1]){
@@ -108,7 +120,7 @@ int main(void){
 #ifdef DEMO
 	g_demo=true;
 #endif
-	begin_record(); audio_start(); game_init(); u64 last=svcGetSystemTick(); float acc=0,slow=0;
+	g_seed^=(u32)svcGetSystemTick()*2654435761u; if(!g_seed)g_seed=1; save_start(); begin_record(); audio_start(); game_init(); u64 last=svcGetSystemTick(); float acc=0,slow=0;
 #ifdef DEMO
 	double wsum=0; float wmax=0; int wn=0; int fr=0; u64 t00=last,t0f=last; mkdir("sdmc:/3ds",0777); FILE*lg=fopen("sdmc:/3ds/driftblade_test.txt","w");
 #endif
@@ -130,7 +142,7 @@ int main(void){
 #ifdef DEMO
 	fclose(lg);
 #endif
-	wd_stage=0; audio_stop();
+	wd_stage=0; game_leave(); plat_save_wait(); audio_stop();
 end:	wd_stage=0; wd_run=false; if(wthr){ threadJoin(wthr,U64_MAX); threadFree(wthr); }
 	audio_close();
 #ifdef DEMO

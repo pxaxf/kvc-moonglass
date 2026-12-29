@@ -18,5 +18,9 @@ Samp track_at(float s);                           // interpolated, s in metres
 float track_len(void);
 void arena_build(int city);                       // boss arena scenery, origin centred, radius ARENA_R
 void arena_draw(float t);
+extern int g_built;                              // what the scenery memory holds: city, or 100 + city for a boss arena
 #define ARENA_R 17.f
 void set_lights(const City *c);
+extern float g_hour;                              // 0..24
+const City *city_at(int c, float hour);           // colours at that hour, also sets g_day
+float day_k(float hour), dusk_k(float hour);

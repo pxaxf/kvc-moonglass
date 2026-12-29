@@ -1,9 +1,10 @@
 // Frame recorder. The game records quads into buckets once; the platform draws them once per eye.
 #pragma once
 #include "common.h"
+#include <stddef.h>
 
 typedef struct { float x,y,z,u,v; col c; } Vtx;                 // 24 bytes, colour = r,g,b,a bytes
-enum { TEX_CITY, TEX_MEME, TEX_MEME2, TEX_MEME3, TEX_UI, TEX_FX, TEX_N };
+enum { TEX_CITY, TEX_MEME, TEX_MEME2, TEX_MEME3, TEX_MEME4, TEX_MEME5, TEX_UI, TEX_FX, TEX_CAST, TEX_CAST2, TEX_CAST3, TEX_N };
 enum { B_SKY, B_OPQ, B_ALPHA, B_ADD, B_HUD, B_BOT, B_N };        // drawn in this order; B_BOT is the bottom screen
 typedef struct { Vtx *v; int quads; uint8_t tex; } Mesh;         // static, world space
 typedef struct { const Mesh *mesh; int first, count; uint8_t tex; } Cmd;
@@ -13,6 +14,7 @@ typedef struct { V3 eye, r, u, f; float fy, conv, near, far; col fog; float fog0
 extern Bucket g_b[B_N];
 extern Cam g_cam;
 extern const int g_cap[B_N];
+extern float g_day[4];                                           // daylight added to the city (r,g,b) and how much of the neon glow is left
 extern float g_2dz;                                              // depth of 2D things, in pixels: + pops out, - sinks in
 
 void gfx_reset(void);                                            // start recording a frame
@@ -26,6 +28,7 @@ bool cam_sees(V3 p, float rad);
 typedef struct { float u0,v0,u1,v1; } UV;
 extern const UV UV_SOLID;                                        // white texel, present in every sheet
 UV city_uv(float x,float y,float w,float h), fx_uv(int i);
+UV cast_uv(int who,int mood,int*tex);                            // 170x204 story sprite
 UV meme_uv(int id,int *tex);                                     // picture 0..MEMES-1: sheet and place
 void quad3(int b,int tex,V3 a,V3 bb,V3 c,V3 d,UV uv,col k);       // a,b,c,d go round: tl,tr,br,bl
 void quad3c(int b,int tex,V3 a,V3 bb,V3 c,V3 d,UV uv,col ka,col kb,col kc,col kd);

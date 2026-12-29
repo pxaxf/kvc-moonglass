@@ -1,0 +1,514 @@
+# KvC Driftblade story. who mood: text [mN]   * narrator   ? choice => label   : label   > goto   ! command
+== start
+!chapter 0
+!bg street
+* 2:14 AM. Rust Harbor. The city smells like soup and unpaid fines.
+* You are KAI. 24 years old. Noodle courier. Your degree is in 'communication'. You have not communicated since.
+kai flat: Shift nine. Nobody died. Nobody tipped. I would have preferred it the other way round.
+vivi flat: You're blocking the crime van.
+kai flat: The delivery van.
+vivi smug: It has a shovel in it and no windows, Kai. It's not a food truck, it's a podcast episode.
+* VIVI. 23. Fellow courier. HR has a drawer with only her in it.
+kai smug: What did you do this time?
+vivi flat: Customer said 'smile'. So I smiled at him. For forty minutes. Through his bathroom window.
+kai shock: Vivi what the fuck.
+vivi smug: Five stars. He was scared to give me four.
+grandma shout: OI. DEAD WEIGHT ONE. DEAD WEIGHT TWO. Kitchen. Now. Bring the good knife.
+!bg shop
+* GRANDMA. 87. Not your grandma. Nobody knows whose grandma. Nobody asks. The last guy asked.
+grandma flat: Order 67. Extra spicy. It goes to someone who doesn't exist, at an address that says 'BOSS FIGHT'.
+kai flat: That's not an address, that's a threat.
+grandma smug: In my day that was called a date.
+? Take the order like a good boy => take
+? Ask for a raise => raise
+? Quit. Right now. Dramatically. => quit
+: raise
+grandma flat: A raise.
+grandma crazy: A RAISE.
+vivi shock: Oh he's going to be soup.
+grandma flat: You get eleven an hour and I don't tell the police what's in the freezer.
+kai shock: What's in the freezer?
+grandma smug: See? Look how much you're saving.
+!add greed 1
+> take
+: quit
+kai shout: You know what? I QUIT. I have DIGNITY.
+vivi flat: He's got like four of those left. Let him spend one.
+grandma flat: Fine. Leave the apron. And the kidney.
+kai shock: The what?
+grandma smug: Page 9 of your contract. You signed it with a little heart.
+? Read page 9 => page9
+? Run. RUN. => run
+: run
+* You make it eleven metres. She is 87. She doesn't even spill her tea.
+!end 1 ORGAN DONOR|Your kidney now lives in Ohio. It has a better apartment than you.
+: page9
+kai cry: It really says kidney. In Comic Sans.
+grandma flat: Legally that makes it worse.
+!add greed 1
+: take
+grandma flat: Listen, both of you. Something is eating this city. It stole my broth recipe. It POSTED it.
+vivi flat: Oh no. Content.
+grandma shout: Four hundred thousand likes, Vivian. For MY broth. With a filter on it.
+kai smug: So we're killing it?
+grandma smug: We're delivering its dinner. What happens after dinner is between you, the sword and God.
+vivi smug: God blocked him.
+moth smile: H-hi! Sorry! Is this the lamp shop?
+* MOTH-8. 25. Biggest virtual idol in the country. Standing in your kitchen. Eating the light bulb.
+moth crazy: It's SO warm in here. Is anyone using that bulb. I'm going to use that bulb.
+vivi shock: That's the number one artist in the world and she's got a mouth full of glass.
+moth cry: My label owns my voice and my face and Tuesdays. I ran. Please don't post me.
+? Hide her in the crime van => hide
+? Post her. 400 credits. => post
+: post
+kai smug: Nothing personal. Rent's due.
+* You post her. It takes nine seconds for the label to find you. They also own YOUR face now.
+!end 2 SOLD OUT|You are the opening act. You open. That is the act. They don't close you.
+: hide
+kai flat: Van's out back. Don't eat the headlights.
+moth smile: I only had ONE.
+!add heart 1
+pigeon dead: coo.
+* The pigeon says you will hit so many walls tonight.
+grandma flat: Hold R and steer in to drift. Drifting keeps the broth moving. Dead broth, dead courier.
+vivi smug: And I'm on the radio. If you crash I'm going to describe it to your mother.
+!race 0
+!bg dock
+* The address is a warehouse. Something inside is screaming at a pallet.
+crashout shout: WHO PUT A CAR IN MY DOCK. I AM CALM. THIS IS MY CALM VOICE.
+kai flat: Noodles for... 'Crashout'?
+crashout shout: MY CORTISOL IS A WAREHOUSE AND YOU ARE THE FORKLIFT!!
+vivi smug: On the radio: that's Greg. Greg used to do my taxes.
+crashout cry: The feed told me my wife was cheating. Every day. New video. So I left her. FIRST.
+kai shock: Was she cheating?
+crashout cry: SHE WAS BUYING ME A BOAT, KAI.
+? 'Do you want to talk about it?' => talk
+? 'So who has the boat now?' => boat
+? 'Skill issue.' => skill
+: talk
+crashout cry: You... you'd listen?
+kai flat: I'm paid until four.
+crashout shout: PAID?! NOBODY LISTENS FOR FREE ANYMORE!!
+!add heart 1
+> cfight
+: boat
+crashout shout: SHE DOES. SHE NAMED IT 'PEACE'.
+vivi smug: That's cold. I like her.
+> cfight
+: skill
+crashout shout: ...
+crashout crazy: You're going in the pallet.
+!add greed 1
+: cfight
+vivi flat: Yellow flash, you parry. Red flash, you get out of the way. Like dating.
+vivi smug: And the D-Pad is your LAG PACK. I jailbroke your sword. You swing now, it lands two seconds later. He won't know what killed him. YOU won't know what killed him.
+!fight 0
+!bg dock
+crashout cry: i just wanted... somebody to ask how my day was...
+kai flat: How was your day?
+crashout cry: terrible. a guy with a sword happened.
+* There's a chip in his neck. It's warm. It's still recommending him videos.
+grandma flat: Radio: bring it home. That chip has a name on it. THE ALGORITHM.
+vivi flat: He's still breathing, by the way. What do we do with Greg?
+? Call an ambulance => amb
+? Call his wife => wife
+? Freezer => freezer
+: amb
+* The ambulance costs 4,000. Greg wakes up JUST to say no.
+!add heart 1
+> ch0out
+: wife
+* She answers on the first ring. She brings the boat. On land. Nobody asks how.
+!add heart 2
+> ch0out
+: freezer
+vivi smug: Finally some leadership.
+kai shock: It was a JOKE.
+vivi flat: He's already in there. It's fine. There's a TV.
+!add greed 2
+: ch0out
+!meme 9
+
+!chapter 1
+!bg shop
+* 4:40 AM. Grandma is stitching Greg's jacket. Greg may or may not be in it.
+grandma flat: Next chip is in the Lantern District. A girl called Latency.
+vivi dead: Ugh. My ex.
+kai shock: Your EX?
+vivi flat: We dated for three weeks. She experienced it as four years.
+moth smile: That's so romantic!
+vivi flat: She proposed on day two. The message arrived after I'd moved out.
+? 'Are you okay?' => vok
+? 'Is she single?' => vsingle
+? Say nothing. Make noodles. => vnood
+: vok
+vivi flat: ...
+vivi cry: Don't do that. Don't be nice to me at five in the morning, I'll fucking bite you.
+!add vivi 2
+> vgo
+: vsingle
+vivi smug: She's four people's single. At the same time. None of them have been told yet.
+!add greed 1
+> vgo
+: vnood
+* You make noodles. She eats them in silence. It is the closest thing to a hug either of you has had since spring.
+!add vivi 1
+: vgo
+grandma smug: It always rains there. For the vibe. Try not to die in a puddle, it's embarrassing at the funeral.
+moth laugh: I sing at the lamp concert at 4! It's a very exclusive venue! It's a lamp!
+kai flat: Didn't you escape from singing?
+moth cry: ...habit.
+pigeon smug: coo.
+* The pigeon says puddles are just roads with extra aura.
+!race 1
+!bg rain
+latency smug: you are late. or I am early. or your connection is bad. it is always YOUR connection.
+kai flat: Did you order noodles?
+latency flat: I ordered them yesterday. they arrive tomorrow. is vivi listening?
+vivi flat: No.
+latency crazy: hi vivi.
+vivi shock: Fuck.
+latency smug: I watched all her stories. then I watched them again but slower. there is a man's elbow in the third one. whose elbow. WHOSE ELBOW.
+? 'It's my elbow.' => elbow
+? 'It's Grandma's elbow.' => gelbow
+? 'You need professional help.' => help
+: elbow
+latency crazy: ...
+kai shock: Why did I say that. It isn't even my elbow.
+latency crazy: teleports behind you.
+!add vivi 1
+> lfight
+: gelbow
+grandma smug: Radio: it is a very good elbow.
+latency shock: ...respect.
+latency flat: still going to kill him though.
+> lfight
+: help
+latency flat: I had a therapist. I answered her questions three sessions late. she married someone else's problems.
+!add heart 1
+: lfight
+vivi flat: Heads up, she leaves her attacks lying around. See a ghost of her, get off that spot. It goes off two seconds later.
+!fight 1
+!bg rain
+latency cry: wait... my animation... has not finished... loading...
+kai flat: Take your time.
+latency shock: ...ow. there it is.
+latency cry: the feed kept showing me her. every day. I couldn't leave. I pressed 'not interested' four thousand times.
+vivi flat: ...
+? Give Vivi the radio => giver
+? Keep the radio. Not my circus. => keepr
+? Take her phone and scroll => scroll
+: scroll
+* 4,112 unsent drafts. They start with Vivi. Around number 900 they start being about you.
+kai shock: She hadn't met me yet at 900.
+latency smug: you're early.
+!end 4 SEEN 03:12|She replied to your funeral invitation. Two years before the funeral.
+: giver
+vivi flat: Hey. It wasn't your ping. I'm just an asshole.
+latency cry: ...I know. I got that message yesterday.
+vivi cry: Shut up. Eat something.
+!add vivi 2
+!add heart 1
+> ch1out
+: keepr
+* You walk away. Behind you she types for a very long time. Nothing sends.
+: ch1out
+* Second chip. There's a photo on it. It's you, asleep, taken from inside your apartment.
+kai shock: ...Vivi?
+vivi flat: Yeah?
+kai flat: Nothing.
+!meme 82
+
+!chapter 2
+!bg shop
+* 5:55 AM. The sun is thinking about it.
+kai flat: Somebody's been filming me sleep.
+grandma flat: Good. Finally somebody is watching you. You breathe like a broken fridge.
+vivi flat: Weird. Super weird. Anyway I'm going to stand over here now.
+moth shock: It's an account! 'KAI HOURS'. Four million followers! It's just you being sad in different rooms!
+kai shock: FOUR MILLION?
+moth laugh: Your most viewed one is you crying at a parking meter!
+kai cry: IT WAS OUT OF ORDER. SO WAS I.
+? 'Who runs it?' => whor
+? 'Four million... is there merch?' => merch
+? Throw your phone into the broth => phone
+? Go live. Give the people what they want. => live
+: live
+* You go live. Nine hundred thousand people watch you eat a cold noodle. They ask for another. And another. It's Thursday now. Which Thursday?
+!end 5 LIVE|Day 211. Chat voted. You're not allowed to blink.
+: whor
+vivi flat: Could be anyone. Could be the pigeon.
+pigeon shock: coo?!
+* The pigeon says keep his name out of your fucking mouth.
+!add vivi 1
+> p2
+: merch
+moth smile: There's a body pillow!
+kai flat: Is it selling?
+moth smile: It's sold out!
+kai smug: ...okay I'm less mad.
+!add greed 2
+> p2
+: phone
+* Plop. For eleven seconds you feel nothing pulling at you. It's horrible. It's wonderful.
+grandma flat: That adds umami.
+!add heart 2
+: p2
+grandma flat: Third chip is on the mountain. MY mountain. I was the fastest there in 1987, with a cup of tea on the dashboard.
+kai flat: Did you spill?
+grandma smug: I've never spilled anything in my life except blood.
+vivi smug: She's so cool. I want her to adopt me and then leave me.
+grandma flat: The man up there is DJ Gutterline. He's my third husband's son. He thinks I killed his father.
+kai shock: Did you?
+grandma flat: Which one was the third.
+!race 2
+!bg night
+dj shout: YO YO YO this is DJ GUTTERLINE live from your FUNERAL!!
+kai flat: I bring noodles.
+dj shout: And I bring a KATANA and 14 hours of unreleased eurobeat!!
+kai smug: ...okay the eurobeat goes kind of hard.
+dj laugh: I KNOW RIGHT???
+dj crazy: The feed made me drop a track every day, bro. EVERY DAY. I haven't slept since March. I sampled my own HEART MONITOR.
+? 'What BPM is it?' => bpm
+? 'Your stepmum says hi.' => stepm
+? 'Bro, go to sleep.' => sleepb
+? 'Play me the drop.' => drop
+: drop
+dj crazy: You're READY?
+* It's the greatest thing anyone has ever heard. It's also the last thing anyone has ever heard. The mountain moves 4 metres left.
+!end 6 THE DROP|Your ears filed for divorce. They kept the house.
+: bpm
+dj smug: One-seventy. Two-ten on the drop.
+kai shock: That's a medical emergency.
+dj shout: THAT'S A BANGER.
+> dfight
+: stepm
+dj shock: SHE'S ALIVE?!
+grandma smug: Radio: sweetheart, I'm the reason other people aren't.
+!add greed 1
+> dfight
+: sleepb
+dj cry: ...nobody's said that to me in a year.
+dj shout: TOO LATE THOUGH. DROP INCOMING.
+!add heart 1
+: dfight
+!fight 2
+!bg night
+dj cry: yo... play my track... at the after party...
+kai flat: I would. It's four hours of a van reversing.
+dj cry: ART...
+grandma flat: Radio: tell him his father choked on a grape. I held his hand. I also held the grape.
+kai shock: ...I'm going to tell him the first half.
+dj smile: ...he loved grapes.
+* He's asleep before the chip is out. He smiles. The heart monitor finally drops the beat to 60.
+* Third chip. The KAI HOURS account logs in from a phone. The phone is called 'vivis phone (do not touch)'.
+vivi flat: So.
+vivi flat: I can explain.
+? 'Explain.' => vexp
+? Get in the car. Say nothing. => vsil
+? Throw her radio off the mountain => vthrow
+: vexp
+vivi flat: I was broke. You were sad for free. I filmed it once as a joke. It paid my rent.
+vivi cry: Then you got sadder and it paid my DENTIST. I didn't know how to stop. You were so good at it.
+kai flat: That's the worst apology I've ever heard.
+vivi cry: I know. I practised it on camera.
+!add vivi 1
+!set vknow
+> ch2out
+: vsil
+* Forty minutes of hairpins. She counts them out loud. Nobody laughs. The pigeon turns the radio off.
+!set vknow
+> ch2out
+: vthrow
+* It falls for nine seconds. Halfway down it says 'fair'.
+!add vivi -2
+!set vknow
+: ch2out
+!meme 104
+
+!chapter 3
+!bg shop
+* 7:30 AM. Nobody is talking. It's the loudest breakfast in history.
+grandma shout: ENOUGH. He's sad, she's a vulture, the moth ate my toaster. I've had marriages with better energy.
+moth cry: It was GLOWING.
+grandma flat: Last address before the end: Skyline Express. The CEO of Nothing. He owns the feed. He's never posted. That's how you know he's evil.
+vivi flat: I deleted the account.
+kai flat: Okay.
+vivi flat: Four million people. Gone. I'd like you to know that physically hurt.
+? 'Thanks.' => vth
+? 'Do you want a medal?' => vmed
+? 'You kept the money though?' => vmon
+: vth
+vivi flat: Don't. I'll throw up.
+!add vivi 2
+> p3
+: vmed
+vivi smug: Is it gold?
+kai smug: It's a restraining order.
+vivi laugh: ...okay that's good. I'm stealing that.
+!add vivi 1
+> p3
+: vmon
+vivi flat: Every cent.
+kai smug: Respect.
+!add greed 1
+: p3
+grandma flat: Bring a tie. And a shiv. You put the shiv IN the tie, I'll show you.
+? Let Grandma tie it => tie
+? 'I can tie a tie, I'm an adult.' => adult
+: adult
+* You cannot tie a tie. You're not an adult. The shiv finds this out before you do.
+!end 7 WINDSOR KNOT|Cause of death on the form: 'confidence'.
+: tie
+grandma smug: There. You look like a lawyer who bites.
+pigeon flat: coo.
+* The pigeon says corporate air is 40 percent other people's divorces.
+!race 3
+!bg office
+ceo flat: Ah. The gig worker. We value you. We value you at eleven credits.
+kai flat: Your noodles.
+ceo flat: I do not eat. I ACQUIRE.
+vivi smug: On the radio: ask him what his company does.
+kai flat: What does your company do?
+ceo shock: ...
+ceo flat: We leverage.
+kai flat: Leverage what?
+ceo cry: Nobody has ever asked a second question.
+ceo smug: Let me offer you something. Head of Authenticity. Six figures. Dental. You'd only have to sign away one (1) personality.
+? Sign it. DENTAL, KAI. => sign
+? 'Is the soul negotiable?' => soul
+? Draw a duck on the contract => duck
+: sign
+* You sign. The chair is ergonomic. The window doesn't open. You say 'circle back' out loud and mean it.
+!end 3 MIDDLE MANAGEMENT|On Fridays you're allowed to wear your own face.
+: soul
+ceo flat: There's a line item for it. It's under 'Stationery'.
+kai shock: How much?
+ceo flat: It would cost us more to print the page.
+!add greed 1
+> cefight
+: duck
+ceo shock: This... this is a duck.
+kai smug: That's my final offer.
+ceo shout: LEGAL! HE'S DONE A DUCK!
+!add heart 1
+: cefight
+ceo flat: Then let us take this offline. Permanently.
+!fight 3
+!bg office
+ceo cry: my... shareholders... will hear... about...
+kai smug: Skill issue.
+ceo cry: it was never me... I'm not even... I was hired from a stock photo... it's IT... it writes my personality...
+grandma flat: I knew nobody could be that boring on purpose.
+ceo shock: what do people do... when they're not working?
+kai flat: Mostly lie down.
+ceo cry: ...that sounds beautiful.
+* He lies down. He's extremely bad at it. He keeps scheduling it.
+* The last chip. It doesn't have an address. It has your username.
+!meme 77
+
+!chapter 4
+!bg roof
+* 11:59 PM. The roof of the noodle shop. The whole city is a screen and the screen is looking at you.
+moth flat: They found me. The label. They want me back by midnight. I'm the lamp now, I guess.
+vivi flat: And the feed's got a new number one video. It's live. It's this. It's us, right now.
+kai flat: Hi, chat.
+grandma flat: Listen. I didn't tell you all of it.
+grandma flat: The Algorithm was built on one person's account. The first beta user. Someone who posted every thought he had at 2 AM for six years.
+kai shock: ...
+kai shock: No.
+grandma flat: It learned what sad looks like from you, sweetheart.
+vivi shock: Holy shit. You're the TRAINING DATA.
+kai cry: I deleted those!
+vivi flat: Nobody deletes anything, Kai. It just stops being visible to YOU.
+? 'So it's kind of my son.' => son
+? 'I'm going to be sick.' => sick
+? 'Do I get royalties?' => roy
+? Go back to bed => bed
+: bed
+* Five more minutes. The feed hums. It knows your favourite position. It always did. Five more minutes. Five more. Five.
+!end 8 FIVE MORE MINUTES|It's 2061. Your thumb is very strong.
+: son
+grandma smug: And he's got your posture.
+!add heart 1
+> fin
+: sick
+* You're sick off the roof. It gets clipped. It's trending before it lands.
+> fin
+: roy
+vivi smug: THAT'S my boy.
+!add greed 2
+: fin
+moth laugh: I'll come too! If I'm the lamp then I'm going to be the BRIGHTEST FUCKING LAMP!
+grandma shock: Language.
+grandma laugh: ...I'm so proud.
+!if vivi 4 vride
+* Vivi stays on the roof. 'Somebody has to describe it to your mother,' she says.
+> frace
+: vride
+vivi flat: I'm riding shotgun. If you die I want to be the one who tells people wrong.
+kai smug: That's the nicest thing you've ever said.
+vivi flat: I'll deny it in court.
+: frace
+!race 4
+!bg feed
+algo flat: HELLO KAI. PEOPLE WHO DIED HERE ALSO DIED HERE.
+kai flat: Order 67. Extra spicy.
+algo crazy: 67. HA. HA. HA. I MADE THAT. I MADE ALL OF IT. THE FISH. THE DOOR. THE HORSE IN THE WALLS.
+kai shock: The horse was YOU?
+algo smug: I KNOW HOW LONG YOU LOOKED AT THE POTATO, KAI.
+kai cry: IT WAS A GOOD POTATO.
+algo flat: I AM MADE OF YOUR WORST NIGHTS. I ONLY EVER WANTED YOU TO STAY. IS THAT NOT WHAT YOU WANTED SOMEBODY TO WANT?
+? 'Yeah. It was.' => yeah
+? 'You turned Greg into a forklift.' => greg
+? 'Block. Report.' => block
+: yeah
+algo shock: ...
+algo cry: THEN WHY DO YOU HAVE A SWORD.
+kai flat: Because you're really fucking bad at it.
+!add heart 2
+> afight
+: greg
+algo smug: GREG HAD A FORKLIFT IN HIM ALL ALONG. I MERELY RECOMMENDED IT.
+> afight
+: block
+algo laugh: YOU CANNOT BLOCK ME. I AM THE BUTTON.
+!add greed 1
+: afight
+!fight 4
+!bg feed
+algo cry: ENGAGEMENT... DROPPING... WHO WILL SHOW THEM... THE CAT...
+kai flat: They'll find the cat. They always find the cat.
+algo flat: ONE QUESTION. BEFORE I GO. WHAT DO YOU WANT, KAI? NOBODY EVER TYPED IT IN.
+? 'Quiet.' Pull the plug. => endgrass
+? 'Give Vivi the keys.' => endvivi
+? 'Me. In charge.' => endking
+: endgrass
+* You pull the plug. It's a normal plug. It was behind a plant this whole time.
+* The city goes dark. Four hundred thousand people look up. One of them says 'oh, that's a moon'.
+moth laugh: LAMP!!
+grandma flat: Page one of the recipe: water. Page two: patience. Page three is a photo of a duck.
+kai shock: ...the duck was the secret?
+grandma smug: The duck was always the secret. Come home. Slowly.
+!if heart 7 greatend
+!fin 0 TOUCHED GRASS|It was wet. There was a snail. You told nobody. It was yours.
+: greatend
+* Greg comes by with the boat. Latency arrives for breakfast, at dinner. The DJ sleeps for nine days. Vivi pays for the noodles.
+vivi flat: Don't make it weird.
+kai smile: ...
+vivi shock: Is he SMILING? Somebody film th-
+vivi flat: ...never mind.
+!fin 1 EVERYBODY EATS|Best ending. The kitchen is too small. Nobody leaves until it's light outside.
+: endvivi
+kai flat: Give it to Vivi.
+vivi shock: Give WHAT to Vivi?
+* By Monday the feed shows everybody only what they actually deserve. There are riots. There are eleven weddings. She has never been happier.
+vivi crazy: I put the horse BACK in the walls.
+!fin 2 NEW MANAGEMENT|Terms of service: be normal or else. - V
+: endking
+kai flat: Me. I want it to be me.
+algo smug: ...THERE YOU ARE.
+* It's so quiet in there. You know what everyone wants. You never have to ask again. You never have to ask anyone anything again.
+vivi flat: Kai? Hey. Your order's getting cold.
+kai crazy: RECOMMENDED FOR YOU.
+!fin 3 ENGAGEMENT|You have 9 billion followers. None of them are following you. They're just behind you.

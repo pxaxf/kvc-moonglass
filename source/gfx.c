@@ -7,7 +7,9 @@ Bucket g_b[B_N]; Cam g_cam; float g_2dz; uint32_t g_seed = 0x1337BEEF; Lights g_
 static Vtx dummy[4*64];
 const UV UV_SOLID = { 1022/1024.f, 1022/1024.f, 1023/1024.f, 1023/1024.f };
 UV city_uv(float x,float y,float w,float h){ UV r={(x+.5f)/1024,(y+.5f)/1024,(x+w-.5f)/1024,(y+h-.5f)/1024}; return r; }
-UV meme_uv(int i,int*tex){ int t=0; i%=MEMES; while(i>=meme_first[t+1])t++; i-=meme_first[t]; *tex=TEX_MEME+t; return city_uv((i&7)*128,(i>>3)*128,128,128); }
+UV meme_uv(int i,int*tex){ int t=0; i%=MEMES; while(t<SHEETS-1&&i>=meme_first[t+1])t++; i-=meme_first[t]; *tex=TEX_MEME+t; return city_uv((i&7)*128,(i>>3)*128,128,128); }
+float g_day[4]={0,0,0,1};
+UV cast_uv(int w,int m,int*tex){ int k=w*9+m; *tex=TEX_CAST+k/30; k%=30; return city_uv(k%6*170,k/6*204,170,204); }
 UV fx_uv(int i){ float x=(i&3)*.25f,y=(i>>2)*.25f; UV r={x+.004f,y+.004f,x+.246f,y+.246f}; return r; }
 
 void gfx_reset(void){ for(int i=0;i<B_N;i++){ g_b[i].n=0; g_b[i].nc=0; } g_2dz=0; }

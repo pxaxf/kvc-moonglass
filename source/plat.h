@@ -9,4 +9,7 @@ void  plat_free(void *p);
 void *plat_load(const char *name,int *size);   // romfs file, malloc'd
 FILE *plat_open(const char *name);
 void  plat_flush(void *p,size_t n);
-bool  plat_save(const void *d,int n); int plat_loadsave(void *d,int n);
+const char *plat_music(void);        // folder with the player's songs
+void  plat_save(const void *d,int n);   // copies and returns at once, a worker writes it
+void  plat_save_wait(void);
+ int plat_loadsave(void *d,int n);

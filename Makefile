@@ -9,8 +9,8 @@ CTRULIB ?= $(DEVKITPRO)/libctru
 P       := $(DEVKITARM)/bin/arm-none-eabi-
 export PATH := $(DEVKITPRO)/tools/bin:$(DEVKITARM)/bin:$(PATH)
 VMAJOR := 1
-VMINOR := 0
-VMICRO := 3
+VMINOR := 1
+VMICRO := 0
 TITLE  := KvC Driftblade
 DESC   := Slice. Drift. Deliver noodles.
 AUTHOR := K-Vibecoded
@@ -44,6 +44,7 @@ driftblade.cia: driftblade.elf driftblade.smdh build/banner.bnr meta/driftblade.
 	makerom -f cia -o $@ -target t -exefslogo -rsf meta/driftblade.rsf -elf build/strip.elf -icon driftblade.smdh -banner build/banner.bnr -DAPP_ROMFS=romfs -DAPP_TITLE="$(TITLE)" -DAPP_PRODUCT_CODE=CTR-P-KVDB -DAPP_UNIQUE_ID=0xF4B5D -major $(VMAJOR) -minor $(VMINOR) -micro $(VMICRO)
 assets:
 	python3 tools/gen_models.py
+	python3 tools/gen_story.py
 	python3 tools/gen_assets.py
 	python3 tools/gen_audio.py
 	python3 tools/gen_meta.py

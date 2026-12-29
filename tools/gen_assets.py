@@ -3,7 +3,8 @@ import sys, os; sys.path.insert(0,os.path.dirname(__file__))
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import numpy as np, random, math, struct
 import memes
-from memes import emoji
+from memes import emoji, ink
+import anime
 ROOT=os.path.join(os.path.dirname(__file__),'..'); F=os.path.join(ROOT,'assets','fonts')
 CJK='/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'
 def ft(n,s): return ImageFont.truetype(n if '/' in n else os.path.join(F,n),int(s))
@@ -27,7 +28,7 @@ def facade(cols,rows,base,pal,p,gap=.28,bands=None):
 def shop(sign,k,glyph):
     im,d=cell(c=(16,14,26)); d.rectangle((6*SS,44*SS,122*SS,128*SS),fill=tuple(int(v*.55+60) for v in k)); 
     for x in (6,36,64,92,120): d.rectangle((x*SS,44*SS,(x+3)*SS,128*SS),fill=(20,16,30))
-    for i in range(4): e=emoji(glyph,20); im.paste(e.resize((20*SS,20*SS)),((12+29*i)*SS,int(74*SS)),e.resize((20*SS,20*SS)))
+    for i in range(4): e=(anime.emo(glyph,24*SS) or ink(emoji(glyph,24))).resize((24*SS,24*SS)); im.paste(e,((10+29*i)*SS,int(72*SS)),e)
     d=ImageDraw.Draw(im); d.rectangle((3*SS,8*SS,125*SS,38*SS),fill=(8,6,16),outline=k,width=2*SS); f=ft('Anton.ttf',22*SS)
     d.text((64*SS,23*SS),sign,font=f,fill=k,anchor='mm'); d.rectangle((0,38*SS,128*SS,44*SS),fill=tuple(int(v*.8) for v in k)); return glow(im,4,.55)
 def vsign(t,k,k2,cjk=False):
@@ -36,7 +37,7 @@ def vsign(t,k,k2,cjk=False):
     return glow(glow(im,5,.8),2,.4)
 def hsign(t,k,k2,e=None,cjk=False):
     im,d=cell(128,64,(10,6,18)); d.rounded_rectangle((3*SS,3*SS,125*SS,61*SS),8*SS,outline=k2,width=2*SS); x=66; w=112
-    if e: q=emoji(e,44).resize((44*SS,44*SS)); im.paste(q,(8*SS,10*SS),q); x=88; w=66
+    if e: q=anime.emo(e,44*SS) or ink(emoji(e,44)).resize((44*SS,44*SS)); im.paste(q,(8*SS,10*SS),q); x=88; w=66
     s=40*SS; ls=t.split('\n')
     while max(d.textlength(l,font=ft(CJK if cjk else 'Anton.ttf',s)) for l in ls)>w*SS or s*len(ls)>52*SS: s-=SS
     d.multiline_text((x*SS,32*SS),t,font=ft(CJK if cjk else 'Anton.ttf',s),fill=k,anchor='mm',align='center',spacing=2*SS); return glow(glow(im,5,.7),2,.4)
@@ -99,16 +100,24 @@ def moon():
     im,d=cell(); d.ellipse((6*SS,6*SS,122*SS,122*SS),fill=(255,214,190))
     for x,y,r in [(40,44,13),(80,34,8),(74,80,17),(44,88,8),(98,64,7)]: d.ellipse(((x-r)*SS,(y-r)*SS,(x+r)*SS,(y+r)*SS),fill=(236,186,170))
     return im
-def faces():
+MOOD16=['flat','smile','angry','x','sleepy','shock','money','dead','spiral','love','cry','evil','shout','crazy','smug','think']
+def faces():                                                         # what the visors show: glowing anime eyes
     im=Image.new('RGB',(1024,128)); 
-    E=[('o','o','-'),('^','^','w'),('>','<','A'),('x','x','~'),('-','-','_'),('O','O','o'),('$','$','D'),('L','L',''),('@','@','?'),('♥','♥','u'),('T','T','n'),('6','7',''),('!','!','!'),('W','W',''),('#','#','='),('•','•','3')]
     for j,(k,b) in enumerate([(CY,(4,20,34)),(RE,(36,4,10))]):
-        for i,(l,r,m) in enumerate(E):
-            c,d=cell(64,64,b); f=ft('/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc',26*SS)
-            d.text((19*SS,24*SS),l,font=f,fill=k,anchor='mm'); d.text((45*SS,24*SS),r,font=f,fill=k,anchor='mm'); d.text((32*SS,47*SS),m,font=f,fill=k,anchor='mm')
-            for y in range(0,64,4): d.rectangle((0,y*SS,64*SS,(y+.8)*SS),fill=tuple(v//2 for v in b))
-            im.paste(down(glow(c,3,.7)),(i*64,j*64))
+        for i,m in enumerate(MOOD16):
+            d=anime.A(64,64,.60,32,25,4); sp=dict(skin=b,hair=k,eye=k,browc=k,brow=5,ew=16,eh=17,fem=True,slit=j,fang=j); 
+            for q in(-1,1): anime.eye(d,q,sp,anime.MOODS[m],m)
+            anime.mouth(d,anime.MOODS[m][5],sp); e=d.img(False); c,g=cell(64,64,b); a=np.asarray(e,float).copy(); dark=a[...,:3].max(2)<70; a[dark,:3]=k; e=Image.fromarray(np.uint8(a),'RGBA'); c.paste(e,(0,0),e); g=ImageDraw.Draw(c)
+            for y in range(0,64,4): g.rectangle((0,y*SS,64*SS,(y+.7)*SS),fill=tuple(v//2 for v in b))
+            im.paste(down(glow(c,2.5,.5)),(i*64,j*64))
     return im
+CASTN=['kai','grandma','crashout','latency','dj','ceo','algo','pigeon','moth','vivi']; CM=['flat','smug','shout','shock','crazy','cry','laugh','smile','dead']
+def cast():                                                          # half-length sprites for the story: 10 people, 9 moods, 170x204 each
+    r=[Image.new('RGBA',(1024,1024),(34,20,48,0)) for _ in range(3)]
+    for i,n in enumerate(CASTN):
+        for m,mood in enumerate(CM): k=i*9+m; r[k//30].paste(anime.bust(n,mood),(k%6*170,k%30//6*204))
+    for q in r: ImageDraw.Draw(q).rectangle((1018,1018,1023,1023),fill='white')
+    return r
 def city():
     A=Image.new('RGB',(1024,1024)); dk=(12,11,24); P=lambda im,x,y: A.paste(down(im) if im.width>1024 or im.width in(512,256) or im.height==512 else im,(x,y))
     w=[(255,210,140),(255,180,110),(190,225,255)]; n=[PINK,PU,CY]
@@ -142,38 +151,41 @@ def fx():
     c[7]=np.clip(1-r,0,1)**3+.7*np.exp(-(y*30)**2)*np.clip(1-abs(x),0,1)**1.5
     for i,v in enumerate(c): out[(i//4)*256:(i//4)*256+256,(i%4)*256:(i%4)*256+256,3]=np.clip(v,0,1)
     out[-8:,-8:,3]=1; return Image.fromarray(np.uint8(out*255)).resize((256,256),Image.BOX)
-def rendered(i):                                                     # portraits made from the 3D models (host/driftblade_host portraits)
-    p=os.path.join(ROOT,'assets','portraits','p%d.png'%i)
-    if not os.path.exists(p): return None
-    T=[((40,130,210),(26,10,70)),0,((200,80,30),(60,12,20)),((30,150,190),(20,10,70)),((190,130,20),(60,24,10)),((130,50,200),(28,8,60)),((190,10,50),(30,0,14))][i]; im=Image.new('RGBA',(512,512)); d=ImageDraw.Draw(im)
+def portrait(i):                                                     # 128x128 call pictures
+    T=[((40,130,210),(26,10,70)),((190,70,150),(50,10,70)),((230,110,40),(70,14,20)),((60,190,230),(20,14,80)),((220,160,30),(70,30,10)),((150,70,220),(34,10,70)),((210,20,60),(36,0,18)),((90,160,130),(14,30,50))][i]; im=Image.new('RGBA',(512,512)); d=ImageDraw.Draw(im)
     for y in range(512): d.line((0,y,512,y),fill=tuple(int(T[0][k]*(1-y/512)+T[1][k]*y/512) for k in range(3))+(255,))
-    for k in range(7): d.polygon([(-200+k*130,512),(-140+k*130,512),(160+k*130,0),(100+k*130,0)],fill=tuple(min(255,int(v*.78)) for v in T[0])+(255,)) if k%2 else None
-    im=im.filter(ImageFilter.GaussianBlur(3)); im.alpha_composite(Image.open(p).convert('RGBA').resize((512,512),Image.LANCZOS)); return im.convert('RGB').resize((128,128),Image.LANCZOS)
-def portrait(i):                                                     # 128x128 codec faces
-    im=Image.new('RGB',(512,512)); d=ImageDraw.Draw(im); T=[((20,60,110),(8,8,30)),((110,50,120),(20,8,40)),((120,40,20),(30,6,8)),((20,100,110),(4,14,30)),((100,60,10),(20,10,4)),((90,20,90),(16,4,24)),((110,0,30),(8,0,8)),((40,90,40),(6,16,10))][i]
-    for y in range(512): d.line((0,y,512,y),fill=tuple(int(T[0][k]*(1-y/512)+T[1][k]*y/512) for k in range(3)))
-    def el(x,y,rx,ry,c,**k): d.ellipse((x-rx,y-ry,x+rx,y+ry),fill=c,**k)
-    def po(p,c): d.polygon(p,fill=c)
-    if i==0:   # Kai: hood, visor, scar light
-        po([(60,512),(110,400),(256,370),(402,400),(452,512)],(26,28,48)); po([(200,400),(256,470),(312,400)],(230,60,110))
-        el(256,250,112,140,(232,190,165)); po([(130,250),(120,130),(190,60),(270,36),(350,70),(396,150),(384,260),(350,170),(300,210),(270,140),(230,200),(190,150),(150,220)],(236,240,255)); po([(150,200),(180,110),(210,190)],(120,220,255))
-        po([(150,240),(362,240),(350,292),(270,300),(256,284),(242,300),(162,292)],(14,16,30)); d.line((160,262,352,262),fill=CY,width=9); d.line((225,345,285,338),fill=(120,60,60),width=7); d.line((330,300,346,350),fill=PINK,width=7)
-    if i==1:   # Grandma.exe
-        q=emoji('👵',92).resize((400,400)); im.paste(q,(56,80),q); d=ImageDraw.Draw(im); d.rectangle((150,215,362,262),fill=(20,10,40)); d.line((160,238,352,238),fill=PINK,width=12); [d.line((0,y,512,y),fill=(255,150,230) if y%32==0 else T[1],width=1) for y in range(0,512,16)]
-    if i in(2,3,4,5,6):
-        k=[OR,CY,YE,PU,RE][i-2]; b=[(70,40,34),(26,50,70),(80,66,30),(48,26,70),(24,8,16)][i-2]
-        po([(20,512),(80,390),(256,350),(432,390),(492,512)],b); po([(40,512),(96,410),(150,400),(120,512)],k); po([(472,512),(416,410),(362,400),(392,512)],k)
-        if i==2: [po([(x,120),(x+44,120),(x+22+(x-234)*.25,30)],k) for x in (130,234,338)]
-        if i==3: po([(110,140),(60,420),(130,380)],(200,240,255)); po([(402,140),(452,420),(382,380)],(200,240,255))
-        if i==4: po([(80,150),(256,40),(432,150)],(200,60,40)); d.rectangle((80,150,432,166),fill=(255,220,100))
-        if i==5: po([(150,110),(180,20),(256,80),(332,20),(362,110)],YE)
-        if i==6: [el(256+190*math.cos(a),220+190*math.sin(a),24,24,RE) for a in [k*math.pi/5 for k in range(10)]]
-        d.rounded_rectangle((116,120,396,380),34,fill=tuple(min(255,int(v*1.6)) for v in b),outline=k,width=9); d.rounded_rectangle((142,146,370,340),20,fill=(6,6,16))
-        t=[('>','<','A'),('-','^','v'),('•','•','ω'),('$','$','D'),('◉','◉','')][i-2]; f=ft(CJK,120); d.text((200,228),t[0],font=f,fill=k,anchor='mm'); d.text((312,228),t[1],font=f,fill=k,anchor='mm'); d.text((256,300),t[2],font=ft(CJK,76),fill=k,anchor='mm')
-    if i==7: q=emoji('🐦',96).resize((420,420)); im.paste(q,(46,70),q)
-    im=glow(im.resize((512,512)),3,.25); return im.resize((128,128),Image.LANCZOS)
+    for k in range(7): d.polygon([(-200+k*130,512),(-140+k*130,512),(160+k*130,0),(100+k*130,0)],fill=tuple(min(255,int(v*.80)) for v in T[0])+(255,)) if k%2 else None
+    im=im.filter(ImageFilter.GaussianBlur(2)); n=CASTN[i]; k=3.1 if n in('grandma','ceo','dj') else 2.75; im.alpha_composite(anime.render(anime.CAST[n],'flat smug shout smug smug smug evil smug'.split()[i],512,512,k,256,236,True,1)); return im.convert('RGB').resize((128,128),Image.LANCZOS)
 def outlined(txt,font,size,ow,fillc,grad=None):
     f=ft(font,size*SS); l,t,r,b=f.getbbox(txt,stroke_width=ow*SS); im=Image.new('RGBA',(r-l+8,b-t+8)); ImageDraw.Draw(im).text((4-l,4-t),txt,font=f,fill=fillc,stroke_width=int(ow*SS),stroke_fill=(0,0,0,255)); return im
+def icons():
+    """ping, burst, rollback, freeze, heart, play, next, car lag / 64 pixels each, white with alpha so the game can tint them"""
+    import math
+    S=8; out=Image.new('RGBA',(512,64),(0,0,0,0))
+    def ic(i,fn):
+        m=Image.new('L',(64*S,64*S)); d=ImageDraw.Draw(m); fn(d); m=m.resize((64,64),Image.LANCZOS); q=Image.new('RGBA',(64,64),(255,255,255,0)); q.putalpha(m); out.paste(q,(i*64,0))
+    P=lambda *a:[(x*S,y*S) for x,y in a]
+    def ping(d):
+        d.ellipse([10*S,14*S,46*S,50*S],outline=255,width=5*S); d.line(P((28,22),(28,33),(36,38)),fill=255,width=4*S,joint='curve'); d.polygon(P((60,4),(38,30),(46,30),(34,60),(60,24),(51,24)),fill=0); d.polygon(P((60,6),(42,28),(49,28),(38,56),(58,26),(51,26)),fill=255)
+    def burst(d):
+        for k,(x,y) in enumerate(((6,8),(14,26),(22,44))): d.rounded_rectangle([x*S,y*S,(x+26)*S,(y+13)*S],3*S,fill=255); d.polygon(P((x+30,y+1),(x+39,y+6.5),(x+30,y+12)),fill=255)
+    def roll(d):
+        d.arc([10*S,10*S,54*S,54*S],-60,215,fill=255,width=6*S); a=math.radians(-60); x,y=32+19*math.cos(a),32+19*math.sin(a); d.polygon(P((x-15,y-1),(x+4,y-13),(x+5,y+11)),fill=255); d.line(P((32,20),(32,33),(41,38)),fill=255,width=4*S,joint='curve')
+    def frz(d):
+        for k in range(3):
+            a=math.pi*k/3+math.pi/2; c,s=math.cos(a),math.sin(a); d.line(P((32-26*c,32-26*s),(32+26*c,32+26*s)),fill=255,width=5*S)
+            for sg in(1,-1):
+                bx,by=32+15*c*sg,32+15*s*sg
+                for t in(.75,-.75): d.line(P((bx,by),(bx+10*math.cos(a+t+(0 if sg>0 else math.pi)),by+10*math.sin(a+t+(0 if sg>0 else math.pi)))),fill=255,width=4*S)
+    def heart(d):
+        d.ellipse([7*S,12*S,34*S,38*S],fill=255); d.ellipse([30*S,12*S,57*S,38*S],fill=255); d.polygon(P((9.5,32),(54.5,32),(32,57)),fill=255); d.rectangle([20*S,24*S,44*S,34*S],fill=255)
+    def play(d): d.polygon(P((16,8),(54,32),(16,56)),fill=255)
+    def nxt(d): d.polygon(P((8,10),(40,32),(8,54)),fill=255); d.rectangle([44*S,10*S,53*S,54*S],fill=255)
+    def lagcar(d):
+        d.rounded_rectangle([6*S,28*S,50*S,44*S],6*S,fill=255); d.polygon(P((14,29),(20,16),(38,16),(45,29)),fill=255); d.ellipse([11*S,38*S,23*S,50*S],fill=255); d.ellipse([34*S,38*S,46*S,50*S],fill=255)
+        for y in(18,26,34): d.line(P((52,y),(62,y)),fill=255,width=3*S)
+    for i,fn in enumerate((ping,burst,roll,frz,heart,play,nxt,lagcar)): ic(i,fn)
+    return out
 def ui():
     A=Image.new('RGBA',(1024,1024),(0,0,0,0)); x=y=1; rowh=0; out=[]; lhs=[]
     for name,size,ow in [('ChakraPetch-Bold.ttf',12,0),('ChakraPetch-Bold.ttf',16,0),('Anton.ttf',27,1.6),('Orbitron-Black.ttf',22,1.2)]:
@@ -188,7 +200,8 @@ def ui():
             A.paste(Image.fromarray(np.uint8(np.clip(q,0,255)),'RGBA'),(x,y)); g.append((x,y,w,h,ox,oy,adv)); x+=w+1; rowh=max(rowh,h)
         out.append(g)
     print('font rows used',y+rowh); assert y+rowh<760
-    for i in range(8): A.paste((rendered(i) if i<7 else None) or portrait(i),(i*128,768))
+    for i in range(8): A.paste(portrait(i),(i*128,768))
+    A.paste(icons(),(0,200))
     # logo, 512x112
     L=Image.new('RGBA',(2048,448)); t='DRIFTBLADE'; f=ft('Orbitron-Black.ttf',268); m=Image.new('L',L.size); w=f.getlength(t); ImageDraw.Draw(m).text((1024,224),t,font=f,fill=255,anchor='mm'); m=m.transform(m.size,Image.AFFINE,(1,.22,-50,0,1,0),Image.BICUBIC)
     st=m.filter(ImageFilter.MaxFilter(25)); g=np.zeros((448,2048,3)); yy=np.linspace(0,1,448)[:,None]; xx=np.linspace(0,1,2048)[None]; 
@@ -220,17 +233,30 @@ def pack(im,fmt,levels):
         else: s=tile(np.uint8(a)[...,::-1]).tobytes()
         out+=s
     return out
+def etc(im,levels,alpha):                                            # ETC1, blocks in the console's order; with 4 bit alpha when asked
+    import etcpak; out=b''
+    for l in range(levels):
+        q=im if l==0 else im.resize((im.width>>l,im.height>>l),Image.BOX); a=np.asarray(q.convert('RGBA'))[::-1].copy(); h,w=a.shape[:2]; al=a[...,3].copy(); a[...,3]=255
+        if l: a[0,-1,:3]=255
+        n=w//4*(h//4); c=np.frombuffer(etcpak.compress_etc1_rgb(a.tobytes(),w,h),np.uint8).reshape(h//4,w//4,8)[...,::-1]
+        if alpha: t=np.clip(np.round(al/17),0,15).astype(np.uint8).reshape(h//4,4,w//4,4).transpose(0,2,3,1).reshape(h//4,w//4,16); c=np.concatenate([t[...,0::2]|t[...,1::2]<<4,c],2)
+        c=c.reshape(h//8,2,w//8,2,-1).transpose(0,2,1,3,4); out+=c.tobytes()
+    return out
 def lz(b):
     import lz4.block; c=lz4.block.compress(b,mode='high_compression',compression=12,store_size=False); return struct.pack('<II',len(b),len(c))+c
 def save(name,im,fmt,levels):
-    with open(os.path.join(ROOT,'romfs',name+'.tex'),'wb') as f: f.write(struct.pack('<4sHHHH','KVTX'.encode(),im.width,im.height,{'565':3,'4444':4,'rgba8':0}[fmt],levels)+lz(pack(im,fmt,levels)))
+    with open(os.path.join(ROOT,'romfs',name+'.tex'),'wb') as f: f.write(struct.pack('<4sHHHH','KVTX'.encode(),im.width,im.height,{'565':3,'4444':4,'rgba8':0,'etc1':12,'etc1a4':13}[fmt],levels)+lz(etc(im,levels,fmt=='etc1a4') if fmt.startswith('etc') else pack(im,fmt,levels)))
     im.convert('RGBA').save('/tmp/atlas_%s.png'%name)
 if __name__=='__main__':
-    os.makedirs(os.path.join(ROOT,'romfs'),exist_ok=True)
-    save('city',city(),'565',4); s=memes.sheet(); ImageDraw.Draw(s).rectangle((1018,1018,1023,1023),fill='white'); save('meme',s,'565',3)
-    import memes2; a,b=memes2.sheets()
-    for n,q in (('meme2',a),('meme3',b)): ImageDraw.Draw(q).rectangle((1018,1018,1023,1023),fill='white'); save(n,q,'565',3)
-    N=memes.NAMES+memes2.N2+memes2.N3; assert len(N)==60+len(memes2.N2)+len(memes2.N3)
-    open(os.path.join(ROOT,'source','meme_names.h'),'w').write('// Generated by tools/gen_assets.py\n#define MEMES %d\nstatic const int meme_first[4]={0,60,%d,%d};\nstatic const char *const meme_name[MEMES]={%s};\n'%(len(N),60+len(memes2.N2),len(N),','.join('"%s"'%n for n in N)))
-    save('ui',ui(),'4444',1); save('fx',fx(),'rgba8',1)
+    os.makedirs(os.path.join(ROOT,'romfs'),exist_ok=True); part=sys.argv[1:]
+    import memes2, memes3
+    if not part or 'city' in part: save('city',city(),'565',4)
+    if not part or 'meme' in part:
+        for n,q in zip(('meme','meme2','meme3','meme4','meme5'),[memes.sheet(),*memes2.sheets(),*memes3.sheets()]): ImageDraw.Draw(q).rectangle((1016,1016,1023,1023),fill='white'); save(n,q,'etc1',3)
+        L=[memes.NAMES,memes2.N2,memes2.N3,memes3.N4,memes3.N5]; N=sum(L,[]); f=[0]
+        for l in L: f.append(f[-1]+len(l))
+        open(os.path.join(ROOT,'source','meme_names.h'),'w').write('// Generated by tools/gen_assets.py\n#define MEMES %d\n#define SHEETS 5\nstatic const int meme_first[6]={%s};\nstatic const char *const meme_name[MEMES]={%s};\n'%(len(N),','.join(map(str,f)),','.join('"%s"'%n for n in N)))
+    if not part or 'cast' in part:
+        for n,q in zip(('cast1','cast2','cast3'),cast()): save(n,q,'etc1a4',1)
+    if not part or 'ui' in part: save('ui',ui(),'4444',1); save('fx',fx(),'rgba8',1)
     os.system('ls -la '+os.path.join(ROOT,'romfs'))

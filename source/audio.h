@@ -1,4 +1,4 @@
-// Software mixer: one ADPCM music stream, effect voices, engine and tyre loops. 32 kHz stereo.
+// Software mixer: one music stream, effect voices, engine and tyre loops. 32 kHz stereo.
 #pragma once
 #include "common.h"
 #include "sfx_ids.h"
@@ -11,3 +11,7 @@ void engine_sound(float rpm,float vol,float screech);     // vol 0 = off
 void music_speed(float s);                                // slow motion pitches the music down
 void audio_mix(int16_t *out,int frames);                  // called by the platform's sound thread
 extern float g_musvol,g_sfxvol;
+#define MAXTRK 64
+bool music_pump(void);                                    // decodes ahead, called by a worker thread
+void music_next(void); void music_play(int track); int music_kind(void);
+const char *track_name(int i); extern int g_ntrk; extern bool g_radio; extern volatile int g_now,g_nowt;     // the player's own songs

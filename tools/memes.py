@@ -1,6 +1,6 @@
-"""Draws the 60 meme pictures (128x128 each). Everything here is composed from Noto Color Emoji (OFL) and own text."""
+"""Draws the first 60 meme pictures (128x128 each): own anime characters (anime.py), objects from Noto Color Emoji (OFL) inked over, own text."""
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageChops
-import numpy as np, os, random
+import numpy as np, os, random, math
 A=os.path.join(os.path.dirname(__file__),'..','assets','fonts'); EM='/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf'
 S=4; W=128*S
 _f=ImageFont.truetype(EM,109)
@@ -10,8 +10,18 @@ def emoji(ch,size,rot=0,flip=False):
     if flip: im=im.transpose(Image.FLIP_LEFT_RIGHT)
     im=im.resize((int(size*S),)*2,Image.LANCZOS)
     return im.rotate(rot,expand=True,resample=Image.BICUBIC) if rot else im
+import anime
+def ink(im,k=1.0):                                                    # object with a drawn outline and flat colours, to sit next to the characters
+    p=int(max(3,im.width*.022)); q=Image.new('RGBA',(im.width+4*p,)*2); q.paste(im,(2*p,2*p)); a=q.getchannel('A'); rgb=q.convert('RGB').filter(ImageFilter.ModeFilter(max(3,im.width//60|1))); rgb=ImageEnhance.Color(rgb).enhance(1.15)
+    n=np.asarray(rgb,float); n=np.round(n/36)*36; o=a.filter(ImageFilter.MaxFilter(p*2//2*2+1)); r=Image.new('RGBA',q.size,(34,20,48,0)); r.putalpha(o); f=Image.fromarray(np.uint8(np.clip(n,0,255))).convert('RGBA'); f.putalpha(a); r.alpha_composite(f); return r
 def put(c,ch,x,y,size,rot=0,flip=False):
-    e=emoji(ch,size,rot,flip); c.alpha_composite(e,(max(0,int(x*S-e.width/2)),max(0,int(y*S-e.height/2)))) if x*S-e.width/2>=0 and y*S-e.height/2>=0 else c.paste(e,(int(x*S-e.width/2),int(y*S-e.height/2)),e)
+    if anime.EMO.get(ch) or anime.EMO.get(ch.replace('\ufe0f','')):
+        if size>=52 and c.width==W:                                    # large: half-length figure down to the lower edge
+            w=int(size*S*1.9); top=max(0,int((y-size*.66)*S)); k=size/128*S*.70; h=W-top; e=anime.emo_bust(ch,w,h,k,w/2,(y-size*.02)*S-top,math.radians(rot)*.5); 
+        else: e=anime.emo(ch,int(size*S*1.08)); top=int(y*S-e.height/2); w=e.width; e=e.rotate(rot,resample=Image.BICUBIC) if rot else e
+        if flip: e=e.transpose(Image.FLIP_LEFT_RIGHT)
+        L=Image.new('RGBA',c.size,(0,0,0,0)); L.paste(e,(int(x*S-w/2),top)); c.alpha_composite(L); return
+    e=ink(emoji(ch,size,0,flip)); e=e.rotate(rot,expand=True,resample=Image.BICUBIC) if rot else e; c.alpha_composite(e,(max(0,int(x*S-e.width/2)),max(0,int(y*S-e.height/2)))) if x*S-e.width/2>=0 and y*S-e.height/2>=0 else c.paste(e,(int(x*S-e.width/2),int(y*S-e.height/2)),e)
 def fnt(n,s): return ImageFont.truetype(os.path.join(A,n),int(s*S))
 def fit(d,t,font,mx,mw,mn=8):
     s=mx

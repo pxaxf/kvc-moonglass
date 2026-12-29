@@ -7,4 +7,4 @@ static int lz4_block(const uint8_t*s,int n,uint8_t*d,int cap){ const uint8_t*e=s
 	return o-d; }
 static bool tex_info(const uint8_t*f,TexFile*t){ if(memcmp(f,"KVTX",4))return false; const uint16_t*h=(const uint16_t*)(f+4); t->w=h[0];t->h=h[1];t->fmt=h[2];t->levels=h[3]; memcpy(&t->size,f+12,4); return true; }
 static bool tex_unpack(const uint8_t*f,void*dst,int cap){ int n; memcpy(&n,f+16,4); return lz4_block(f+20,n,dst,cap)>0; }
-static const char*const tex_files[]={"city.tex","meme.tex","meme2.tex","meme3.tex","ui.tex","fx.tex"};
+static const char*const tex_files[]={"city.tex","meme.tex","meme2.tex","meme3.tex","meme4.tex","meme5.tex","ui.tex","fx.tex","cast1.tex","cast2.tex","cast3.tex"};

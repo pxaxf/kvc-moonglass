@@ -20,20 +20,23 @@ static V3 env(V3 r,V3 a,V3 b,V3 sky,float sharp){                               
 	float s1=smooth((fabsf(r.x+.18f)<.16f?1:0)*1.f),v=h>.50f&&h<.86f?1:0; float soft=clampf((.17f-fabsf(r.x+.2f))*12,0,1)*clampf((h-.42f)*9,0,1)*clampf((.93f-h)*9,0,1); (void)s1;(void)v; o=add(o,mul(v3(1,.97f,.95f),soft*.95f));
 	float s2=clampf((.05f-fabsf(r.x-.42f))*30,0,1)*clampf((h-.30f)*9,0,1)*clampf((.8f-h)*9,0,1); o=mad(o,b,s2*.8f); return o; }
 static uint32_t pk(V3 c){ return RGBA((int)(clampf(c.x,0,1)*255),(int)(clampf(c.y,0,1)*255),(int)(clampf(c.z,0,1)*255),255); }
+#define TS(v,e) smooth(clampf(((v)-(e))/.07f+.5f,0,1))
 void mat_build(col n1,col n2,col amb,col sky){
 	static col last[4]; if(last[0]==n1&&last[1]==n2&&last[2]==amb&&last[3]==sky)return; last[0]=n1;last[1]=n2;last[2]=amb;last[3]=sky;
 	V3 a=c3(n1),b=c3(n2),am=c3(amb),sk=add(c3(sky),v3(.12f,.10f,.2f)),W=v3(1,1,1); V3 key=norm(v3(-.35f,.75f,.62f)),lp=norm(v3(-.92f,.12f,-.10f)),lc=norm(v3(.92f,.05f,-.05f));
 	for(int y=0;y<128;y++)for(int x=0;x<256;x++){ int m=(y>>6)*4+(x>>6); float nx=((x&63)+.5f-32)/30.f,ny=(32-(y&63)-.5f)/30.f,q=nx*nx+ny*ny; if(q>.999f){ float l=sqrtf(.999f/q); nx*=l;ny*=l;q=.999f; } float nz=sqrtf(1-q); V3 n=v3(nx,ny,nz);
-		float k=MAX(0,dot(n,key)),hem=.5f+.5f*ny,rp=MAX(0,dot(n,lp)),rc=MAX(0,dot(n,lc)),fr=powf(1-nz,3); V3 r=v3(2*nz*nx,2*nz*ny,2*nz*nz-1); V3 base=add(mul(am,.46f+.72f*hem),mul(W,.70f*k)); V3 side=add(mul(a,rp),mul(b,rc)); V3 D,S=v3(0,0,0);
+		float k=dot(n,key),hem=.5f+.5f*ny,rp=MAX(0,dot(n,lp)),rc=MAX(0,dot(n,lc)),fr=powf(1-nz,3); if(m!=1&&m!=4){                    // drawn, not rendered: light falls in clean steps like in an anime cel
+			k=.30f*TS(k,.02f)+.34f*TS(k,.38f)+.42f*TS(k,.88f); hem=.35f+.40f*TS(ny,-.30f); rp=.85f*TS(rp,.62f)+.10f*rp; rc=.85f*TS(rc,.62f)+.10f*rc; } k=MAX(0,k); V3 r=v3(2*nz*nx,2*nz*ny,2*nz*nz-1); V3 base=add(mul(am,.46f+.72f*hem),mul(W,.70f*k)); V3 side=add(mul(a,rp),mul(b,rc)); V3 D,S=v3(0,0,0);
 		switch(m){
 		case 0: D=add(mul(base,.92f),mul(side,.55f)); S=add(mul(env(r,a,b,sk,1),.22f+.75f*fr),mul(add(mul(a,rp),mul(b,rc)),.45f*fr)); { float sp=powf(MAX(0,dot(r,key)),42); S=add(S,mul(W,sp*.75f)); } break;                              // gloss paint
 		case 1: D=add(mul(env(r,a,b,sk,.5f),1.05f),add(mul(am,.28f+.30f*hem),mul(side,.35f))); D=add(D,mul(W,.35f*powf(k,3))); S=add(mul(env(r,a,b,sk,1),.10f+.35f*fr),mul(W,.55f*powf(MAX(0,dot(r,key)),24))); break; // metal
 		case 2: D=add(mul(base,1.08f),mul(side,.80f)); S=mul(add(mul(a,rp),mul(b,rc)),.10f+.62f*fr); break;                                                                              // cloth
-		case 3: { float w=clampf((dot(n,key)+.45f)/1.45f,0,1); D=add(add(mul(v3(.55f,.42f,.46f),.72f),mul(v3(.62f,.60f,.58f),smooth(w))),mul(side,.30f)); S=mul(add(mul(a,rp),mul(b,rc)),.35f*fr); } break;            // skin
+		case 3: { float w=dot(n,key)>.02f?1:.35f; D=add(add(mul(v3(.55f,.42f,.46f),.72f),mul(v3(.62f,.60f,.58f),smooth(w))),mul(side,.30f)); S=mul(add(mul(a,rp),mul(b,rc)),.35f*fr); } break;            // skin
 		case 4: D=add(mul(am,.25f),mul(side,.2f)); S=add(mul(env(r,a,b,sk,1.4f),.42f+.75f*fr),mul(W,.9f*powf(MAX(0,dot(r,key)),90))); break;                                                    // glass
 		case 5: D=W; break;                                                                                                                                                       // light
 		case 6: D=add(mul(base,.95f),mul(side,.60f)); S=mul(add(mul(a,rp),mul(b,rc)),.12f+.55f*fr); break;                                                                                  // rubber
 		default: { float bd=expf(-(ny-.30f-.10f*nx*nx)*(ny-.30f-.10f*nx*nx)*60); D=add(mul(base,.95f),mul(side,.60f)); S=add(mul(W,.38f*bd),mul(add(mul(a,rp),mul(b,rc)),.45f*fr)); } }                         // hair
+		if(m!=5){ float r1=sqrtf(q),e=smooth(clampf((r1-.90f)/.07f,0,1)); D=mix3(D,mul(D,.16f),e); S=mul(S,1-e*.8f); }                                                       // ink along the outline
 		g_matd[y*256+x]=pk(D); g_mats[y*256+x]=pk(S); }
 	g_matnew=true; }
 // ---------------------------------------------------------------- cutting: every piece is a loose list of triangles in its own space

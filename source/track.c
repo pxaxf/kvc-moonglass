@@ -15,17 +15,18 @@ const City g_city[CITIES]={
 };
 Samp *T; int T_n;
 typedef struct { V3 p; float s; col c; uint8_t kind; } Lamp;
-typedef struct { Mesh m[5]; V3 c; Lamp lamp[14]; int nl; } Chunk;             // m: city, add, meme sheets 1-3
-static Chunk ch[76]; static int nch; static Vtx *arena, *ap; static Vtx *tmp[5]; static int tn[5];
+#define NM (2+SHEETS)
+typedef struct { Mesh m[NM]; V3 c; Lamp lamp[14]; int nl; } Chunk;             // m: city, add, meme sheets 1-3
+static Chunk ch[76]; static int nch; static Vtx *arena, *ap; static Vtx *tmp[NM]; static int tn[NM];
 #define ARENA_Q 35200
 #define TMAX 880
 #define TMPQ 2400
-static const int mt[5]={TEX_CITY,TEX_FX,TEX_MEME,TEX_MEME2,TEX_MEME3};
+static const int mt[NM]={TEX_CITY,TEX_FX,TEX_MEME,TEX_MEME2,TEX_MEME3,TEX_MEME4,TEX_MEME5}; static const int tcap[NM]={2400,900,500,500,500,500,500};
 static Chunk *C; static const City *cy; static uint32_t sd;
 static float R(void){ sd=sd*1664525u+1013904223u; return (sd>>8)/16777216.f; }
 static int RI(int n){ return (int)(R()*n); }
 
-static void Q4(int t,V3 a,V3 b,V3 c,V3 d,UV u,col ka,col kb,col kc,col kd){ if(tn[t]>=TMPQ)return; Vtx*v=tmp[t]+4*tn[t]++;
+static void Q4(int t,V3 a,V3 b,V3 c,V3 d,UV u,col ka,col kb,col kc,col kd){ if(tn[t]>=tcap[t])return; Vtx*v=tmp[t]+4*tn[t]++;
 	v[0]=(Vtx){a.x,a.y,a.z,u.u0,u.v0,ka};v[1]=(Vtx){b.x,b.y,b.z,u.u1,u.v0,kb};v[2]=(Vtx){c.x,c.y,c.z,u.u1,u.v1,kc};v[3]=(Vtx){d.x,d.y,d.z,u.u0,u.v1,kd}; }
 static void Q(int t,V3 a,V3 b,V3 c,V3 d,UV u,col k){ Q4(t,a,b,c,d,u,k,k,k,k); }
 static void Qv(int t,V3 a,V3 b,V3 c,V3 d,UV u,col top,col bot){ Q4(t,a,b,c,d,u,top,top,bot,bot); }
@@ -35,12 +36,12 @@ static UV hsign(int i){ return city_uv((i&7)*128,512+((i>>3)&1)*64,128,64); }
 static void lamp(V3 p,float s,col c,int kind){ if(C->nl<14)C->lamp[C->nl++]=(Lamp){p,s,c,kind}; }
 static bool clear_of_road(V3 p,float d){ for(int j=0;j<T_n;j+=2){ float dx=p.x-T[j].p.x,dz=p.z-T[j].p.z,dy=p.y-T[j].p.y; if(dx*dx+dz*dz<d*d&&fabsf(dy)<40) return false; } return true; }
 bool track_reserve(void){ if(!arena)arena=plat_alloc(ARENA_Q*4*sizeof(Vtx)); return arena!=0; }                                    // early, while the memory is still in one piece
-static void flush_chunk(void){ for(int i=0;i<5;i++){ int n=tn[i]; if(ap+4*n>arena+4*ARENA_Q){ printf("TRACK TOO BIG\n"); n=0; } memcpy(ap,tmp[i],n*4*sizeof(Vtx)); C->m[i]=(Mesh){ap,n,mt[i]}; ap+=4*n; tn[i]=0; } }
+static void flush_chunk(void){ for(int i=0;i<NM;i++){ int n=tn[i]; if(ap+4*n>arena+4*ARENA_Q){ printf("TRACK TOO BIG\n"); n=0; } memcpy(ap,tmp[i],n*4*sizeof(Vtx)); C->m[i]=(Mesh){ap,n,mt[i]}; ap+=4*n; tn[i]=0; } }
 static void begin_mesh(void){
 	track_reserve(); ap=arena; nch=0;
-	for(int i=0;i<5;i++){ tmp[i]=malloc(TMPQ*4*sizeof(Vtx)); tn[i]=0; }
+	for(int i=0;i<NM;i++){ tmp[i]=malloc(tcap[i]*4*sizeof(Vtx)); tn[i]=0; }
 }
-static void end_mesh(void){ for(int i=0;i<5;i++){ free(tmp[i]); tmp[i]=0; } plat_flush(arena,(char*)ap-(char*)arena); }
+static void end_mesh(void){ for(int i=0;i<NM;i++){ free(tmp[i]); tmp[i]=0; } plat_flush(arena,(char*)ap-(char*)arena); }
 
 // a rail or pole with a rounded section: n sides between two points, brighter on top
 static void rod(V3 a,V3 b,float r,int n,col hi,col lo){ V3 d=norm(sub(b,a)),x=norm(cross(d,fabsf(d.y)>.9f?v3(1,0,0):v3(0,1,0))),y=cross(d,x); for(int i=0;i<n;i++){ float p=i*2*PI/n,q=(i+1)*2*PI/n; V3 u=add(mul(x,cosf(p)*r),mul(y,sinf(p)*r)),v=add(mul(x,cosf(q)*r),mul(y,sinf(q)*r)); col ku=cmix(lo,hi,.5f+.5f*u.y/r),kv=cmix(lo,hi,.5f+.5f*v.y/r); if(fabsf(d.y)>.9f){ ku=cmix(lo,hi,.5f+.5f*cosf(p));kv=cmix(lo,hi,.5f+.5f*cosf(q)); } Q4(0,add(a,u),add(a,v),add(b,v),add(b,u),UV_SOLID,ku,kv,kv,ku); } }
@@ -139,7 +140,8 @@ static void furniture(int i){
 		if(cy->theme==1&&R()<.6f){ UV u=cell(14); Q(0,add(mad(l,s->r,-2),v3(0,H+2.4f,0)),add(mad(r,s->r,2),v3(0,H+2.4f,0)),add(mad(r,s->r,1),v3(0,H+1.2f,0)),add(mad(l,s->r,-1),v3(0,H+1.2f,0)),u,HEX(0xffb0a0)); }
 		int n=3; for(int j=0;j<n;j++){ V3 p=mad(s->p,s->r,(j-1)*hw*.68f); p.y+=H+1; billboard(mad(p,s->f,-.3f),s->r,hw*.56f,hw*.56f,.1f,RI(MEMES),j&1?cy->n1:cy->n2); } }
 }
-void track_build(int c){
+int g_built=-1; float g_hour=2.23f;
+void track_build(int c){ g_built=c;
 	cy=&g_city[c]; sd=48879+c*977; int n=0; for(int i=0;i<cy->nseg;i++)n+=cy->seg[i].n*(i&&i<cy->nseg-1?2:1); if(!T)T=malloc(sizeof(Samp)*TMAX); T_n=n; if(n>TMAX)abort();
 	float yaw=0; V3 p=v3(0,0,0); int j=0; float gr=0;
 	for(int z=0;z<cy->nseg*2-2;z++){ bool m=z>=cy->nseg-1; int s=m?z-cy->nseg+2:z; const Seg*q=&cy->seg[s]; float turn=q->turn*(m?-1:1);/* out, then mirrored */ for(int i=0;i<q->n;i++,j++){
@@ -154,29 +156,41 @@ void track_build(int c){
 }
 float track_len(void){ return (T_n-1)*STEP; }
 Samp track_at(float s){ float x=clampf(s/STEP,0,T_n-1.001f); int i=x; float t=x-i; Samp a=T[i],b=T[i+1]; a.p=mix3(a.p,b.p,t); a.yaw+=wrapa(b.yaw-a.yaw)*t; a.f=dirv(a.yaw); a.r=v3(a.f.z,0,-a.f.x); a.k=mixf(a.k,b.k,t); return a; }
-static void draw_chunk(Chunk*k){ static const int bk[5]={B_OPQ,B_ADD,B_OPQ,B_OPQ,B_OPQ}; for(int m=0;m<5;m++) draw_mesh(bk[m],&k->m[m]);
-	for(int i=0;i<k->nl;i++){ Lamp*l=&k->lamp[i]; float d=len(sub(l->p,g_cam.eye)); if(d>150||!cam_sees(l->p,4))continue; float f=clampf((150-d)/60,0,1); sprite(l->p,l->s*(l->kind?1:1),l->kind?FX_FLARE:FX_GLOW,calpha(l->c,(l->c>>24)/255.f*f)); } }
+static void draw_chunk(Chunk*k){ for(int m=0;m<NM;m++) draw_mesh(m==1?B_ADD:B_OPQ,&k->m[m]);
+	for(int i=0;i<k->nl;i++){ Lamp*l=&k->lamp[i]; float d=len(sub(l->p,g_cam.eye)); if(d>150||!cam_sees(l->p,4))continue; float f=clampf((150-d)/60,0,1); sprite(l->p,l->s*(l->kind?1:1),l->kind?FX_FLARE:FX_GLOW,calpha(l->c,(l->c>>24)/255.f*f*g_day[3])); } }
 void track_draw(int si,int ahead){ int a=MAX(0,si/CHUNK-1),b=MIN(nch-1,(si+ahead)/CHUNK); for(int i=a;i<=b;i++) if(i<=si/CHUNK+1||cam_sees(ch[i].c,60)) draw_chunk(&ch[i]); }
 
 void set_lights(const City*c){ g_light.d1=norm(v3(-.8f,.45f,-.35f)); g_light.d2=norm(v3(.85f,.3f,-.1f)); g_light.c1=c->l1; g_light.c2=c->l2; g_light.amb=c->amb; }
+// ---- the clock: one city day takes twelve minutes
+float day_k(float h){ return smooth(clampf((h-5.2f)/2.2f,0,1))*(1-smooth(clampf((h-18.2f)/2.2f,0,1))); }                       // 0 night, 1 day
+float dusk_k(float h){ float a=1-fabsf(h-6.4f)/1.7f,b=1-fabsf(h-19.0f)/1.9f; return smooth(clampf(MAX(a,b),0,1)); }
+const City*city_at(int c,float h){                                                                                         // the city's colours at that hour
+	static City o; o=g_city[c]; float d=day_k(h),k=dusk_k(h); static const col DT[]={HEX(0x3c78c8),HEX(0x6a70b8),HEX(0x4a94e0),HEX(0x5a8ce8),HEX(0x8a2038)},DB[]={HEX(0xe8c8a8),HEX(0xd8b8d8),HEX(0xd4ecf4),HEX(0xf0d0f0),HEX(0xf08070)}; col sb=DB[c],stp=DT[c]; if(o.rain){ sb=cmix(sb,HEX(0x9a98b8),.55f); stp=cmix(stp,HEX(0x606488),.6f); }
+	o.skyt=cmix(o.skyt,stp,d*.95f); o.skyb=cmix(o.skyb,sb,d*.92f); o.fog=cmix(o.fog,sb,d*.80f); o.skyb=cmix(o.skyb,HEX(0xff7a48),k*.62f); o.fog=cmix(o.fog,HEX(0xc05868),k*.45f); o.skyt=cmix(o.skyt,HEX(0x4a2a80),k*.45f);
+	o.amb=cmix(o.amb,HEX(0xc8c8e0),d*.75f); o.fog1*=1+.12f*d; float r=o.rain?.6f:1; g_day[0]=(.62f*d+.30f*k)*r; g_day[1]=(.62f*d+.13f*k)*r; g_day[2]=(.70f*d+.12f*k)*r; g_day[3]=1-.72f*d; return &o; }
 void sky_draw(const City*c,float t){
-	V3 e=g_cam.eye; float R1=700; col mid=cmix(c->skyb,c->skyt,.55f); int N=10;
+	V3 e=g_cam.eye; float R1=700; col mid=cmix(c->skyb,c->skyt,.55f); int N=10; float h=g_hour,dk=day_k(h),k2=dusk_k(h);
 	for(int i=0;i<N;i++){ float a=i*2*PI/N,b=(i+1)*2*PI/N; V3 p=v3(sinf(a)*R1,0,cosf(a)*R1),q=v3(sinf(b)*R1,0,cosf(b)*R1); p=add(p,e);q=add(q,e);
 		quad3c(B_SKY,TEX_CITY,add(p,v3(0,620,0)),add(q,v3(0,620,0)),add(q,v3(0,150,0)),add(p,v3(0,150,0)),UV_SOLID,c->skyt,c->skyt,mid,mid);
 		quad3c(B_SKY,TEX_CITY,add(p,v3(0,150,0)),add(q,v3(0,150,0)),add(q,v3(0,-20,0)),add(p,v3(0,-20,0)),UV_SOLID,mid,mid,c->skyb,c->skyb);
 		quad3c(B_SKY,TEX_CITY,add(p,v3(0,-20,0)),add(q,v3(0,-20,0)),add(q,v3(0,-420,0)),add(p,v3(0,-420,0)),UV_SOLID,c->skyb,c->skyb,c->fog,c->fog); }
-	V3 md=norm(v3(-.45f,.42f,1)); V3 m=mad(e,md,640),r=norm(cross(v3(0,1,0),md)),u=cross(md,r); float s=c->theme==2?95:62;
-	Cam sv=g_cam; g_cam.r=r;g_cam.u=u; sprite2(B_SKY,m,s*2.6f,s*2.6f,0,TEX_FX,fx_uv(FX_GLOW),calpha(cmix(c->skyb,WHITE,.3f),.35f)); sprite2(B_SKY,m,s,s,0,TEX_UI,city_uv(896,470,128,128),WHITE); g_cam=sv; (void)t;
-	for(int i=0;i<4;i++) for(int h=0;h<4;h++){ float a=(i*4+h)*2*PI/16,b=(i*4+h+1)*2*PI/16; float R2=560,H=c->theme==3?150:c->theme==2?46:110,Y=c->theme==2?-70:-26; V3 p=add(e,v3(sinf(a)*R2,Y,cosf(a)*R2)),q=add(e,v3(sinf(b)*R2,Y,cosf(b)*R2)); UV uv=city_uv(h*256,610,256,127); col k=cmix(WHITE,c->skyb,.25f);
+	Cam sv=g_cam; float ni=(1-dk)*(c->rain?.35f:1);
+	if(ni>.05f)for(int i=0;i<26;i++){ float a=i*2.399f,y=.16f+.62f*fmodf(i*.618f,1); V3 d=v3(sinf(a)*(1-y*y*.4f),y,cosf(a)*(1-y*y*.4f)); if(dot(d,sv.f)<.3f)continue; sprite2(B_SKY,mad(e,norm(d),660),3.2f+2*(i%3),3.2f+2*(i%3),0,TEX_FX,fx_uv(FX_GLOW),RGBA(255,250,255,(int)(255*ni*(.55f+.4f*sinf(t*1.7f+i*2))))); }
+	// moon by night, sun by day, both cross the sky ahead of the player
+	for(int s=0;s<2;s++){ float q=s?(h-5.4f)/13.6f:(h<12?h+5.f:h-19.f)/11.2f; if(q<-.03f||q>1.03f)continue; float el=sinf(clampf(q,0,1)*PI); V3 md=norm(v3(-.95f+1.9f*q,.05f+.50f*el,1)); V3 m=mad(e,md,640),r=norm(cross(v3(0,1,0),md)),u=cross(md,r); float z=(c->theme==2?92:62)*(1+.35f*(1-el)); g_cam.r=r;g_cam.u=u;
+		if(s){ col sc=cmix(HEX(0xfff4d0),HEX(0xff8a4a),k2); float a=c->rain?.35f:1; sprite2(B_SKY,m,z*3.4f,z*3.4f,0,TEX_FX,fx_uv(FX_GLOW),calpha(sc,.45f*a)); sprite2(B_SKY,m,z*1.25f,z*1.25f,0,TEX_FX,fx_uv(FX_GLOW),calpha(sc,a)); sprite2(B_SKY,m,z*.9f,z*.9f,0,TEX_FX,fx_uv(FX_GLOW),calpha(WHITE,a)); }
+		else { sprite2(B_SKY,m,z*2.6f,z*2.6f,0,TEX_FX,fx_uv(FX_GLOW),calpha(cmix(c->skyb,WHITE,.3f),.35f*(1-dk))); sprite2(B_SKY,m,z,z,0,TEX_UI,city_uv(896,470,128,128),calpha(WHITE,1-dk*.8f)); } }
+	g_cam=sv;
+	for(int i=0;i<4;i++) for(int h2=0;h2<4;h2++){ float a=(i*4+h2)*2*PI/16,b=(i*4+h2+1)*2*PI/16; float R2=560,H=c->theme==3?150:c->theme==2?46:110,Y=c->theme==2?-70:-26; V3 p=add(e,v3(sinf(a)*R2,Y,cosf(a)*R2)),q=add(e,v3(sinf(b)*R2,Y,cosf(b)*R2)); UV uv=city_uv(h2*256,610,256,127); col k=cmix(cmix(WHITE,c->skyb,.25f),c->fog,dk*.35f);
 		quad3(B_SKY,TEX_UI,add(p,v3(0,H,0)),add(q,v3(0,H,0)),q,p,uv,k); }
 }
 // ---- boss arena: ring of scenery around the origin
-void arena_build(int c){
+void arena_build(int c){ g_built=100+c;
 	cy=&g_city[c]; sd=2766+c*31; begin_mesh(); C=&ch[nch++]; C->nl=0; C->c=v3(0,0,0); float R0=ARENA_R; UV hx=cell(22);
 	for(int x=-4;x<4;x++) for(int z=-4;z<4;z++){ float q=6; V3 a=v3(x*q,0,z*q); float d=hypotf((x+.5f)*q,(z+.5f)*q); if(d>R0+9)continue; col k=cmix(WHITE,cy->n1,clampf(d/30,0,.6f)); Q(0,add(a,v3(0,0,q)),add(a,v3(q,0,q)),add(a,v3(q,0,0)),a,hx,k); }
 	int N=28; for(int i=0;i<N;i++){ float a=i*2*PI/N,b=(i+1)*2*PI/N; V3 p=v3(sinf(a),0,cosf(a)),q=v3(sinf(b),0,cosf(b)); col nk=i&1?cy->n1:cy->n2; V3 A=mul(p,R0+.6f),B=mul(q,R0+.6f),h=v3(0,1.1f,0),h2=v3(0,1.3f,0);
 		(void)h;(void)h2; { V3 a0=A,b0=B; for(int z=0;z<2;z++){ V3 m0=mix3(a0,b0,z*.5f),m1=mix3(a0,b0,z*.5f+.5f); m0=mul(norm(m0),R0+.6f); m1=mul(norm(m1),R0+.6f); guard(m0,m1,norm(m0),norm(m1),nk); if(z)rod(mul(norm(m0),R0+.8f),add(mul(norm(m0),R0+.8f),v3(0,.84f,0)),.06f,4,HEX(0x9a94c0),HEX(0x2a2640)); } }
-		UV g=fx_uv(FX_STREAK); g.v0=g.v1=(g.v0+g.v1)/2; if(tn[1]>=TMPQ)break; Vtx*v=tmp[1]+4*tn[1]++; for(int j=0;j<4;j++){ float rr=j==0||j==3?1:-1; V3 w=(j==0||j==1)?p:q; float rad=R0+rr*4; v[j]=(Vtx){w.x*rad,.04f,w.z*rad,rr>0?g.u1:g.u0,g.v0,calpha(nk,.5f)}; }
+		UV g=fx_uv(FX_STREAK); g.v0=g.v1=(g.v0+g.v1)/2; if(tn[1]>=tcap[1])break; Vtx*v=tmp[1]+4*tn[1]++; for(int j=0;j<4;j++){ float rr=j==0||j==3?1:-1; V3 w=(j==0||j==1)?p:q; float rad=R0+rr*4; v[j]=(Vtx){w.x*rad,.04f,w.z*rad,rr>0?g.u1:g.u0,g.v0,calpha(nk,.5f)}; }
 		// outside: buildings and boards
 		float bw=10.5f; V3 r=p,f=v3(-p.z,0,p.x); V3 bp=mul(p,R0+7+R()*4); int th=cy->theme;
 		if(i%2==0){ if(th==2){ V3 a1=mad(bp,f,-6),b1=mad(bp,f,6); Qv(0,add(a1,v3(0,12,0)),add(b1,v3(0,12,0)),b1,a1,cell(12),HEX(0x8088b0),WHITE); } else building(bp,r,f,1,bw,6,16+R()*30,(int[]){0,1,2,4,5,7}[RI(6)],nk,th==1?8+RI(3):-1); }

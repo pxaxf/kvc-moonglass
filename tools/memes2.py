@@ -19,21 +19,7 @@ def card(who,txt,k=(29,155,240),likes='67K',dark=True):               # a text p
     for i,l in enumerate(wrap(s)): d.text((5*S,(30+i*s*1.14)*S),l,font=fnt('ChakraPetch-Bold.ttf',s),fill=fg)
     d.text((5*S,116*S),f'♥'.replace('♥','<3')+f' {likes}   reply   repost',font=fnt('ChakraPetch-Bold.ttf',8),fill=(255,80,140)); return c
 def moth(c,x,y,h,mood=0,arms=0):                                      # MOTH-8, the game's own virtual idol
-    d=ImageDraw.Draw(c); u=h*S/100; X,Y=x*S,y*S
-    P=lambda p,f: d.polygon([(X+a*u,Y+b*u) for a,b in p],fill=f)
-    E=lambda a,b,r,q,f: d.ellipse((X+(a-r)*u,Y+(b-q)*u,X+(a+r)*u,Y+(b+q)*u),fill=f)
-    for s in(-1,1):
-        P([(s*8,18),(s*58,-10),(s*62,26),(s*40,34),(s*52,52),(s*10,44)],(196,170,120)); E(s*44,8,9,9,(90,50,70)); E(s*44,8,4,4,(255,210,90))
-        d.line([(X+s*8*u,Y-44*u),(X+s*20*u,Y-64*u),(X+s*36*u,Y-70*u)],fill=(240,225,190),width=int(3*u))
-        for k in range(5): d.line([(X+s*(14+5*k)*u,Y-(56+3.2*k)*u),(X+s*(12+6*k)*u,Y-(68+2*k)*u)],fill=(240,225,190),width=int(2*u))
-    P([(-16,22),(16,22),(26,62),(-26,62)],(70,50,96)); P([(-26,56),(26,56),(28,62),(-28,62)],(255,210,90))
-    for a in range(-24,25,6): E(a,20+abs(a)*-.12,8,8,(250,240,215))
-    E(0,-16,31,31,(120,96,140)); E(0,-10,24,24,(250,226,208)); P([(-26,-18),(-20,-38),(20,-38),(26,-18),(14,-24),(8,-14),(0,-25),(-8,-14),(-14,-24)],(120,96,140))
-    for s in(-1,1):
-        if mood==1: d.arc((X+(s*11-6)*u,Y-10*u,X+(s*11+6)*u,Y+2*u),180,360,fill=(60,30,60),width=int(2.4*u))
-        else: E(s*11,-6,6,8 if mood!=2 else 10,(50,24,60)); E(s*11+1.6,-9,2.2,2.6,(255,240,180))
-    if mood==2: E(0,7,5,6,(150,40,60))
-    else: d.arc((X-5*u,Y+1*u,X+5*u,Y+8*u),10,170,fill=(150,40,60),width=int(2*u))
+    sp=dict(anime.CAST['moth'],wings=1); k=h/100*S*.62; e=anime.render(sp,['smile','laugh','shock'][mood],W,W,k,x*S,(y-h*.10)*S,True,1); c.alpha_composite(e)
 def idol(top,bot,mood=0,c0=(80,50,120),c1=(20,10,40),kind='v',ex=[],h=74,x=64,y=72,fr=0):
     c=bg(c0,c1,kind); moth(c,x,y,h,mood)
     for e in ex: put(c,*e)
