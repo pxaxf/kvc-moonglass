@@ -6,8 +6,9 @@ phone-style 3.5 mm plug.
 
 <img src="docs/recording.png" width="300" alt="Moonglass while recording: camera picture on the top screen, level meter and timer on the bottom screen">
 
-> **Status of 2.7.0:** the app works on a real 3DS, and so did recording with a half-plugged 2-ring plug (2.5). The gallery, the dates
-> inside videos and sending to a phone are new and so far only tested in an emulator. **Recording outside the app is
+> **Status of 2.8.0:** the app works on a real 3DS, and so did recording with a half-plugged 2-ring plug (2.5). The gallery, the dates
+> inside videos, sending to a phone, photo mode and reading the 3DS's internal memory are so far only tested in an
+> emulator. **Recording outside the app is
 > experimental:** the parts that touch the real console (starting through Luma3DS, reading a game's
 > screens and the mic chip) have not been confirmed on hardware. It can freeze the console. Save your
 > game first; if it happens, hold POWER to switch off. Nothing starts by itself after that.
@@ -69,24 +70,47 @@ the console reported is in `/3ds/moonglass/app.log`.
 | --- | --- |
 | **A** | start / stop recording |
 | **L** | gallery |
+| D-pad left | photo mode |
 | **Y** | set the mic level for you: talk normally for 6 seconds |
-| D-pad | mic level up / down |
+| D-pad up / down | mic level |
 | **B** | mic: audio jack / jack with a half-plugged 2-ring plug / the 3DS's own |
 | **X** | back camera / selfie camera |
 | **R** | change picture size and frame rate |
 | **SELECT** | record outside the app |
 | **START** | exit |
 
+## Photos
+
+<img src="docs/photo.png" width="300" alt="Photo mode: the picture on the top screen, twelve settings on the bottom screen">
+
+**A** or **R** takes a photo of 640x480, the full size of the 3DS's cameras. Choose a setting with the D-pad,
+change it with **X** and **Y**, or tap it. **SELECT** sets everything back to normal.
+
+| Setting | |
+|---|---|
+| Camera | back, selfie, or 3D with both back cameras |
+| Self-timer | 3 or 10 seconds |
+| Scene | normal, portrait, landscape, night, text |
+| Brightness, contrast, sharpness | in steps around 0 |
+| White balance | automatic, or for five kinds of light |
+| Filter | black and white, sepia, negative and others, made by the camera itself |
+| Low light | longer exposure: brighter, but blurred if anything moves |
+| Less noise, corners, quality | noise filter, correction of dark corners, JPEG quality |
+
+Photos go into the 3DS Camera's own folder on the SD card, `.JPG` or, in 3D, `.MPO` (Multi-Picture Format),
+with date and a small preview inside. If a 3D picture looks inside out, press **L** to swap the two eyes.
+
 ## Gallery
 
 <img src="docs/gallery.png" width="300" alt="The gallery: a grid of videos, pictures and sounds on the bottom screen, the chosen one on the top screen">
 
-Everything in `/DCIM`, `/Moonglass`, `/JackCam` and `/Music`, newest first. **X** switches between all,
+Everything in `/DCIM`, `/Moonglass`, `/JackCam` and `/Music`, newest first, and the photos that the 3DS Camera
+saved to the console itself instead of the SD card (marked "3DS memory", only read, never changed). **X** switches between all,
 videos, pictures and audio; **L** and **R** turn the page. While something is open: **A** pauses, the
 D-pad jumps 5 seconds, **L** and **R** go to the next file, and the time bar can be touched.
 
 It plays MJPEG videos (`.avi`: those of Moonglass and of the 3DS Camera), `.jpg` and `.mpo` pictures
-(3D ones flat), `.mp3` and `.wav`. Sound recordings of the Nintendo 3DS Sound program are not listed.
+(3D ones in 3D when opened), `.mp3` and `.wav`. Sound recordings of the Nintendo 3DS Sound program are not listed.
 With the mic plugged in, the 3DS sends all sound to the jack: unplug it to listen.
 
 ### Send to a phone
@@ -183,7 +207,7 @@ With [devkitPro](https://devkitpro.org/wiki/Getting_Started) (`3ds-dev`), plus
 | Folder | Contents |
 | --- | --- |
 | `web/` | the page for the phone and its MP4 converter; `build.sh` makes `data/phone.bin` |
-| `source/` | the app; `send.c` is the web server, `seal.c` its encryption; `gallery.c`, `media.c` and `jpegdec.c` are the player; `jpeg.c`, `avi.c`, `recorder.c` and `camera.c` are shared with the module |
+| `source/` | the app; `send.c` is the web server, `seal.c` its encryption; `photo.c` and `mpo.c` take the photos; `gallery.c`, `media.c` and `jpegdec.c` are the player; `jpeg.c`, `avi.c`, `recorder.c` and `camera.c` are shared with the module |
 | `sysmod/` | the module that records outside the app |
 | `data/`, `meta/` | backdrop, icon, banner and CIA manifest |
 | `tools/` | scripts that draw the artwork and fonts |

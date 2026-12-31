@@ -11,6 +11,7 @@
 #include "../source/level.h"
 #include "../source/media.h"
 #include "../source/seal.h"
+#include "../source/mpo.h"
 
 static uint8_t clampb(double v) { return v < 0 ? 0 : v > 255 ? 255 : (uint8_t)v; }
 
@@ -142,15 +143,29 @@ int main(int argc, char **argv)
 		b[2] ^= 1;
 		if (unseal(key, SEAL_FILE, 4, b, 5) || !unseal(key, SEAL_FILE, 3, b, 5) || memcmp(b, "Moong", 5)) { puts("FAIL: decryption"); return 1; }
 	}
+	// a 3D photo: the second picture is found again, a damaged directory is refused
+	{
+		static uint8_t f[4096] = { 0xFF, 0xD8 };
+		uint32_t at = 0, n = 0;
+		mpf_build(f + 2, false, 1000, 600, 2);
+		f[1000] = 0xFF; f[1001] = 0xD8;
+		if (!mpf_second(f, 1600, &at, &n) || at != 1000 || n != 600) { puts("FAIL: 3D photo"); return 1; }
+		if (mpf_second(f, 1599, &at, &n)) { puts("FAIL: cut 3D photo"); return 1; }
+		for (int i = 4; i < 2 + MPF_SIZE; i++) for (int v = 0; v < 256; v += 51) {
+			uint8_t was = f[i]; f[i] = (uint8_t)v;
+			if (mpf_second(f, 1600, &at, &n) && (at > 1600 || n > 1600 - at)) { puts("FAIL: damaged 3D photo"); return 1; }
+			f[i] = was;
+		}
+	}
 	// camera folder naming
 	{
 		char p[64];
 		if (system("rm -rf dcimtest")) return 1;
-		if (!dcim_next(p, sizeof p) || strcmp(p, "dcimtest/100NIN03/HNI_0001.AVI")) { printf("FAIL: %s\n", p); return 1; }
+		if (!dcim_next(p, sizeof p, "AVI") || strcmp(p, "dcimtest/100NIN03/HNI_0001.AVI")) { printf("FAIL: %s\n", p); return 1; }
 		if (system("touch dcimtest/100NIN03/HNI_0041.JPG dcimtest/100NIN03/HNI_0007.MPO; mkdir dcimtest/100APPLE")) return 1;
-		if (!dcim_next(p, sizeof p) || strcmp(p, "dcimtest/100NIN03/HNI_0042.AVI")) { printf("FAIL: %s\n", p); return 1; }
+		if (!dcim_next(p, sizeof p, "AVI") || strcmp(p, "dcimtest/100NIN03/HNI_0042.AVI")) { printf("FAIL: %s\n", p); return 1; }
 		if (system("for i in $(seq -w 1 100); do touch dcimtest/100NIN03/HNI_0$i.JPG; done")) return 1;
-		if (!dcim_next(p, sizeof p) || strcmp(p, "dcimtest/101NIN03/HNI_0101.AVI")) { printf("FAIL: %s\n", p); return 1; }
+		if (!dcim_next(p, sizeof p, "AVI") || strcmp(p, "dcimtest/101NIN03/HNI_0101.AVI")) { printf("FAIL: %s\n", p); return 1; }
 		if (system("rm -rf dcimtest")) return 1;
 	}
 	puts("OK");

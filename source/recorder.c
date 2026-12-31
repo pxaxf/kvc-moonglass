@@ -255,7 +255,7 @@ static void open_segment(u64 t0)
 	}
 	seg.t0 = t0;
 	seg.part++;
-	if (mode.camera_app && dcim_next(cur_path, sizeof cur_path)) { }
+	if (mode.camera_app && dcim_next(cur_path, sizeof cur_path, "AVI")) { }
 	else if (seg.part == 1) snprintf(cur_path, sizeof cur_path, "%s.avi", base_path);
 	else               snprintf(cur_path, sizeof cur_path, "%s_%d.avi", base_path, seg.part);
 	ring_cmd(CMD_OPEN, cur_path, NULL);

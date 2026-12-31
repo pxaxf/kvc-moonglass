@@ -25,8 +25,9 @@ static const Rect R_AUTO    = { 158,  86, 152, 34 };
 static const Rect R_REC     = {  10, 126, 140, 54 };
 static const Rect R_CAM     = { 158, 126,  72, 54 };
 static const Rect R_MODE    = { 238, 126,  72, 54 };
-static const Rect R_OUTSIDE = {  10, 186, 182, 28 };
-static const Rect R_GALLERY = { 200, 186, 110, 28 };
+static const Rect R_OUTSIDE = {  10, 186, 138, 28 };
+static const Rect R_PHOTO   = { 155, 186,  74, 28 };
+static const Rect R_GALLERY = { 236, 186,  74, 28 };
 static const Rect R_HEAD    = { 220,   2,  90, 24 };
 static const Rect R_SWITCH  = {  10,  28, 300, 54 };
 static const Rect R_SOURCE  = {  10,  88, 176, 54 };
@@ -236,10 +237,14 @@ static void main_page(Surface s, const UiState *u)
 	two_lines(s, R_MODE, t, u->mode, c);
 
 	PANE(R_OUTSIDE);
-	text(s, &font_mid, 20, 200 - font_mid.h / 2, "SELECT  Outside", c);
-	right(s, &font_mid, 184, 200 - font_mid.h / 2, u->outside_on ? "On" : "Off", u->outside_on ? C_DEEP : C_DIM);
+	text(s, &font_small, 18, 200 - font_small.h / 2, "SELECT  Outside", c);
+	right(s, &font_small, 141, 200 - font_small.h / 2, u->outside_on ? "On" : "Off", u->outside_on ? C_DEEP : C_DIM);
+	PANE(R_PHOTO);
+	int px = R_PHOTO.x + 12;                                    // a small arrow: D-pad left
+	for (int i = 0; i < 6; i++) fill(s, px + i, 200 - i, 1, 2 * i + 1, c);
+	text(s, &font_small, px + 14, 200 - font_small.h / 2, "Photo", c);
 	PANE(R_GALLERY);
-	centred(s, &font_mid, R_GALLERY, "L  Gallery", c);
+	centred(s, &font_small, R_GALLERY, "L  Gallery", c);
 
 	if (u->recording) snprintf(t, sizeof t, "A  Stop");
 	else if (u->minutes_left >= 0) snprintf(t, sizeof t, "Space for about %d min", u->minutes_left);
@@ -291,10 +296,10 @@ Button ui_hit(int x, int y, bool outside)
 {
 	static const struct { const Rect *r; Button b; } one[] = {
 		{&R_STATUS, BTN_MIC}, {&R_REC, BTN_REC}, {&R_DOWN, BTN_GAIN_DOWN}, {&R_UP, BTN_GAIN_UP}, {&R_AUTO, BTN_AUTO},
-		{&R_CAM, BTN_CAMERA}, {&R_MODE, BTN_MODE}, {&R_OUTSIDE, BTN_OUTSIDE}, {&R_GALLERY, BTN_GALLERY} },
+		{&R_CAM, BTN_CAMERA}, {&R_MODE, BTN_MODE}, {&R_OUTSIDE, BTN_OUTSIDE}, {&R_GALLERY, BTN_GALLERY}, {&R_PHOTO, BTN_PHOTO} },
 	two[] = { {&R_HEAD, BTN_BACK}, {&R_SWITCH, BTN_SWITCH}, {&R_SOURCE, BTN_SOURCE}, {&R_HOTKEY, BTN_HOTKEY} };
 	if (outside) { for (int i = 0; i < 4; i++) if (in(*two[i].r, x, y)) return two[i].b; }
-	else for (int i = 0; i < 9; i++) if (in(*one[i].r, x, y)) return one[i].b;
+	else for (int i = 0; i < 10; i++) if (in(*one[i].r, x, y)) return one[i].b;
 	return BTN_NONE;
 }
 
@@ -327,6 +332,46 @@ void ui_draw_wait(Surface s, const char *t)
 {
 	backdrop_or(s);
 	centred(s, &font_mid, (Rect){ 0, 100, s.w, 40 }, t, C_TEXT);
+}
+
+// ---------------------------------------------------------------- photo mode
+static const Rect R_SHOOT = { 10, 180, 300, 34 };
+static Rect photo_at(int i) { return (Rect){ 10 + i % 3 * 102, 27 + i / 3 * 38, 96, 35 }; }
+
+void ui_draw_photo(Surface s, const PhotoView *v)
+{
+	backdrop_or(s);
+	title(s, "Photo", "B  Back");
+	for (int i = 0; i < UI_PHOTO_TILES; i++) {
+		const PhotoTile *t = &v->tile[i];
+		const Rect r = photo_at(i), a = { r.x, r.y + 1, r.w, 16 }, b = { r.x, r.y + 17, r.w, 16 };
+		const bool on = i == v->sel;
+		if (on) glass(s, r, 8, C_DEEP, 30, 28); else glass(s, r, 8, C_WHITE, 20, 12);
+		centred(s, &font_small, a, t->label, on ? C_WHITE : C_DIM);
+		centred(s, &font_small, b, t->value, on ? C_WHITE : t->changed ? C_DEEP : C_TEXT);
+	}
+	glass(s, R_SHOOT, 14, C_WHITE, 24, 15);
+	knob(s, R_SHOOT.x + 24, R_SHOOT.y + 17, 12, !v->waiting);
+	text(s, &font_mid, R_SHOOT.x + 46, R_SHOOT.y + 17 - font_mid.h / 2, v->waiting ? "Hold still..." : "A  Take a photo", C_TEXT);
+	right(s, &font_small, R_SHOOT.x + 290, R_SHOOT.y + 17 - font_small.h / 2, "Y  -     X  +", C_DIM);
+	text(s, &font_small, 14, 219, v->message, v->message_is_error ? C_WINE : C_TEXT);
+}
+
+void ui_draw_count(Surface s, int seconds)
+{
+	char t[8];
+	const Rect r = { s.w / 2 - 34, 14, 68, 46 };
+	snprintf(t, sizeof t, "%d", seconds);
+	glass(s, r, 18, C_WHITE, 26, 20);
+	centred(s, &font_big, r, t, C_TEXT);
+}
+
+int ui_hit_photo(int x, int y)
+{
+	if (in(R_HEAD, x, y)) return PHOTO_BACK;
+	if (in(R_SHOOT, x, y)) return PHOTO_SHOOT;
+	for (int i = 0; i < UI_PHOTO_TILES; i++) if (in(photo_at(i), x, y)) return i;
+	return PHOTO_NONE;
 }
 
 void ui_draw_gallery(Surface s, const GalleryView *v)

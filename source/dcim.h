@@ -2,4 +2,5 @@
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
-bool dcim_next(char *out, size_t cap);     // makes the folder if needed
+// ext: "AVI", "JPG" or "MPO". Makes the folder if needed.
+bool dcim_next(char *out, size_t cap, const char *ext);

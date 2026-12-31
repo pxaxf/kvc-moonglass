@@ -19,6 +19,8 @@ int    media_frames(const Media *m);
 // Draws a picture as large as fits in the middle of the canvas and paints the
 // rest with `back`. *at becomes the number of the picture really shown.
 bool   media_draw(Media *m, int frame, Canvas c, uint16_t back, int *at);
+// The right eye of a 3D photo, after media_draw() has drawn the left. False if it is not 3D.
+bool   media_draw_right(Media *m, Canvas c, uint16_t back);
 // The same, but filling the canvas and cutting off what is too much.
 bool   media_thumb(Media *m, Canvas c, uint16_t back);
 

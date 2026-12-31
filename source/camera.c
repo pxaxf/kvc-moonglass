@@ -164,6 +164,7 @@ void camera_stop(void)
 	LightLock_Unlock(&lock);
 }
 
+u8 *camera_buffer(int i) { return i < NFRAMES ? frames[i].px : NULL; }
 Result camera_error(void) { return last_error; }
 
 Frame *camera_acquire(u32 last_seq)

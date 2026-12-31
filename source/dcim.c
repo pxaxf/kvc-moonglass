@@ -12,7 +12,7 @@
 #endif
 #define PER_FOLDER 100
 
-bool dcim_next(char *out, size_t cap)
+bool dcim_next(char *out, size_t cap, const char *ext)
 {
 	char path[64];
 	int folder = 0, files = 0, highest = 0;
@@ -46,6 +46,6 @@ bool dcim_next(char *out, size_t cap)
 	else if (files >= PER_FOLDER && folder < 999) folder++;
 	snprintf(path, sizeof path, DCIM "/%dNIN03", folder);
 	mkdir(path, 0777);
-	snprintf(out, cap, "%s/HNI_%04d.AVI", path, highest + 1);
+	snprintf(out, cap, "%s/HNI_%04d.%s", path, highest + 1, ext);
 	return true;
 }

@@ -36,6 +36,7 @@ AccessControlInfo:
   # FS:USER Archive Access Permissions
   # Uncomment as required
   FileSystemAccess:
+   - CategorySystemApplication
    - DirectSdmc
    - DirectSdmcWrite
 

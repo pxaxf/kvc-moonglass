@@ -1,4 +1,5 @@
 #include "media.h"
+#include "mpo.h"
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,6 +40,7 @@ struct Media {
 	uint32_t  body, at;
 	int       in_n, in_at, kbps;
 	Stamp     stamp; bool dated;
+	uint32_t  loaded;                       // bytes of the picture in buf
 };
 
 static uint32_t r32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -321,27 +323,39 @@ static bool load(Media *m, int f, uint32_t *n)
 		if (!(m->buf = malloc(m->cap_buf))) { m->cap_buf = 0; return false; }
 	}
 	*n = rd(m->fd, p.off, m->buf, p.size);
+	m->loaded = *n;
 	if (!m->dated) m->dated = exif_find(m->buf, *n < 4096 ? *n : 4096, &m->stamp);
 	return *n > 0;
 }
 
 static void fill(Canvas c, uint16_t v) { for (int i = 0; i < c.w * c.h; i++) c.px[i] = v; }
 
-static bool draw(Media *m, int f, Canvas c, uint16_t back, bool cover, int *at)
+static bool show(const uint8_t *jpeg, uint32_t n, Canvas c, uint16_t back, bool cover)
 {
-	uint32_t n;
 	int w, h, s = 0;
-	if (f >= m->npic) f = m->npic - 1;
-	while (f > 0 && !m->pic[f].size) f--;             // empty: the same picture again
-	if (at) *at = f;
-	if (f < 0 || !m->pic[f].size || !load(m, f, &n) || !jpeg_size(m->buf, n, &w, &h)) return false;
+	if (!jpeg_size(jpeg, n, &w, &h)) return false;
 	if (cover) while (s < 3 && (w >> (s + 1)) >= c.w - 8 && (h >> (s + 1)) >= c.h) s++;
 	else if (!(w == 480 && h == 240)) while (s < 3 && ((w >> s) > c.w || (h >> s) > c.h)) s++;    // 480: its middle, like the 3DS Camera
 	w >>= s; h >>= s;
 	if (w < c.w || h < c.h) fill(c, back);
-	return jpeg_draw(m->buf, n, s, c, (c.w - w) / 2, (c.h - h) / 2);
+	return jpeg_draw(jpeg, n, s, c, (c.w - w) / 2, (c.h - h) / 2);
+}
+
+static bool draw(Media *m, int f, Canvas c, uint16_t back, bool cover, int *at)
+{
+	uint32_t n;
+	if (f >= m->npic) f = m->npic - 1;
+	while (f > 0 && !m->pic[f].size) f--;             // empty: the same picture again
+	if (at) *at = f;
+	if (f < 0 || !m->pic[f].size || !load(m, f, &n)) return false;
+	return show(m->buf, n, c, back, cover);
 }
 bool media_draw(Media *m, int f, Canvas c, uint16_t back, int *at) { return draw(m, f, c, back, false, at); }
+bool media_draw_right(Media *m, Canvas c, uint16_t back)
+{
+	uint32_t at, n;
+	return m->kind == M_PICTURE && m->buf && mpf_second(m->buf, m->loaded, &at, &n) && show(m->buf + at, n, c, back, false);
+}
 bool media_thumb(Media *m, Canvas c, uint16_t back) { return draw(m, 0, c, back, true, NULL); }
 
 // --------------------------------------------------------------------- sound

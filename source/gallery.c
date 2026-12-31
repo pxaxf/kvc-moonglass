@@ -1,3 +1,4 @@
+#include <errno.h>
 #include "gallery.h"
 #include "media.h"
 #include "send.h"
@@ -24,6 +25,8 @@ static int    nitems, *shown, nshown, repaired;
 static u16   *thumbs;                      // PER pictures of UI_THUMB_W x UI_THUMB_H
 static s8     have[PER];                   // 0 not tried, 1 there, -1 none
 static bool   paused_by_system;
+static Result inside;                      // whether the 3DS's own memory could be opened
+#define INSIDE "photo:"
 
 void gallery_pause(void) { paused_by_system = true; snd_stop(); }
 
@@ -58,7 +61,7 @@ static void add(const char *path, MediaKind k)
 	if (k == M_VIDEO && !(dated = media_peek(path, &i->date))) {
 		// a clip from before 2.4: give it the date on which the file was made
 		dated = file_date(path, &i->date);
-		if (dated && avi_add_date(path, &i->date)) repaired++;
+		if (dated && strncmp(path, INSIDE, 6) && avi_add_date(path, &i->date)) repaired++;
 	}
 	if (!dated && !file_date(path, &i->date)) memset(&i->date, 0, sizeof i->date);
 	i->key = stamp_key(&i->date);
@@ -72,19 +75,20 @@ static void add(const char *path, MediaKind k)
 	}
 }
 
-static void scan(const char *dir, int depth)
+static bool scan(const char *dir, int depth)
 {
 	char p[256];
 	DIR *d = opendir(dir);
-	if (!d) return;
+	if (!d) return false;
 	for (struct dirent *e; nitems < MOST && (e = readdir(d)); ) {
 		MediaKind k;
 		if (e->d_name[0] == '.' || strlen(dir) + strlen(e->d_name) + 2 > sizeof p) continue;
 		if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p) continue;
-		if (e->d_type == DT_DIR) { if (depth > 0) scan(p, depth - 1); }
+		if (e->d_type == DT_DIR) { if (depth > 0 && strcasecmp(e->d_name, "private")) scan(p, depth - 1); }   // private: frames, not photos
 		else if (media_kind(e->d_name, &k)) add(p, k);
 	}
 	closedir(d);
+	return true;
 }
 
 static int newest_first(const void *a, const void *b)
@@ -104,7 +108,8 @@ static void describe(char *out, size_t cap, const Item *i, int seconds)
 {
 	static const char *const mon[13] = { "", "Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec" };
 	const Stamp *s = &i->date;
-	int n = stamp_ok(s) ? snprintf(out, cap, "%d %s %d, %02d:%02d", s->day, mon[s->month], s->year, s->hour, s->min) : snprintf(out, cap, "No date");
+	const char *where = strncmp(i->path, INSIDE, 6) ? "" : "3DS memory,  ";
+	int n = stamp_ok(s) ? snprintf(out, cap, "%s%d %s %d, %02d:%02d", where, s->day, mon[s->month], s->year, s->hour, s->min) : snprintf(out, cap, "%sNo date", where);
 	if (seconds >= 0 && n > 0 && (size_t)n < cap) snprintf(out + n, cap - n, "    %d:%02d", seconds / 60, seconds % 60);
 }
 
@@ -199,6 +204,26 @@ static bool send_file(const Item *it, const char *info)
 	return on;
 }
 
+// A 3D photo is shown in 3D when it is opened; everything else flat.
+static void show_picture(int frame, bool still)
+{
+	Canvas l, r;
+	gfxSet3D(still);
+	l = canvas();
+	if (!media_draw(pl.m, frame, l, DARK, NULL)) { gfxSet3D(false); return; }
+	if (still) {
+		r = (Canvas){ (u16 *)gfxGetFramebuffer(GFX_TOP, GFX_RIGHT, NULL, NULL), 400, 240 };
+		if (media_draw_right(pl.m, r, DARK)) {
+			GSPGPU_FlushDataCache(l.px, 400 * 240 * 2);
+			GSPGPU_FlushDataCache(r.px, 400 * 240 * 2);
+			gfxScreenSwapBuffers(GFX_TOP, true);
+			return;
+		}
+		gfxSet3D(false);
+	}
+	present(GFX_TOP);
+}
+
 // Returns -1 / +1 for the previous / next file, 0 to go back, -2 to leave the app.
 static int view(Item *it)
 {
@@ -212,6 +237,7 @@ static int view(Item *it)
 	if (!pl.m) top_note(it, why);
 	else if (it->kind == M_AUDIO) top_note(it, "");
 	else if (!media_draw(pl.m, 0, canvas(), DARK, NULL)) { why = "This picture cannot be shown."; top_note(it, why); }
+	else if (it->kind == M_PICTURE) show_picture(0, true);
 	else present(GFX_TOP);
 	if (pl.m) {
 		if (media_date(pl.m, &it->date)) { }
@@ -240,9 +266,10 @@ static int view(Item *it)
 		if (b == GB_NEXT) { go = 1; break; }
 		if (b == GB_SEND) {
 			if (pl.playing) halt();
+			gfxSet3D(false);
 			if (!send_file(it, info)) break;
 			if (!pl.m || it->kind == M_AUDIO || *why) top_note(it, why);
-			else if (media_draw(pl.m, pl.frame > 0 ? pl.frame : 0, canvas(), DARK, NULL)) present(GFX_TOP);
+			else show_picture(pl.frame > 0 ? pl.frame : 0, it->kind == M_PICTURE);
 			next_ui = 0;
 			continue;
 		}
@@ -285,6 +312,7 @@ static int view(Item *it)
 		gspWaitForVBlank();
 	}
 	snd_stop();
+	gfxSet3D(false);
 	media_close(pl.m);
 	pl.m = NULL;
 	return go;
@@ -320,6 +348,7 @@ void gallery_run(void)
 	int sel = 0, tab = 0, seen = -1, idle = 0;
 	char msg[64] = "";
 	nitems = nshown = repaired = 0;
+	inside = -1;
 	items = malloc(MOST * sizeof *items);
 	shown = malloc(MOST * sizeof *shown);
 	thumbs = malloc(PER * UI_THUMB_W * UI_THUMB_H * 2);
@@ -329,13 +358,21 @@ void gallery_run(void)
 	ui_draw_wait(screen(GFX_BOTTOM), "Looking for files");
 	present(GFX_BOTTOM);
 	scan("sdmc:/DCIM", 1);
+	// The 3DS Camera can also save to the console itself. That memory is only read here.
+	inside = archiveMount(ARCHIVE_TWL_PHOTO, fsMakePath(PATH_EMPTY, ""), "photo");
+	int before = nitems;
+	bool unread = true;
+	if (R_FAILED(inside)) snprintf(msg, sizeof msg, "3DS memory cannot be read (%08lX)", (unsigned long)inside);
+	else if (!scan(INSIDE, 4)) snprintf(msg, sizeof msg, "3DS memory cannot be read (E%d)", errno);
+	else if (unread = false, nitems == before) snprintf(msg, sizeof msg, "No photos in the 3DS memory");
+	else snprintf(msg, sizeof msg, "%d from the 3DS memory", nitems - before);
 	scan("sdmc:/Moonglass", 1);
 	scan("sdmc:/JackCam", 1);
 	scan("sdmc:/Music", 4);
 	scan("sdmc:", 0);                      // files that lie in no folder
 	qsort(items, nitems, sizeof *items, newest_first);
 	filter(0);
-	if (repaired) snprintf(msg, sizeof msg, repaired == 1 ? "1 older video now has its date" : "%d older videos now have their date", repaired);
+	if (repaired && !unread) snprintf(msg, sizeof msg, repaired == 1 ? "1 older video now has its date" : "%d older videos now have their date", repaired);
 	u64 msg_until = osGetTime() + 6000, next_ui = 0;
 
 	while (aptMainLoop()) {
@@ -397,6 +434,7 @@ void gallery_run(void)
 		gspWaitForVBlank();
 	}
 out:
+	if (R_SUCCEEDED(inside)) archiveUnmount("photo");
 	snd_exit();
 	for (int i = 0; items && i < nitems; i++) free(items[i].path);
 	free(items); free(shown); free(thumbs);

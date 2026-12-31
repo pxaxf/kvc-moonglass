@@ -10,7 +10,7 @@ typedef struct { uint16_t *px; int w; } Surface;   // height is always 240
 
 typedef enum {
 	BTN_NONE, BTN_REC, BTN_GAIN_DOWN, BTN_GAIN_UP, BTN_AUTO, BTN_CAMERA, BTN_MODE, BTN_OUTSIDE, BTN_MIC,
-	BTN_GALLERY, BTN_BACK, BTN_SWITCH, BTN_SOURCE, BTN_HOTKEY
+	BTN_GALLERY, BTN_PHOTO, BTN_BACK, BTN_SWITCH, BTN_SOURCE, BTN_HOTKEY
 } Button;
 
 typedef struct {
@@ -39,6 +39,15 @@ Button ui_hit(int x, int y, bool outside_page);
 void   ui_draw_frame(Surface s, const uint8_t *yuyv, int w, int h, bool mirror);
 void   ui_clear(Surface s, uint16_t colour);
 void   ui_text_top(Surface s, int x, int y, const char *t);
+
+// --------------------------------------------------------------- photo mode
+#define UI_PHOTO_TILES 12
+enum { PHOTO_NONE = -1, PHOTO_BACK = -2, PHOTO_SHOOT = -3 };            // or the number of a tile
+typedef struct { const char *label, *value; bool changed; } PhotoTile;
+typedef struct { PhotoTile tile[UI_PHOTO_TILES]; int sel; bool waiting; const char *message; bool message_is_error; } PhotoView;
+void ui_draw_photo(Surface s, const PhotoView *v);
+void ui_draw_count(Surface s, int seconds);     // self-timer, over the picture
+int  ui_hit_photo(int x, int y);
 
 // ------------------------------------------------------------------ gallery
 #define UI_TILES   6

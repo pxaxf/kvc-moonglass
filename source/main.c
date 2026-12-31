@@ -11,6 +11,7 @@
 #include "jackmic.h"
 #include "mic.h"
 #include "outside.h"
+#include "photo.h"
 #include "recorder.h"
 #include "shared_config.h"
 #include "ui.h"
@@ -30,7 +31,7 @@ static const char *const hotkeys[HK_COUNT] = { "L + SELECT", "R + SELECT", "X + 
 
 static int  mode_i, source, hotkey;
 static MicChoice mic_choice;
-static bool front, mic_ok, camera_wanted, in_gallery;
+static bool front, mic_ok, camera_wanted, in_gallery, in_photo;
 
 u32 __stacksize__ = 0x40000;              // the MP3 decoder needs more than the usual 32 KB
 static aptHookCookie hook;
@@ -47,6 +48,7 @@ static void stop_capture(void) { camera_stop(); mic_stop(); jackmic_release(); c
 static void on_apt(APT_HookType t, void *arg)
 {
 	(void)arg;
+	if (in_photo) { if (t == APTHOOK_ONSUSPEND || t == APTHOOK_ONSLEEP) photo_pause(); return; }
 	if (in_gallery) { if (t == APTHOOK_ONSUSPEND || t == APTHOOK_ONSLEEP) gallery_pause(); return; }
 	if (t == APTHOOK_ONSUSPEND || t == APTHOOK_ONSLEEP) { if (camera_wanted) stop_capture(); }
 	else if (t == APTHOOK_ONRESTORE || t == APTHOOK_ONWAKEUP) { if (!camera_wanted) start_capture(); }
@@ -207,8 +209,9 @@ int main(void)
 			if (down & KEY_R) b = BTN_MODE;
 			if (down & KEY_SELECT) b = BTN_OUTSIDE;
 			if (down & KEY_B) b = BTN_MIC;
-			if (rep & (KEY_UP | KEY_RIGHT)) b = BTN_GAIN_UP;
-			if (rep & (KEY_DOWN | KEY_LEFT)) b = BTN_GAIN_DOWN;
+			if (down & KEY_LEFT) b = BTN_PHOTO;
+			if (rep & KEY_UP) b = BTN_GAIN_UP;
+			if (rep & KEY_DOWN) b = BTN_GAIN_DOWN;
 		}
 		if (outside_job == 1) {
 			outside_job = 0;
@@ -271,12 +274,12 @@ int main(void)
 			} else if (b == BTN_MODE) msg_until = 0;
 			break;
 		case BTN_OUTSIDE: if (!rec && !saving) { page = true; msg_until = 0; outside_on = outside_running(); } break;
+		case BTN_PHOTO:
 		case BTN_GALLERY:                          // needs neither camera nor mic
 			if (rec || saving) break;
 			stop_capture();
-			in_gallery = true;
-			gallery_run();
-			in_gallery = false;
+			if (b == BTN_PHOTO) { in_photo = true; photo_run(new3ds ? 82 : 75); in_photo = false; }
+			else { in_gallery = true; gallery_run(); in_gallery = false; }
 			start_capture();
 			hidSetRepeatParameters(20, 4);
 			next_jack = 0; next_space = 0; msg_until = 0; quiet_since = osGetTime();

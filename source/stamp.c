@@ -86,6 +86,27 @@ void exif_build(uint8_t out[EXIF_SIZE], const Stamp *s, int width, int height)
 	str(&d, 0x1000, "JPEG Exif Ver 2.2");
 }
 
+size_t exif_build_photo(uint8_t *out, size_t cap, const Stamp *s, int width, int height, const uint8_t *thumb, size_t n)
+{
+	enum { NEXT = 8 + 2 + 12 * 9, I = EXIF_SIZE - 10, N = 6, DATA = I + 6 + 12 * N, PIC = DATA + 16 };
+	const size_t all = 10 + PIC + ((n + 1) & ~(size_t)1);
+	if (all > cap || all - 2 > 0xFFFF) return 0;
+	exif_build(out, s, width, height);
+	memset(out + EXIF_SIZE, 0, all - EXIF_SIZE);
+	w16(out + 2, (unsigned)(all - 2));
+	Ifd d = { out + 10, I + 2, DATA };
+	w32(d.t + NEXT, I);                    // the second directory describes the small picture
+	w16(d.t + I, N);
+	sht(&d, 0x0103, 6);
+	rat(&d, 0x011A, 72);
+	rat(&d, 0x011B, 72);
+	sht(&d, 0x0128, 2);
+	lng(&d, 0x0201, PIC);
+	lng(&d, 0x0202, (uint32_t)n);
+	memcpy(d.t + PIC, thumb, n);
+	return all;
+}
+
 static int digits(const uint8_t *p, int n)
 {
 	int v = 0;

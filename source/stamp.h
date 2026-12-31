@@ -15,6 +15,8 @@ bool     stamp_ok(const Stamp *s);         // a believable date?
 uint64_t stamp_key(const Stamp *s);        // for sorting: yyyymmddhhmmss
 
 void exif_build(uint8_t out[EXIF_SIZE], const Stamp *s, int width, int height);
+// For photos: the same with a small JPEG for lists inside. Returns the size, 0 = no room.
+size_t exif_build_photo(uint8_t *out, size_t cap, const Stamp *s, int width, int height, const uint8_t *thumb, size_t thumb_n);
 bool exif_find(const uint8_t *data, size_t n, Stamp *out);
 
 // Adds the date to a clip of Moonglass 2.3 or older, without copying it.

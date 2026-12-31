@@ -19,6 +19,7 @@ void   camera_teardown(void);
 bool   camera_start(bool front, int w, int h, int fps);
 void   camera_stop(void);
 Result camera_error(void);
+u8    *camera_buffer(int i);              // 0 .. 3: room for 640x480, free while the camera is stopped
 
 // Returns the newest frame if it is newer than last_seq, else NULL.
 Frame *camera_acquire(u32 last_seq);
