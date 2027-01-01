@@ -50,10 +50,10 @@ int main(int argc, char **argv)
 		int w = atoi(argv[2]), h = atoi(argv[3]); uint8_t *y = malloc(w * h * 2);
 		FILE *f = fopen(argv[1], "rb"); if (!f || !fread(y, 1, w * h * 2, f)) return 1;
 		fclose(f); u = (UiState){ .recording = true, .seconds = 12, .dropped_pct = 12 };
-		ui_draw_frame(t, y, w, h, (Part){ 0, 0, w, h }, argc > 4); ui_draw_overlay(t, &u); ppm("top0.ppm", t);
-		ui_draw_frame(t, y, w, h, (Part){ 184, 0, 270, 480 }, argc > 4); u.recording = false; u.minutes_left = 88; ui_draw_overlay(t, &u); ppm("top1.ppm", t);
+		ui_draw_frame(t, y, w, h, (Part){ 0, 0, w, h }); ui_draw_overlay(t, &u); ppm("top0.ppm", t);
+		ui_draw_frame(t, y, w, h, (Part){ 184, 0, 270, 480 }); u.recording = false; u.minutes_left = 88; ui_draw_overlay(t, &u); ppm("top1.ppm", t);
 		t.turned = 1;
-		ui_draw_frame(t, y, w, h, (Part){ 0, 60, 640, 360 }, argc > 4); u.recording = true; ui_draw_overlay(t, &u); ppm("top2.ppm", t);
+		ui_draw_frame(t, y, w, h, (Part){ 0, 60, 640, 360 }); u.recording = true; ui_draw_overlay(t, &u); ppm("top2.ppm", t);
 	}
 	return 0;
 }

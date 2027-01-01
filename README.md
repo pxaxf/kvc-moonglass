@@ -6,7 +6,7 @@ phone-style 3.5 mm plug.
 
 <img src="docs/recording.png" width="300" alt="Moonglass while recording: camera picture on the top screen, level meter and timer on the bottom screen">
 
-> **Status of 2.9.0:** the app works on a real 3DS, and so did recording with a half-plugged 2-ring plug (2.5). The gallery, the dates
+> **Status of 2.9.1:** the app works on a real 3DS, and so did recording with a half-plugged 2-ring plug (2.5). The gallery, the dates
 > inside videos, sending to a phone, photo mode, 9:16 and reading the 3DS's internal memory are so far only tested in
 > an emulator. **Recording outside the app is
 > experimental:** the parts that touch the real console (starting through Luma3DS, reading a game's
@@ -91,7 +91,8 @@ Press **Y** on the Video or Photo page:
   turned upright in the file, and the buttons on the touch screen turn with you. This uses nearly the whole
   camera: up to 368x640 (photos 360x640).
 
-The files are really tall, not just marked as such, so every player shows them the right way up. They go to
+The files are really tall, not just marked as such, so every player shows them the right way up. The
+selfie camera looks like a mirror on the 3DS, but is saved the way others see you, with readable text. Tall clips go to
 `/Moonglass`, as the 3DS Camera only knows wide videos. In the gallery, **Y** turns a tall video or picture so
 that it fills the top screen.
 
@@ -226,7 +227,7 @@ With [devkitPro](https://devkitpro.org/wiki/Getting_Started) (`3ds-dev`), plus
 | Folder | Contents |
 | --- | --- |
 | `web/` | the page for the phone and its MP4 converter; `build.sh` makes `data/phone.bin` |
-| `source/` | the app; `send.c` is the web server, `seal.c` its encryption; `photo.c` and `mpo.c` take the photos; `view.c` cuts and turns pictures; `gallery.c`, `media.c` and `jpegdec.c` are the player; `jpeg.c`, `avi.c`, `recorder.c` and `camera.c` are shared with the module |
+| `source/` | the app; `send.c` is the web server, `seal.c` its encryption; `photo.c` and `mpo.c` take the photos; `view.c` cuts, turns and unmirrors pictures; `gallery.c`, `media.c` and `jpegdec.c` are the player; `jpeg.c`, `avi.c`, `recorder.c` and `camera.c` are shared with the module |
 | `sysmod/` | the module that records outside the app |
 | `data/`, `meta/` | backdrop, icon, banner and CIA manifest |
 | `tools/` | scripts that draw the artwork and fonts |

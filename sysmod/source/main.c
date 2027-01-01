@@ -194,6 +194,9 @@ static void start(void)
 	};
 	const Mode m = { app ? 480 : 400, both ? 480 : 240, app || hw_new3ds ? 20 : 10, "", app };
 
+	// the selfie camera delivers a mirror image; text should be readable in the video
+	const View selfie = { 0, 0, m.w, m.h, 0, 1 };
+	camera_view(camera && set.source == SRC_CAM_FRONT ? &selfie : NULL);
 	mic_set_gain(set.gain);
 	mic_want(set.mic);
 	const char *why = NULL;

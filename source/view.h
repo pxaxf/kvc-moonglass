@@ -7,6 +7,8 @@
 typedef struct {
 	int x, y, cw, ch;        // cut out of the camera picture; x even, and for turned ones cw even
 	int turned;              // the file's picture is ch x cw then, else cw x ch
+	int mirrored;            // the camera delivers it like a mirror, as the 3DS's selfie camera does;
+	                         // x and y mean the right way round, which is also how it is recorded
 } View;
 
 static inline int view_w(const View *v) { return v->turned ? v->ch : v->cw; }

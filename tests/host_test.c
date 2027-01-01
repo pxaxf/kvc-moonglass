@@ -163,14 +163,16 @@ int main(int argc, char **argv)
 		enum { W = 64, H = 48 };
 		static uint8_t cam[W * H * 2], rows[640 * 2 * 16], jpg2[60000];
 		for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { cam[(y * W + x) * 2] = (uint8_t)(y * 3 + x); cam[(y * W + x) * 2 + 1] = 128; }
-		const View v[4] = { { 20, 0, 24, 48, 0 }, { 0, 6, 64, 36, 1 }, { 0, 6, 64, 36, 2 }, { 16, 0, 48, 48, 2 } };
-		for (int i = 0; i < 4; i++) {
+		const View v[8] = { { 20, 0, 24, 48, 0, 0 }, { 0, 6, 64, 36, 1, 0 }, { 0, 6, 64, 36, 2, 0 }, { 16, 0, 48, 48, 2, 0 },
+		                    { 20, 0, 24, 48, 0, 1 }, { 0, 6, 64, 36, 1, 1 }, { 0, 6, 64, 36, 2, 1 }, { 0, 0, 64, 48, 0, 1 } };
+		for (int i = 0; i < 8; i++) {
 			const int w = view_w(&v[i]), h = view_h(&v[i]);
 			for (int row = 0; row < h; row++) {
 				view_rows(cam, W, H, &v[i], row, 1, w, rows);
 				for (int x = 0; x < w; x++) {
-					const int sx = v[i].turned == 0 ? v[i].x + x : v[i].turned == 1 ? v[i].x + v[i].cw - 1 - row : v[i].x + row;
+					int sx = v[i].turned == 0 ? v[i].x + x : v[i].turned == 1 ? v[i].x + v[i].cw - 1 - row : v[i].x + row;
 					const int sy = v[i].turned == 0 ? v[i].y + row : v[i].turned == 1 ? v[i].y + x : v[i].y + v[i].ch - 1 - x;
+					if (v[i].mirrored) sx = W - 1 - sx;
 					if (rows[x * 2] != (uint8_t)(sy * 3 + sx)) { puts("FAIL: turned picture"); return 1; }
 				}
 			}

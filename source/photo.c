@@ -58,11 +58,12 @@ static void normal(void) { for (int i = FIRST; i < S_COUNT; i++) val[i] = def[i]
 
 static const View *view(void)
 {
-	static const View all[3] = { { 0, 0, W, H, 0 }, { 184, 0, 270, 480, 0 }, { 0, 60, 640, 360, 1 } };
+	static const View all[3] = { { 0, 0, W, H, 0, 0 }, { 184, 0, 270, 480, 0, 0 }, { 0, 60, 640, 360, 1, 0 } };
 	static View v;
 	v = all[shape > SHAPE_TALL ? 2 : shape];
 	// the selfie camera looks the other way, so its picture is turned the other way, too
 	if (v.turned) v.turned = (shape == SHAPE_LEFT) != (val[S_CAMERA] == CAM_SELFIE) ? 1 : 2;
+	v.mirrored = val[S_CAMERA] == CAM_SELFIE;
 	return &v;
 }
 
@@ -410,11 +411,10 @@ int photo_run(int video_quality, int *video_shape)
 			// OUT1, on port 1, is the right one of the two outer cameras
 			const int l = cam.eyes == 2 && !swapped ? 1 : 0;
 			const u8 *px[2] = { buf[cam.eyes == 2 ? l : 0][n], buf[cam.eyes == 2 ? !l : 0][n] };
-			const bool mirror = val[S_CAMERA] == CAM_SELFIE;
 			for (int e = 0; e < cam.eyes; e++) {
 				Surface t = screen(GFX_TOP, e ? GFX_RIGHT : GFX_LEFT);
 				const View *v = view();
-				ui_draw_frame(t, px[e], W, H, (Part){ v->x, v->y, v->cw, v->ch }, mirror);
+				ui_draw_frame(t, px[e], W, H, (Part){ v->x, v->y, v->cw, v->ch });
 				if (at) ui_draw_count(t, (int)((at - now + 999) / 1000));
 			}
 			present_top();

@@ -720,7 +720,7 @@ static int16_t t_rv[256], t_gu[256], t_gv[256], t_bu[256];
 static uint8_t clip8[768];
 static bool tables;
 
-void ui_draw_frame(Surface s, const uint8_t *yuyv, int w, int h, Part p, bool mirror)
+void ui_draw_frame(Surface s, const uint8_t *yuyv, int w, int h, Part p)
 {
 	if (!tables) {
 		for (int i = 0; i < 256; i++) {
@@ -753,7 +753,7 @@ void ui_draw_frame(Surface s, const uint8_t *yuyv, int w, int h, Part p, bool mi
 	// one source pair (Y0 U Y1 V) covers two output columns when it is not scaled
 	const bool plain = ow == p.w;
 	for (int col = 0; col < ow; col += plain ? 2 : 1) {
-		const int sx = plain ? p.x + col : p.x + col * p.w / ow, c0 = mirror ? ow - 1 - col : col, c1 = mirror ? c0 - 1 : c0 + 1;
+		const int sx = plain ? p.x + col : p.x + col * p.w / ow, c0 = col, c1 = col + 1;
 		const uint8_t *base = yuyv + (sx >> 1) * 4;
 		const int odd = plain ? 0 : (sx & 1) * 2;
 		uint16_t *d0 = s.px + (x0 + c0) * 240 + y0, *d1 = s.px + (x0 + c1) * 240 + y0;

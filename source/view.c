@@ -7,6 +7,17 @@ static inline int clamp(int v, int hi) { return v < 0 ? 0 : v > hi ? hi : v; }
 void view_rows(const uint8_t *px, int w, int h, const View *v, int row, int n, int width, uint8_t *out)
 {
 	const int stride = w * 2, line = width * 2;
+	if (!v->turned && v->mirrored) {
+		for (int r = 0; r < n; r++, out += line) {
+			const uint8_t *s = px + clamp(v->y + row + r, h - 1) * stride;
+			for (int i = 0; i < width; i += 2) {                     // pairs, from the right
+				const uint8_t *q = s + clamp(w - 2 - v->x - i, w - 2) * 2;
+				uint8_t *d = out + i * 2;
+				d[0] = q[2]; d[1] = q[1]; d[2] = q[0]; d[3] = q[3];
+			}
+		}
+		return;
+	}
 	if (!v->turned) {
 		for (int r = 0; r < n; r++, out += line) {
 			const uint8_t *s = px + clamp(v->y + row + r, h - 1) * stride;
@@ -20,7 +31,8 @@ void view_rows(const uint8_t *px, int w, int h, const View *v, int row, int n, i
 	// column in the outer loop reads the picture row by row, which the cache likes.
 	// Two rows share one pair of colour values; the encoder averages over two
 	// rows, so each gets the one that belongs to its own line.
-	const int step = v->turned == 1 ? -1 : 1, first = v->turned == 1 ? v->x + v->cw - 1 - row : v->x + row;
+	int step = v->turned == 1 ? -1 : 1, first = v->turned == 1 ? v->x + v->cw - 1 - row : v->x + row;
+	if (v->mirrored) { first = w - 1 - first; step = -step; }
 	for (int i = 0; i < width; i++) {
 		const int y = v->turned == 1 ? v->y + i : v->y + v->ch - 1 - i;
 		const uint8_t *s = px + clamp(y, h - 1) * stride;
@@ -44,7 +56,7 @@ size_t view_encode(const uint8_t *px, int w, int h, const View *v, uint8_t *dst,
 	static uint8_t strip[640 * 2 * 16];
 	const int ow = view_w(v), oh = view_h(v), width = (ow + 15) & ~15;
 	if (width > 640) return 0;
-	if (!v->turned && !v->x && v->cw == w && !(w & 15) && !((v->y + v->ch) & 15) && v->y + v->ch <= h) {     // no copy needed
+	if (!v->turned && !v->mirrored && !v->x && v->cw == w && !(w & 15) && !((v->y + v->ch) & 15) && v->y + v->ch <= h) {     // no copy needed
 		jpeg_begin(ow, oh, dst, cap);
 		for (int y = 0; y < oh; y += 16) jpeg_strip(px + (v->y + y) * w * 2);
 		return jpeg_end();

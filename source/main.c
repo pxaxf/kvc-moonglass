@@ -22,16 +22,16 @@
 // The camera's picture (cw x ch), what of it becomes the video, and what is shown.
 typedef struct { Mode m; int cw, ch; View cut; } Way;
 static Way wide[] = {
-	{ { 480, 240, 20, "480x240", true  }, 480, 240, { 0, 0, 480, 240, 0 } },    // what the 3DS Camera records
-	{ { 480, 240, 30, "480x240", true  }, 480, 240, { 0, 0, 480, 240, 0 } },
-	{ { 640, 480, 10, "640x480", false }, 640, 480, { 0, 0, 640, 480, 0 } },    // 20 fps on New 3DS; too large for the 3DS Camera
+	{ { 480, 240, 20, "480x240", true  }, 480, 240, { 0, 0, 480, 240, 0, 0 } },    // what the 3DS Camera records
+	{ { 480, 240, 30, "480x240", true  }, 480, 240, { 0, 0, 480, 240, 0, 0 } },
+	{ { 640, 480, 10, "640x480", false }, 640, 480, { 0, 0, 640, 480, 0, 0 } },    // 20 fps on New 3DS; too large for the 3DS Camera
 };
 // Multiples of 16, because the MP4 that the phone page makes cannot have other sizes.
-static Way tall = { { 272, 480, 20, "272x480", false }, 640, 480, { 184, 0, 272, 480, 0 } };
+static Way tall = { { 272, 480, 20, "272x480", false }, 640, 480, { 184, 0, 272, 480, 0, 0 } };
 static Way turned[] = {                   // the console is held like a book: nothing gets lost but the edges
-	{ { 240, 432, 20, "240x432", false }, 480, 240, { 24, 0, 432, 240, 1 } },
-	{ { 240, 432, 30, "240x432", false }, 480, 240, { 24, 0, 432, 240, 1 } },
-	{ { 368, 640, 10, "368x640", false }, 640, 480, { 0, 56, 640, 368, 1 } },
+	{ { 240, 432, 20, "240x432", false }, 480, 240, { 24, 0, 432, 240, 1, 0 } },
+	{ { 240, 432, 30, "240x432", false }, 480, 240, { 24, 0, 432, 240, 1, 0 } },
+	{ { 368, 640, 10, "368x640", false }, 640, 480, { 0, 56, 640, 368, 1, 0 } },
 };
 #define NMODES 3
 
@@ -53,7 +53,8 @@ static void start_camera(void)
 	View v = w->cut;
 	// The selfie camera looks the other way, so its picture has to be turned the other way, too.
 	if (shape_turned(shape)) v.turned = front ? 3 - shape_turned(shape) : shape_turned(shape);
-	camera_view(shape == SHAPE_WIDE ? NULL : &v);
+	v.mirrored = front;
+	camera_view(shape == SHAPE_WIDE && !front ? NULL : &v);
 	camera_wanted = camera_start(front, w->cw, w->ch, w->m.fps);
 }
 
@@ -387,7 +388,7 @@ int main(void)
 			seen = f->seq;
 			Surface t = screen(GFX_TOP, page ? 0 : shape_turned(shape));
 			const View *v = &way()->cut;
-			ui_draw_frame(t, f->px, f->w, f->h, (Part){ v->x, v->y, v->cw, v->ch }, front);
+			ui_draw_frame(t, f->px, f->w, f->h, (Part){ v->x, v->y, v->cw, v->ch });
 			camera_release(f);
 			ui_draw_overlay(t, &u);
 			present(GFX_TOP);

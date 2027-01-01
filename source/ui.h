@@ -49,9 +49,10 @@ void   ui_draw_overlay(Surface s, const UiState *u);
 Button ui_hit(int x, int y, int turned, bool outside_page);
 
 // Draws a part of a YUYV picture (w x h) as large as fits in the middle of the
-// top screen. The camera turns with the console, so this is never turned.
+// top screen. The camera turns with the console, so this is never turned, and the
+// selfie camera already delivers a mirror image, so this does not mirror it either.
 typedef struct { int x, y, w, h; } Part;
-void   ui_draw_frame(Surface s, const uint8_t *yuyv, int w, int h, Part p, bool mirror);
+void   ui_draw_frame(Surface s, const uint8_t *yuyv, int w, int h, Part p);
 void   ui_clear(Surface s, uint16_t colour);
 void   ui_text_top(Surface s, int x, int y, const char *t);
 
