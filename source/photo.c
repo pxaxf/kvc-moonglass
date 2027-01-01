@@ -6,6 +6,7 @@
 #include "shared_config.h"
 #include "stamp.h"
 #include "ui.h"
+#include "view.h"
 #include <3ds.h>
 #include <malloc.h>
 #include <stdio.h>
@@ -46,15 +47,29 @@ static const struct { const char *label; const char *const *names; int lo, hi, n
 	[S_EDGES]    = { "Corners",       v_edges,   0, 2, 1 },
 	[S_QUALITY]  = { "Quality",       v_quality, 0, 1, 1 },
 };
-_Static_assert(S_COUNT == UI_PHOTO_TILES, "one tile for each setting");
+_Static_assert(S_COUNT - S_SCENE + 2 == UI_PHOTO_TILES, "one tile for each picture setting, and two buttons");
 static int  val[S_COUNT];
+static int  shape;                         // a Shape; wide is the full 4:3 picture here
+#define FIRST S_SCENE                      // these have the second page
+#define TILES (S_COUNT - FIRST)
 static bool swapped;                       // left and right eye exchanged
 
-static void normal(void) { for (int i = 0; i < S_COUNT; i++) val[i] = def[i].normal; swapped = false; }
+static void normal(void) { for (int i = FIRST; i < S_COUNT; i++) val[i] = def[i].normal; }
+
+static const View *view(void)
+{
+	static const View all[3] = { { 0, 0, W, H, 0 }, { 184, 0, 270, 480, 0 }, { 0, 60, 640, 360, 1 } };
+	static View v;
+	v = all[shape > SHAPE_TALL ? 2 : shape];
+	// the selfie camera looks the other way, so its picture is turned the other way, too
+	if (v.turned) v.turned = (shape == SHAPE_LEFT) != (val[S_CAMERA] == CAM_SELFIE) ? 1 : 2;
+	return &v;
+}
 
 static void load(void)
 {
 	normal();
+	val[S_CAMERA] = val[S_TIMER] = 0; swapped = false;
 	FILE *f = fopen(MG_DIR "/photo.txt", "r");
 	if (!f) return;
 	int v;
@@ -196,19 +211,24 @@ void photo_pause(void) { cam_close(); }
 // ------------------------------------------------------------------- picture
 static char saved[80];
 
-static size_t small_picture(const u8 *px, u8 *out, size_t cap)
+static size_t small_picture(const u8 *px, const View *v, u8 *out, size_t cap)
 {
-	enum { TW = 160, TH = 120 };
+	enum { TW = 160, TH = 120 };            // the size all cameras use; tall pictures get dark bars
+	static u8 line[W * 2];
+	const int w = view_w(v), h = view_h(v), th = h * TW > w * TH ? TH : TW * h / w & ~1, tw = (w * th / h) & ~1;
+	const int x0 = (TW - tw) / 2 & ~1, y0 = (TH - th) / 2;
 	u8 *t = malloc(TW * 128 * 2);
 	if (!t) return 0;
-	for (int y = 0; y < 128; y++) {
-		const u8 *s = px + (y < TH ? y : TH - 1) * 4 * W * 2;
-		u8 *d = t + y * TW * 2;
-		for (int x = 0; x < TW; x += 2, s += 16, d += 4) {     // eight pixels become two
-			d[0] = (u8)((s[0] + s[2] + s[4] + s[6]) >> 2);
-			d[1] = (u8)((s[1] + s[5] + s[9] + s[13]) >> 2);
-			d[2] = (u8)((s[8] + s[10] + s[12] + s[14]) >> 2);
-			d[3] = (u8)((s[3] + s[7] + s[11] + s[15]) >> 2);
+	for (int i = 0; i < TW * 128 * 2; i += 2) { t[i] = 16; t[i + 1] = 128; }
+	for (int y = 0; y < th; y++) {
+		view_rows(px, W, H, v, y * h / th, 1, w & ~1, line);
+		u8 *d = t + ((y0 + y) * TW + x0) * 2;
+		for (int x = 0; x < tw; x++) {
+			const int a = x * w / tw, b = (x + 1) * w / tw;
+			int sum = 0;
+			for (int i = a; i < b; i++) sum += line[i * 2];
+			d[x * 2] = (u8)(sum / (b - a));
+			d[x * 2 + 1] = line[(a & ~1) * 2 + (x & 1 ? 3 : 1)];
 		}
 	}
 	jpeg_init(80);
@@ -228,15 +248,16 @@ static const char *store(const u8 *px[2], int eyes)
 	u8 *jpg[2] = { 0 }, *head[2] = { 0 }, *thumb = malloc(THUMB);
 	size_t n[2] = { 0 }, x[2] = { 0 };
 	const Stamp now = stamp_now();
+	const View *v = view();
 	FILE *f = NULL;
 	jpeg_set_stamp(NULL);
 	for (int e = 0; e < eyes; e++) {
 		if (!thumb || !(jpg[e] = malloc(JPEG_CAP)) || !(head[e] = malloc(THUMB + 1024))) goto out;
-		size_t tn = small_picture(px[e], thumb, THUMB);
+		size_t tn = small_picture(px[e], v, thumb, THUMB);
 		jpeg_init(val[S_QUALITY] ? 95 : 85);
-		n[e] = jpeg_encode_yuyv(px[e], W, H, jpg[e], JPEG_CAP);
-		if (!n[e]) { jpeg_init(75); n[e] = jpeg_encode_yuyv(px[e], W, H, jpg[e], JPEG_CAP); }
-		x[e] = exif_build_photo(head[e], THUMB + 1024, &now, W, H, thumb, tn);
+		n[e] = view_encode(px[e], W, H, v, jpg[e], JPEG_CAP);
+		if (!n[e]) { jpeg_init(75); n[e] = view_encode(px[e], W, H, v, jpg[e], JPEG_CAP); }
+		x[e] = exif_build_photo(head[e], THUMB + 1024, &now, view_w(v), view_h(v), thumb, tn);
 		if (!tn || !n[e] || !x[e]) { why = "The picture could not be made."; goto out; }
 		n[e] -= JFIF;
 	}
@@ -264,7 +285,7 @@ out:
 }
 
 // ---------------------------------------------------------------- the screen
-static Surface screen(gfxScreen_t s, gfx3dSide_t side) { return (Surface){ (u16 *)gfxGetFramebuffer(s, side, NULL, NULL), s == GFX_TOP ? 400 : 320 }; }
+static Surface screen(gfxScreen_t s, gfx3dSide_t side) { return (Surface){ (u16 *)gfxGetFramebuffer(s, side, NULL, NULL), s == GFX_TOP ? 400 : 320, shape_turned(shape) }; }
 
 static void present_top(void)
 {
@@ -277,62 +298,92 @@ static int photos_left(void)
 {
 	struct statvfs v;
 	if (statvfs("sdmc:/", &v) != 0) return -1;
-	s64 n = ((s64)v.f_bsize * v.f_bfree - 8 * 1024 * 1024) / ((val[S_QUALITY] ? 260 : 130) * 1024 * (val[S_CAMERA] == CAM_3D ? 2 : 1));
+	s64 n = ((s64)v.f_bsize * v.f_bfree - 8 * 1024 * 1024) / ((s64)(val[S_QUALITY] ? 260 : 130) * view()->cw * view()->ch / (W * H) * 1024 * (val[S_CAMERA] == CAM_3D ? 2 : 1));
 	return n < 0 ? 0 : n > 9999 ? 9999 : (int)n;
 }
 
-void photo_run(int video_quality)
+int photo_run(int video_quality, int *video_shape)
 {
-	int sel = 0, shoot = 0, left = photos_left();
+	int sel = 0, shoot = 0, go = -1, left = photos_left();
 	u64 at = 0, hold = 0, msg_until = 0, next_ui = 0, retry = 0;
 	char msg[96] = "";
-	bool msg_err = false;
+	bool msg_err = false, settings = false;
 	load();
+	shape = *video_shape;
+	if (val[S_CAMERA] == CAM_3D && shape > SHAPE_TALL) val[S_CAMERA] = CAM_BACK;
 	for (int i = 0; i < 4; i++) buf[i / 2][i % 2] = camera_buffer(i);
 	memset(&cam, 0, sizeof cam);
 
 	while (aptMainLoop()) {
 		hidScanInput();
-		const u32 down = hidKeysDown(), rep = hidKeysDownRepeat();
+		const int turn = shape_turned(shape);
+		const u32 down = ui_dpad(turn, hidKeysDown()), rep = ui_dpad(turn, hidKeysDownRepeat());
 		u64 now = osGetTime();
 		int step = 0, touched = PHOTO_NONE;
-		if (down & KEY_TOUCH) { touchPosition tp; hidTouchRead(&tp); touched = ui_hit_photo(tp.px, tp.py); }
-		if ((down & (KEY_B | KEY_START)) || touched == PHOTO_BACK) {
-			if (!at) break;
-			at = 0; next_ui = 0;                   // only stops the self-timer
+		const int was = val[S_CAMERA], was_shape = shape;
+		const bool busy = at || shoot;
+		if (down & KEY_TOUCH) {
+			touchPosition tp;
+			hidTouchRead(&tp);
+			int x = tp.px, y = tp.py;
+			ui_point(turn, &x, &y);
+			ui_press(x, y);
+			go = ui_hit_tab(x, y, turn);
+			if (go < 0) touched = ui_hit_photo(x, y, turn, settings);
 		}
-		if (touched >= 0) { sel = touched; step = 1; }
-		if (rep & KEY_X) step = 1;
-		if (rep & KEY_Y) step = -1;
-		if (rep & KEY_RIGHT) sel = (sel + 1) % S_COUNT;
-		if (rep & KEY_LEFT)  sel = (sel + S_COUNT - 1) % S_COUNT;
-		if (rep & KEY_DOWN)  sel = (sel + 3) % S_COUNT;
-		if (rep & KEY_UP)    sel = (sel + S_COUNT - 3) % S_COUNT;
+		if (hidKeysUp() & KEY_TOUCH) { ui_press(-1, -1); next_ui = 0; }
+		if (down & KEY_L) go = TAB_VIDEO;
+		if (down & KEY_R) go = TAB_OUTSIDE;
+		if (down & KEY_START) go = TAB_VIDEO;
+		if (go == TAB_PHOTO) { go = -1; settings = false; }
+		if (at && ((down & KEY_B) || touched == PHOTO_SHOOT || go >= 0)) {      // only stops the self-timer
+			at = 0; go = -1; touched = PHOTO_NONE;
+		} else if (down & KEY_B) {
+			if (settings) settings = false; else go = TAB_VIDEO;
+		}
+		if (go >= 0) break;
 		if (rep || touched != PHOTO_NONE) next_ui = 0;
 
-		bool reopen = false;
-		if (!at && !shoot && (step || (down & KEY_SELECT))) {
-			const int was = val[S_CAMERA];
-			if (down & KEY_SELECT) {
-				normal();
-				val[S_CAMERA] = was;
-				snprintf(msg, sizeof msg, "All settings are back to normal.");
-				msg_err = false; msg_until = now + 3000;
-			} else {
-				const int n = def[sel].hi - def[sel].lo + 1;
-				val[sel] = def[sel].lo + (val[sel] - def[sel].lo + step + n) % n;
+		bool all = false;
+		if (!busy && settings) {
+			if (touched >= PHOTO_MORE) { sel = touched - PHOTO_MORE; step = 1; }
+			else if (touched >= PHOTO_LESS) { sel = touched - PHOTO_LESS; step = -1; }
+			if (rep & KEY_X) step = 1;
+			if (rep & KEY_Y) step = -1;
+			const int across = turn ? 2 : 3;
+			if (rep & KEY_RIGHT) sel = (sel + 1) % UI_PHOTO_TILES;
+			if (rep & KEY_LEFT)  sel = (sel + UI_PHOTO_TILES - 1) % UI_PHOTO_TILES;
+			if (rep & KEY_DOWN)  sel = (sel + across) % UI_PHOTO_TILES;
+			if (rep & KEY_UP)    sel = (sel + UI_PHOTO_TILES - across) % UI_PHOTO_TILES;
+			if (step && sel == TILES) { all = true; step = 0; }
+			if ((step && sel == TILES + 1) || (down & KEY_SELECT)) { settings = false; step = 0; }
+			if (step) {
+				const int i = FIRST + sel, n = def[i].hi - def[i].lo + 1;
+				val[i] = def[i].lo + (val[i] - def[i].lo + step + n) % n;
 				msg_until = 0;
-				if (sel == S_CAMERA && val[S_CAMERA] == CAM_3D) {
-					snprintf(msg, sizeof msg, "3D looks wrong? L swaps the eyes. Slider up!");
-					msg_err = false; msg_until = now + 7000;
-				}
 			}
-			if (val[S_CAMERA] != was) reopen = true;
-			else if (cam.open) apply();
-			left = photos_left();
+		} else if (!busy) {
+			if ((down & KEY_SELECT) || touched == PHOTO_SETTINGS) { settings = true; sel = 0; }
+			if ((down & KEY_X) || touched == PHOTO_CAMERA) { val[S_CAMERA] = (val[S_CAMERA] + 1) % 3; msg_until = 0; }
+			if ((down & KEY_Y) || touched == PHOTO_SHAPE) { shape = (shape + 1) % (val[S_CAMERA] == CAM_3D ? SHAPE_TALL + 1 : SHAPE_COUNT); msg_until = 0; }
+			if ((rep & KEY_RIGHT) || touched == PHOTO_TIMER) { val[S_TIMER] = (val[S_TIMER] + 1) % 3; step = 1; }
+			if (rep & KEY_LEFT) { val[S_TIMER] = (val[S_TIMER] + 2) % 3; step = 1; }
+			if (val[S_CAMERA] == CAM_3D && shape > SHAPE_TALL) shape = SHAPE_WIDE;       // two eyes side by side need it upright
+			if ((down & (KEY_UP | KEY_DOWN)) && val[S_CAMERA] == CAM_3D) { swapped = !swapped; hold = 0; }
 		}
-		if ((down & KEY_L) && val[S_CAMERA] == CAM_3D && !at && !shoot) { swapped = !swapped; hold = 0; }
-		if (((down & (KEY_A | KEY_R)) || touched == PHOTO_SHOOT) && !at && !shoot && cam.open && now >= hold) {
+		if (all) { normal(); snprintf(msg, sizeof msg, "All picture settings are normal again."); msg_err = false; msg_until = now + 3000; }
+		const bool reopen = val[S_CAMERA] != was;
+		if (reopen && val[S_CAMERA] == CAM_3D) {
+			snprintf(msg, sizeof msg, "Move the 3D slider up. Looks wrong? D-pad up.");
+			msg_err = false; msg_until = now + 7000;
+		}
+		if (shape != was_shape && shape > SHAPE_TALL) {
+			snprintf(msg, sizeof msg, "Hold the 3DS like a book, top screen on the %s.", shape == SHAPE_LEFT ? "left" : "right");
+			msg_err = false; msg_until = now + 4500;
+		}
+		if (settings && (step || all) && cam.open) apply();
+		if (step || all || reopen || shape != was_shape) left = photos_left();
+		if (((down & KEY_A) || touched == PHOTO_SHOOT) && !at && !shoot && cam.open && now >= hold) {
 			msg_until = 0;
 			if (!left) { snprintf(msg, sizeof msg, "SD card is full."); msg_err = true; msg_until = now + 5000; }
 			else if (val[S_TIMER]) at = now + (val[S_TIMER] == 1 ? 3000 : 10000);
@@ -362,7 +413,8 @@ void photo_run(int video_quality)
 			const bool mirror = val[S_CAMERA] == CAM_SELFIE;
 			for (int e = 0; e < cam.eyes; e++) {
 				Surface t = screen(GFX_TOP, e ? GFX_RIGHT : GFX_LEFT);
-				ui_draw_frame(t, px[e], W, H, mirror);
+				const View *v = view();
+				ui_draw_frame(t, px[e], W, H, (Part){ v->x, v->y, v->cw, v->ch }, mirror);
 				if (at) ui_draw_count(t, (int)((at - now + 999) / 1000));
 			}
 			present_top();
@@ -385,24 +437,34 @@ void photo_run(int video_quality)
 		if (now >= next_ui) {
 			next_ui = now + 250;
 			static char num[S_COUNT][8];
-			char foot[48];
-			PhotoView v = { .sel = sel, .waiting = at != 0, .message = now < msg_until ? msg : foot, .message_is_error = now < msg_until && msg_err };
-			if (at) snprintf(foot, sizeof foot, "B  Stop the self-timer");
-			else if (left >= 0) snprintf(foot, sizeof foot, "Space for about %d photos", left);
-			else snprintf(foot, sizeof foot, "SELECT  All back to normal");
-			for (int i = 0; i < S_COUNT; i++) {
+			char size[24];
+			const View *v = view();
+			snprintf(size, sizeof size, "%dx%d", view_w(v), view_h(v));
+			PhotoView p = {
+				.settings = settings, .camera = v_camera[val[S_CAMERA]], .timer = v_timer[val[S_TIMER]], .size = size,
+				.shape = shape == SHAPE_WIDE ? "4:3" : "9:16", .shape_label = shape > SHAPE_TALL ? "Turned" : "Shape", .shape_kind = shape,
+				.sel = sel, .waiting = at != 0, .message = now < msg_until ? msg : left >= 0 && left < 20 ? "The SD card is almost full." : NULL,
+				.message_is_error = now >= msg_until || msg_err,
+			};
+			for (int i = FIRST; i < S_COUNT; i++) {
 				snprintf(num[i], sizeof num[i], val[i] ? "%+d" : "0", val[i]);
-				v.tile[i] = (PhotoTile){ def[i].label, def[i].names ? def[i].names[val[i]] : num[i], val[i] != def[i].normal };
+				p.changed += val[i] != def[i].normal;
+				p.tile[i - FIRST] = (PhotoTile){ def[i].label, def[i].names ? def[i].names[val[i]] : num[i], val[i] != def[i].normal };
 			}
+			p.tile[TILES] = (PhotoTile){ "All normal", NULL, false };
+			p.tile[TILES + 1] = (PhotoTile){ "Done", NULL, false };
 			Surface b = screen(GFX_BOTTOM, GFX_LEFT);
-			ui_draw_photo(b, &v);
+			ui_draw_photo(b, &p);
 			GSPGPU_FlushDataCache(b.px, 320 * 240 * 2);
 			gfxScreenSwapBuffers(GFX_BOTTOM, false);
 		}
 		gspWaitForVBlank();
 	}
 	cam_close();
+	ui_press(-1, -1);
 	gfxSet3D(false);
 	jpeg_init(video_quality);
 	save();
+	*video_shape = shape;
+	return go < 0 ? TAB_VIDEO : go;
 }

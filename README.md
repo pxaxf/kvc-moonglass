@@ -6,9 +6,9 @@ phone-style 3.5 mm plug.
 
 <img src="docs/recording.png" width="300" alt="Moonglass while recording: camera picture on the top screen, level meter and timer on the bottom screen">
 
-> **Status of 2.8.0:** the app works on a real 3DS, and so did recording with a half-plugged 2-ring plug (2.5). The gallery, the dates
-> inside videos, sending to a phone, photo mode and reading the 3DS's internal memory are so far only tested in an
-> emulator. **Recording outside the app is
+> **Status of 2.9.0:** the app works on a real 3DS, and so did recording with a half-plugged 2-ring plug (2.5). The gallery, the dates
+> inside videos, sending to a phone, photo mode, 9:16 and reading the 3DS's internal memory are so far only tested in
+> an emulator. **Recording outside the app is
 > experimental:** the parts that touch the real console (starting through Luma3DS, reading a game's
 > screens and the mic chip) have not been confirmed on hardware. It can freeze the console. Save your
 > game first; if it happens, hold POWER to switch off. Nothing starts by itself after that.
@@ -44,7 +44,7 @@ and nothing can be heard. No program can change that. Pulled out by one contact,
 gets the plug's sleeve and the ground contact gets its ring, so the RØDE's signal lies exactly between the two:
 
 1. Turn the **3DS volume all the way down**, and do not charge the receiver or the 3DS meanwhile.
-2. Put the plug in, then press **B** until the top line says **Mic: jack, half plugged**.
+2. Put the plug in, then press **B** until the top line says **Jack, half plugged**.
 3. Speak, and pull the plug out slowly until the screen says **Sound found**. Fix it there with tape.
 
 This has worked on a real 3DS. A plug that is half in is easily moved, so check the meter before every clip.
@@ -66,30 +66,46 @@ the console reported is in `/3ds/moonglass/app.log`.
 
 ## In the app
 
-| Button | Does |
+The bar at the bottom of every page leads to **Gallery**, **Video**, **Photo** and **Outside**. Tap it, or use
+**L** and **R**. Every button on the screen shows the key that does the same.
+
+| Video page | Does |
 | --- | --- |
 | **A** | start / stop recording |
-| **L** | gallery |
-| D-pad left | photo mode |
-| **Y** | set the mic level for you: talk normally for 6 seconds |
-| D-pad up / down | mic level |
 | **B** | mic: audio jack / jack with a half-plugged 2-ring plug / the 3DS's own |
 | **X** | back camera / selfie camera |
-| **R** | change picture size and frame rate |
-| **SELECT** | record outside the app |
+| **Y** | shape of the picture: wide / 9:16 / 9:16 with the 3DS turned |
+| D-pad left / right | picture size and frame rate |
+| D-pad up / down | mic level |
+| **SELECT** | set the mic level for you: talk normally for 6 seconds |
 | **START** | exit |
+
+## 9:16 for phones
+
+<img src="docs/turned.png" width="360" alt="The 3DS held like a book: a tall picture on the left screen, all buttons upright on the right screen">
+
+Press **Y** on the Video or Photo page:
+
+- **9:16, held normally:** the middle of the camera's picture is recorded, 272x480 (photos 270x480).
+- **9:16, turned:** hold the 3DS like a book, with the top screen on the left or on the right. The picture is
+  turned upright in the file, and the buttons on the touch screen turn with you. This uses nearly the whole
+  camera: up to 368x640 (photos 360x640).
+
+The files are really tall, not just marked as such, so every player shows them the right way up. They go to
+`/Moonglass`, as the 3DS Camera only knows wide videos. In the gallery, **Y** turns a tall video or picture so
+that it fills the top screen.
 
 ## Photos
 
-<img src="docs/photo.png" width="300" alt="Photo mode: the picture on the top screen, twelve settings on the bottom screen">
+<img src="docs/photo.png" width="360" alt="Photo page with the 3DS turned: picture on the left screen, a large button on the right screen">
 
-**A** or **R** takes a photo of 640x480, the full size of the 3DS's cameras. Choose a setting with the D-pad,
-change it with **X** and **Y**, or tap it. **SELECT** sets everything back to normal.
+**A** takes a photo of 640x480, the full size of the 3DS's cameras, or one in 9:16. **X** changes the camera
+(back, selfie, or 3D with both back cameras), **Y** the shape, and the D-pad sets the self-timer to 3 or 10
+seconds. **SELECT** opens the picture settings: choose one with the D-pad and change it with **Y** and **X**,
+or tap its left or right half.
 
-| Setting | |
+| Picture setting | |
 |---|---|
-| Camera | back, selfie, or 3D with both back cameras |
-| Self-timer | 3 or 10 seconds |
 | Scene | normal, portrait, landscape, night, text |
 | Brightness, contrast, sharpness | in steps around 0 |
 | White balance | automatic, or for five kinds of light |
@@ -98,7 +114,8 @@ change it with **X** and **Y**, or tap it. **SELECT** sets everything back to no
 | Less noise, corners, quality | noise filter, correction of dark corners, JPEG quality |
 
 Photos go into the 3DS Camera's own folder on the SD card, `.JPG` or, in 3D, `.MPO` (Multi-Picture Format),
-with date and a small preview inside. If a 3D picture looks inside out, press **L** to swap the two eyes.
+with date and a small preview inside. If a 3D picture looks inside out, press the D-pad **up** to swap the two
+eyes. 3D needs the console held normally.
 
 ## Gallery
 
@@ -106,7 +123,7 @@ with date and a small preview inside. If a 3D picture looks inside out, press **
 
 Everything in `/DCIM`, `/Moonglass`, `/JackCam` and `/Music`, newest first, and the photos that the 3DS Camera
 saved to the console itself instead of the SD card (marked "3DS memory", only read, never changed). **X** switches between all,
-videos, pictures and audio; **L** and **R** turn the page. While something is open: **A** pauses, the
+videos, pictures and audio; swipe or use the D-pad for older files. While something is open: **A** pauses, the
 D-pad jumps 5 seconds, **L** and **R** go to the next file, and the time bar can be touched.
 
 It plays MJPEG videos (`.avi`: those of Moonglass and of the 3DS Camera), `.jpg` and `.mpo` pictures
@@ -138,7 +155,7 @@ use it while it is shown, and the page itself comes over plain HTTP, so an attac
 One-time preparation: hold **SELECT** while switching the 3DS on, turn on **Enable loading external
 FIRMs and modules** in the Luma menu, and save with **START**. Luma3DS 13.2 or newer is needed.
 
-1. In Moonglass, set the mic level, press **SELECT**, choose what to record and press **A** to turn it on.
+1. In Moonglass, set the mic level, open **Outside**, choose what to record and press **A** to turn it on.
 2. Leave the app with **START** (not only with HOME: the app would keep the mic).
 3. Press **L + SELECT** in a game or the HOME Menu to start, and again to stop. Two other
    combinations can be chosen.
@@ -175,8 +192,7 @@ players on a PC). Clips made before 2.4 have none, and the 3DS Camera lists them
 gallery once** and it writes the date on which each was recorded into them; picture and sound stay as
 they are.
 
-Two kinds of clip are too large for that program and go to `/Moonglass` instead: 640x480, and both
-screens. VLC plays all of them. To get an `.mp4` for phones and social media:
+Some clips do not fit that program and go to `/Moonglass` instead: 640x480, 9:16, and both screens. VLC plays all of them. To get an `.mp4` for phones and social media:
 
     ffmpeg -i clip.avi -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 160k clip.mp4
 
@@ -188,6 +204,9 @@ Clips from version 2.0 are in `/Moonglass` too. This makes one readable for the 
 | --- | --- | --- |
 | App, 480x240 | 20 or 30 fps | 20 or 30 fps |
 | App, 640x480 | 10 fps | 20 fps |
+| App, 9:16 (272x480) | 20 fps | 20 fps |
+| App, 9:16 turned (240x432) | 20 or 30 fps | 20 or 30 fps |
+| App, 9:16 turned (368x640) | 10 fps | 20 fps |
 | Outside, top screen or camera | 20 fps | 20 fps |
 | Outside, both screens (400x480) | 10 fps | 20 fps |
 
@@ -207,7 +226,7 @@ With [devkitPro](https://devkitpro.org/wiki/Getting_Started) (`3ds-dev`), plus
 | Folder | Contents |
 | --- | --- |
 | `web/` | the page for the phone and its MP4 converter; `build.sh` makes `data/phone.bin` |
-| `source/` | the app; `send.c` is the web server, `seal.c` its encryption; `photo.c` and `mpo.c` take the photos; `gallery.c`, `media.c` and `jpegdec.c` are the player; `jpeg.c`, `avi.c`, `recorder.c` and `camera.c` are shared with the module |
+| `source/` | the app; `send.c` is the web server, `seal.c` its encryption; `photo.c` and `mpo.c` take the photos; `view.c` cuts and turns pictures; `gallery.c`, `media.c` and `jpegdec.c` are the player; `jpeg.c`, `avi.c`, `recorder.c` and `camera.c` are shared with the module |
 | `sysmod/` | the module that records outside the app |
 | `data/`, `meta/` | backdrop, icon, banner and CIA manifest |
 | `tools/` | scripts that draw the artwork and fonts |

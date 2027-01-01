@@ -243,7 +243,7 @@ static struct { Bits b; const uint8_t *limit; uint8_t *start; int dc[3]; int wid
 void jpeg_begin(int width, int height, uint8_t *dst, size_t cap)
 {
 	memset(&js, 0, sizeof js);
-	js.width = width;
+	js.width = (width + 15) & ~15;         // whatever lies beyond the real width is cut off by the reader
 	js.start = dst;
 	if (cap < HEADER_ROOM + MCU_ROOM) return;
 	js.b.p = put_header(dst, width, height);

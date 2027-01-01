@@ -30,7 +30,7 @@ static Result inside;                      // whether the 3DS's own memory could
 
 void gallery_pause(void) { paused_by_system = true; snd_stop(); }
 
-static Surface screen(gfxScreen_t s) { return (Surface){ (u16 *)gfxGetFramebuffer(s, GFX_LEFT, NULL, NULL), s == GFX_TOP ? 400 : 320 }; }
+static Surface screen(gfxScreen_t s) { return (Surface){ (u16 *)gfxGetFramebuffer(s, GFX_LEFT, NULL, NULL), s == GFX_TOP ? 400 : 320, 0 }; }
 static Canvas  canvas(void) { return (Canvas){ screen(GFX_TOP).px, 400, 240 }; }
 static void present(gfxScreen_t s)
 {
@@ -176,7 +176,7 @@ static bool send_file(const Item *it, const char *info)
 		hidScanInput();
 		u32 down = hidKeysDown();
 		touchPosition tp;
-		if (down & KEY_TOUCH) { hidTouchRead(&tp); back = ui_hit_gallery(tp.px, tp.py) == GB_BACK; }
+		if (down & KEY_TOUCH) { hidTouchRead(&tp); back = ui_hit_player(tp.px, tp.py, false) == GB_BACK; }
 		if (down & (KEY_B | KEY_START | KEY_SELECT)) back = true;
 		u64 until = osGetTime() + 12;
 		while (osGetTime() < until) if (why || !send_poll()) svcSleepThread(1000000);
@@ -205,9 +205,15 @@ static bool send_file(const Item *it, const char *info)
 }
 
 // A 3D photo is shown in 3D when it is opened; everything else flat.
+static int turn;                           // the player's view for tall pictures, kept from file to file
 static void show_picture(int frame, bool still)
 {
 	Canvas l, r;
+	if (turn && media_tall(pl.m)) {
+		gfxSet3D(false);
+		if (media_draw_turned(pl.m, frame, canvas(), DARK, turn, still)) present(GFX_TOP);
+		return;
+	}
 	gfxSet3D(still);
 	l = canvas();
 	if (!media_draw(pl.m, frame, l, DARK, NULL)) { gfxSet3D(false); return; }
@@ -237,8 +243,8 @@ static int view(Item *it)
 	if (!pl.m) top_note(it, why);
 	else if (it->kind == M_AUDIO) top_note(it, "");
 	else if (!media_draw(pl.m, 0, canvas(), DARK, NULL)) { why = "This picture cannot be shown."; top_note(it, why); }
-	else if (it->kind == M_PICTURE) show_picture(0, true);
-	else present(GFX_TOP);
+	else show_picture(0, it->kind == M_PICTURE);
+	const bool tall = pl.m && !*why && media_tall(pl.m);
 	if (pl.m) {
 		if (media_date(pl.m, &it->date)) { }
 		pl.len = it->kind == M_VIDEO ? media_frames(pl.m) / media_fps(pl.m) : media_seconds(pl.m);
@@ -255,10 +261,12 @@ static int view(Item *it)
 		u32 down = hidKeysDown(), rep = hidKeysDownRepeat();
 		GalleryButton b = GB_NONE;
 		touchPosition tp;
-		if (down & KEY_TOUCH) { hidTouchRead(&tp); b = ui_hit_player(tp.px, tp.py); }
+		if (down & KEY_TOUCH) { hidTouchRead(&tp); ui_press(tp.px, tp.py); next_ui = 0; b = ui_hit_player(tp.px, tp.py, tall); }
+		if (hidKeysUp() & KEY_TOUCH) { ui_press(-1, -1); next_ui = 0; }
 		if (down & (KEY_B | KEY_START | KEY_SELECT)) b = GB_BACK;
 		if (down & KEY_A) b = GB_PLAY;
 		if (down & KEY_X) b = GB_SEND;
+		if ((down & KEY_Y) && tall) b = GB_TURN;
 		if (down & KEY_L) b = GB_PREV;
 		if (down & KEY_R) b = GB_NEXT;
 		if (b == GB_BACK) { go = 0; break; }
@@ -273,6 +281,7 @@ static int view(Item *it)
 			next_ui = 0;
 			continue;
 		}
+		if (b == GB_TURN) { turn = (turn + 1) % 3; show_picture(pl.frame > 0 ? pl.frame : 0, it->kind == M_PICTURE); next_ui = 0; }
 		if (moving) {
 			double to = -1;
 			if (b == GB_PLAY) { if (pl.playing) halt(); else play(pl.from >= pl.len - .05 ? 0 : pl.from); next_ui = 0; }
@@ -294,17 +303,17 @@ static int view(Item *it)
 				if (f >= media_frames(pl.m)) f = media_frames(pl.m) - 1;
 				if (f != pl.frame) {
 					pl.frame = f;
-					if (media_draw(pl.m, f, canvas(), DARK, NULL)) present(GFX_TOP);
+					show_picture(f, false);
 				}
 			}
 		}
 		if (osGetTime() >= next_ui) {
 			next_ui = osGetTime() + 100;
 			PlayerView v = {
-				.name = base(it->path), .info = info, .moving = moving, .playing = pl.playing,
+				.name = base(it->path), .info = info, .moving = moving, .playing = pl.playing, .tall = tall, .turned = turn != 0, .message_is_error = !pl.m || *why || !osIsHeadsetConnected(),
 				.pos = moving ? pos() : 0, .len = pl.len,
 				.message = !pl.m || *why ? why : moving && media_rate(pl.m) && !pl.sound && pl.playing ? "The sound could not be started."
-				         : moving && osIsHeadsetConnected() ? "Sound goes to the audio jack. Unplug the mic to hear it." : NULL,
+				         : moving && osIsHeadsetConnected() ? "Unplug the mic to hear sound" : NULL,
 			};
 			ui_draw_player(screen(GFX_BOTTOM), &v);
 			present(GFX_BOTTOM);
@@ -343,9 +352,10 @@ static void thumb(int slot, const Item *it)
 	media_close(m);
 }
 
-void gallery_run(void)
+int gallery_run(int turned)
 {
-	int sel = 0, tab = 0, seen = -1, idle = 0;
+	turn = turned;
+	int sel = 0, tab = 0, go_to = TAB_VIDEO, from_x = 0, from_y = 0, last_y = 0, seen = -1, idle = 0;
 	char msg[64] = "";
 	nitems = nshown = repaired = 0;
 	inside = -1;
@@ -372,19 +382,38 @@ void gallery_run(void)
 	scan("sdmc:", 0);                      // files that lie in no folder
 	qsort(items, nitems, sizeof *items, newest_first);
 	filter(0);
+	static bool told;                      // once is enough, unless something is wrong
+	if (told && !unread) *msg = 0;
+	told = true;
 	if (repaired && !unread) snprintf(msg, sizeof msg, repaired == 1 ? "1 older video now has its date" : "%d older videos now have their date", repaired);
-	u64 msg_until = osGetTime() + 6000, next_ui = 0;
+	u64 msg_until = osGetTime() + (unread ? 6000 : 3500), next_ui = 0;
 
 	while (aptMainLoop()) {
 		hidScanInput();
 		u32 down = hidKeysDown(), rep = hidKeysDownRepeat();
 		GalleryButton b = GB_NONE;
 		int page = sel / PER, pages = nshown ? (nshown + PER - 1) / PER : 1, was = sel, open = 0;
-		if (down & KEY_TOUCH) { touchPosition tp; hidTouchRead(&tp); b = ui_hit_gallery(tp.px, tp.py); }
-		if ((down & (KEY_B | KEY_START | KEY_SELECT)) || b == GB_BACK) break;
+		touchPosition tp;
+		hidTouchRead(&tp);
+		if (down & KEY_TOUCH) {
+			const int t = ui_hit_tab(tp.px, tp.py, 0);
+			if (t >= 0 && t != TAB_GALLERY) { go_to = t; break; }
+			from_x = tp.px; from_y = last_y = tp.py;
+			ui_press(from_x, from_y);
+			next_ui = 0;
+		} else if (hidKeysHeld() & KEY_TOUCH) {
+			last_y = tp.py;
+			if (abs(last_y - from_y) > 12) ui_press(-1, -1);             // a swipe, not a tap
+		} else if (hidKeysUp() & KEY_TOUCH) {
+			ui_press(-1, -1);
+			next_ui = 0;
+			if (last_y - from_y < -25) b = GB_NEXT;                      // the list follows the finger
+			else if (last_y - from_y > 25) b = GB_PREV;
+			else b = ui_hit_gallery(from_x, from_y);
+		}
+		if (down & KEY_R) break;
+		if (down & (KEY_B | KEY_START)) break;
 		if (down & KEY_X) b = (GalleryButton)(GB_TAB0 + (tab + 1) % 4);
-		if (down & KEY_L) b = GB_PREV;
-		if (down & KEY_R) b = GB_NEXT;
 		if (b >= GB_TAB0 && b < GB_TAB0 + 4) { tab = b - GB_TAB0; filter(tab); sel = 0; seen = -1; idle = 0; next_ui = 0; continue; }
 		if (b >= GB_TILE0 && b < GB_TILE0 + PER && page * PER + b - GB_TILE0 < nshown) { sel = page * PER + b - GB_TILE0; open = 1; }
 		if (b == GB_PREV && page > 0) sel = (page - 1) * PER;
@@ -400,7 +429,7 @@ void gallery_run(void)
 			ui_draw_wait(screen(GFX_BOTTOM), "One moment");
 			present(GFX_BOTTOM);
 			int go = view(&items[shown[sel]]);
-			if (go == -2) goto out;
+			if (go == -2) goto out;                // the app is being closed
 			if (!go) open = 0;
 			else if (sel + go >= 0 && sel + go < nshown) sel += go;
 			seen = -1; idle = 0; next_ui = 0;
@@ -439,4 +468,6 @@ out:
 	for (int i = 0; items && i < nitems; i++) free(items[i].path);
 	free(items); free(shown); free(thumbs);
 	items = NULL; shown = NULL; thumbs = NULL;
+	ui_press(-1, -1);
+	return go_to;
 }

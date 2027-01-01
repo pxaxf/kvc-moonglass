@@ -1,6 +1,7 @@
 // Live camera frames in YUYV, delivered by a thread of its own.
 #pragma once
 #include <3ds.h>
+#include "view.h"
 
 typedef struct Frame Frame;
 struct Frame {
@@ -16,6 +17,7 @@ extern LightEvent camera_frame_event;    // one-shot, set for every new frame
 
 bool   camera_setup(void);               // allocates buffers, once
 void   camera_teardown(void);
+void   camera_view(const View *v);        // what the next start records of its pictures; NULL = all
 bool   camera_start(bool front, int w, int h, int fps);
 void   camera_stop(void);
 Result camera_error(void);

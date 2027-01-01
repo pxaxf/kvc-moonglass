@@ -21,6 +21,10 @@ int    media_frames(const Media *m);
 bool   media_draw(Media *m, int frame, Canvas c, uint16_t back, int *at);
 // The right eye of a 3D photo, after media_draw() has drawn the left. False if it is not 3D.
 bool   media_draw_right(Media *m, Canvas c, uint16_t back);
+// For a console held like a book: turned 1 = top screen on the left, 2 = on the right, 0 = normally.
+// fine: decodes at full size, for pictures that do not move.
+bool   media_draw_turned(Media *m, int frame, Canvas c, uint16_t back, int turned, bool fine);
+bool   media_tall(const Media *m);                         // of the picture drawn last
 // The same, but filling the canvas and cutting off what is too much.
 bool   media_thumb(Media *m, Canvas c, uint16_t back);
 

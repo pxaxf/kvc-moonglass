@@ -12,6 +12,7 @@
 #include "../source/media.h"
 #include "../source/seal.h"
 #include "../source/mpo.h"
+#include "../source/view.h"
 
 static uint8_t clampb(double v) { return v < 0 ? 0 : v > 255 ? 255 : (uint8_t)v; }
 
@@ -155,6 +156,38 @@ int main(int argc, char **argv)
 			uint8_t was = f[i]; f[i] = (uint8_t)v;
 			if (mpf_second(f, 1600, &at, &n) && (at > 1600 || n > 1600 - at)) { puts("FAIL: damaged 3D photo"); return 1; }
 			f[i] = was;
+		}
+	}
+	// cut and turned pictures: every pixel comes from the right place, also beyond the edge
+	{
+		enum { W = 64, H = 48 };
+		static uint8_t cam[W * H * 2], rows[640 * 2 * 16], jpg2[60000];
+		for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { cam[(y * W + x) * 2] = (uint8_t)(y * 3 + x); cam[(y * W + x) * 2 + 1] = 128; }
+		const View v[4] = { { 20, 0, 24, 48, 0 }, { 0, 6, 64, 36, 1 }, { 0, 6, 64, 36, 2 }, { 16, 0, 48, 48, 2 } };
+		for (int i = 0; i < 4; i++) {
+			const int w = view_w(&v[i]), h = view_h(&v[i]);
+			for (int row = 0; row < h; row++) {
+				view_rows(cam, W, H, &v[i], row, 1, w, rows);
+				for (int x = 0; x < w; x++) {
+					const int sx = v[i].turned == 0 ? v[i].x + x : v[i].turned == 1 ? v[i].x + v[i].cw - 1 - row : v[i].x + row;
+					const int sy = v[i].turned == 0 ? v[i].y + row : v[i].turned == 1 ? v[i].y + x : v[i].y + v[i].ch - 1 - x;
+					if (rows[x * 2] != (uint8_t)(sy * 3 + sx)) { puts("FAIL: turned picture"); return 1; }
+				}
+			}
+			jpeg_init(80);
+			jpeg_set_stamp(NULL);
+			size_t n = view_encode(cam, W, H, &v[i], jpg2, sizeof jpg2);
+			int jw, jh;
+			if (!n || !jpeg_size(jpg2, n, &jw, &jh) || jw != w || jh != h) { puts("FAIL: size of a turned picture"); return 1; }
+			// shown in all three directions, never outside of the screen
+			FILE *o = fopen("turned.jpg", "wb");
+			fwrite(jpg2, 1, n, o); fclose(o);
+			const char *bad;
+			Media *m = media_open("turned.jpg", M_PICTURE, &bad);
+			uint16_t *px = malloc(400 * 240 * 2);
+			for (int t = 0; t < 3; t++) if (!m || !media_draw_turned(m, 0, (Canvas){ px, 400, 240 }, 0, t, true)) { puts("FAIL: showing a turned picture"); return 1; }
+			if (media_tall(m) != (h > w)) { puts("FAIL: tall"); return 1; }
+			free(px); media_close(m); remove("turned.jpg");
 		}
 	}
 	// camera folder naming

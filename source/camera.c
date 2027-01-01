@@ -24,9 +24,13 @@ static Handle    stop_event;
 static volatile Result last_error;
 static struct { u32 select; int w, h; CAMU_Size size; CAMU_FrameRate rate; } cfg;
 
+static View view;
+static bool cut;
+void camera_view(const View *v) { cut = v != NULL; if (v) view = *v; }
+
 static size_t encode_yuyv(Frame *f, u8 *dst, size_t cap)
 {
-	return jpeg_encode_yuyv(f->px, f->w, f->h, dst, cap);
+	return cut ? view_encode(f->px, f->w, f->h, &view, dst, cap) : jpeg_encode_yuyv(f->px, f->w, f->h, dst, cap);
 }
 
 static int pick_free(void)

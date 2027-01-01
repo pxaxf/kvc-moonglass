@@ -21,7 +21,7 @@ void jpeg_std_table(int id, const uint8_t **bits, const uint8_t **vals);
 // The same, sixteen rows at a time, for pictures that are never whole in memory.
 // Call begin, then strip for every 16 rows, then end (0 = did not fit in cap).
 void   jpeg_begin(int width, int height, uint8_t *dst, size_t cap);
-void   jpeg_strip(const uint8_t *yuyv);           // 16 rows of width * 2 bytes
+void   jpeg_strip(const uint8_t *yuyv);           // 16 rows of width * 2 bytes, width rounded up to 16
 size_t jpeg_end(void);
 
 // width must be a multiple of 16 and height a multiple of 16.

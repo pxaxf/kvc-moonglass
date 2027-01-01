@@ -40,6 +40,7 @@ struct Media {
 	uint32_t  body, at;
 	int       in_n, in_at, kbps;
 	Stamp     stamp; bool dated;
+	uint16_t *tmp;   int tmp_n;             // a picture before it is scaled
 	uint32_t  loaded;                       // bytes of the picture in buf
 };
 
@@ -297,7 +298,7 @@ void media_close(Media *m)
 {
 	if (!m) return;
 	if (m->fd >= 0) close(m->fd);
-	free(m->pic); free(m->snd); free(m->buf); free(m->out); free(m->in); free(m->mp3);
+	free(m->pic); free(m->snd); free(m->buf); free(m->out); free(m->in); free(m->mp3); free(m->tmp);
 	free(m);
 }
 
@@ -330,6 +331,39 @@ static bool load(Media *m, int f, uint32_t *n)
 
 static void fill(Canvas c, uint16_t v) { for (int i = 0; i < c.w * c.h; i++) c.px[i] = v; }
 
+// Scales to any size: needed for tall pictures, which would become tiny when only halved.
+static bool show_scaled(Media *m, const uint8_t *jpeg, uint32_t n, Canvas c, uint16_t back, int turned, bool fine)
+{
+	int w, h, s = 0;
+	if (!jpeg_size(jpeg, n, &w, &h)) return false;
+	const int cw = turned ? c.h : c.w, ch = turned ? c.w : c.h;                  // as the person sees it
+	int tw = cw, th = (int)((int64_t)h * cw / w);
+	if (th > ch) { th = ch; tw = (int)((int64_t)w * ch / h); }
+	if (tw < 1 || th < 1) return false;
+	while (s < 3 && ((h >> (s + 1)) >= (fine ? th : th * 3 / 4) || ((w >> s) * (h >> s)) > 640 * 640)) s++;
+	w >>= s; h >>= s;
+	if (w < 1 || h < 1 || w > 2048 || h > 2048) return false;
+	if (w * h > m->tmp_n) {
+		free(m->tmp);
+		m->tmp_n = (m->tmp = malloc(w * h * 2)) ? w * h : 0;
+		if (!m->tmp) return false;
+	}
+	const Canvas t = { m->tmp, w, h };
+	fill(t, back);
+	if (!jpeg_draw(jpeg, n, s, t, 0, 0)) return false;
+	fill(c, back);
+	const int x0 = (cw - tw) / 2, y0 = (ch - th) / 2;
+	for (int x = 0; x < tw; x++) {
+		const uint16_t *from = t.px + x * w / tw * h + h - 1;
+		const int px = x0 + x;
+		// a step down in the picture is a step to the side on a turned screen
+		uint16_t *to = turned == 0 ? c.px + px * c.h + c.h - 1 - y0 : turned == 1 ? c.px + (c.w - 1 - y0) * c.h + c.h - 1 - px : c.px + y0 * c.h + px;
+		const int step = turned == 0 ? -1 : turned == 1 ? -c.h : c.h;
+		for (int y = 0; y < th; y++, to += step) *to = from[-(y * h / th)];
+	}
+	return true;
+}
+
 static bool show(const uint8_t *jpeg, uint32_t n, Canvas c, uint16_t back, bool cover)
 {
 	int w, h, s = 0;
@@ -348,13 +382,23 @@ static bool draw(Media *m, int f, Canvas c, uint16_t back, bool cover, int *at)
 	while (f > 0 && !m->pic[f].size) f--;             // empty: the same picture again
 	if (at) *at = f;
 	if (f < 0 || !m->pic[f].size || !load(m, f, &n)) return false;
+	if (!cover && media_tall(m)) return show_scaled(m, m->buf, n, c, back, 0, m->kind == M_PICTURE);
 	return show(m->buf, n, c, back, cover);
+}
+bool media_tall(const Media *m) { int w, h; return m->kind != M_AUDIO && m->buf && jpeg_size(m->buf, m->loaded, &w, &h) && h > w; }
+bool media_draw_turned(Media *m, int f, Canvas c, uint16_t back, int turned, bool fine)
+{
+	uint32_t n;
+	if (f >= m->npic) f = m->npic - 1;
+	while (f > 0 && !m->pic[f].size) f--;
+	return f >= 0 && m->pic[f].size && load(m, f, &n) && show_scaled(m, m->buf, n, c, back, turned, fine);
 }
 bool media_draw(Media *m, int f, Canvas c, uint16_t back, int *at) { return draw(m, f, c, back, false, at); }
 bool media_draw_right(Media *m, Canvas c, uint16_t back)
 {
 	uint32_t at, n;
-	return m->kind == M_PICTURE && m->buf && mpf_second(m->buf, m->loaded, &at, &n) && show(m->buf + at, n, c, back, false);
+	return m->kind == M_PICTURE && m->buf && mpf_second(m->buf, m->loaded, &at, &n)
+	    && (media_tall(m) ? show_scaled(m, m->buf + at, n, c, back, 0, true) : show(m->buf + at, n, c, back, false));
 }
 bool media_thumb(Media *m, Canvas c, uint16_t back) { return draw(m, 0, c, back, true, NULL); }
 

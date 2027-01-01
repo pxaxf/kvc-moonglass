@@ -16,7 +16,7 @@ ASFLAGS  := -g $(ARCH)
 LDFLAGS   = -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 LIBS     := -lctru -lm
 
-SHARED   := jpeg.c avi.c level.c recorder.c camera.c adpcm.c dcim.c stamp.c
+SHARED   := jpeg.c view.c avi.c level.c recorder.c camera.c adpcm.c dcim.c stamp.c
 OWN      := main.c screens.c csvc.s $(if $(TEST),test_hw.c,hw.c mic_hw.c jackmic.c)
 
 ifneq ($(notdir $(CURDIR)),$(BUILD))
@@ -36,7 +36,7 @@ else
 OFILES := $(patsubst %.c,%.o,$(patsubst %.s,%.o,$(SHARED) $(OWN)))
 CFLAGS += -I$(TOPDIR)/source -I$(TOPDIR)/../source -I$(CTRULIB)/include
 LIBPATHS := -L$(CTRULIB)/lib
-jpeg.o screens.o: CFLAGS += -O3
+jpeg.o view.o screens.o: CFLAGS += -O3
 $(if $(TEST),$(OUTPUT).3dsx,$(OUTPUT).elf): 
 $(OUTPUT).3dsx: $(OUTPUT).elf
 $(OUTPUT).elf: $(OFILES)
